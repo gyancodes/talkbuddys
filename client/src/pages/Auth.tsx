@@ -1,0 +1,260 @@
+import { useState } from "react";
+import { useNavigate, Link } from "@tanstack/react-router";
+import { BrutalCard, BrutalButton } from "@/components/ui/brutal-card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Heart, ArrowLeft, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { signIn, signUp } from "@/lib/auth";
+
+export default function AuthPage({
+  mode = "login",
+}: {
+  mode?: "login" | "signup";
+}) {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isCompanion, setIsCompanion] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      if (mode === "signup") {
+        const { data, error } = await signUp.email({
+          name,
+          email,
+          password,
+          role: isCompanion ? "companion" : "user",
+        } as any);
+
+        if (error) {
+          toast({
+            title: "Sign up failed",
+            description:
+              error.message ?? "Please check your details and try again.",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        toast({
+          title: "Account created!",
+          description: isCompanion
+            ? "Entering Companion Studio..."
+            : "Redirecting to dashboard...",
+        });
+
+        // Redirect based on role
+        if (isCompanion) {
+          navigate({ to: "/companion" });
+        } else {
+          navigate({ to: "/dashboard" });
+        }
+      } else {
+        const { data, error } = await signIn.email({
+          email,
+          password,
+        });
+
+        if (error) {
+          toast({
+            title: "Login failed",
+            description: error.message ?? "Invalid email or password.",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        toast({
+          title: "Welcome back!",
+          description: "Redirecting...",
+        });
+
+        // Redirect based on role in user object
+        const user = data?.user as any;
+        if (user?.role === "companion") {
+          navigate({ to: "/companion" });
+        } else {
+          navigate({ to: "/dashboard" });
+        }
+      }
+    } catch (err) {
+      toast({
+        title: "Something went wrong",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen w-full bg-background flex flex-col relative overflow-hidden">
+      {/* Background Decor */}
+      <div className="absolute top-0 right-0 w-full h-full overflow-hidden z-0 pointer-events-none">
+        <div className="absolute -top-20 -right-20 w-[600px] h-[600px] bg-gradient-to-br from-primary/20 to-purple-500/20 rounded-full blur-[100px] opacity-60" />
+        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-yellow-300/20 rounded-full blur-[80px] opacity-40" />
+      </div>
+
+      <div className="container mx-auto px-6 py-8 relative z-10 flex-1 flex flex-col">
+        <header className="flex justify-between items-center mb-8 md:mb-12">
+          <Link to="/" className="group flex items-center gap-3">
+            <div className="relative w-10 h-10">
+              <div className="absolute inset-0 bg-black translate-x-1 translate-y-1 transition-transform group-hover:translate-x-1.5 group-hover:translate-y-1.5"></div>
+              <div className="absolute inset-0 bg-gradient-to-tr from-primary to-purple-600 border-2 border-black flex items-center justify-center text-white">
+                <Heart className="w-5 h-5 fill-current" />
+              </div>
+            </div>
+            <span className="text-2xl font-display font-black tracking-tighter">
+              RealTalk
+            </span>
+          </Link>
+
+          <Link
+            to="/"
+            className="flex items-center gap-2 font-bold hover:text-primary transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back
+          </Link>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center pb-12">
+          <div className="w-full max-w-md">
+            <BrutalCard className="bg-white p-8 md:p-10 border-2 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+              <div className="text-center mb-8">
+                <h1 className="text-3xl font-display font-black mb-2">
+                  {mode === "login" ? "Welcome Back" : "Join the Waitlist"}
+                </h1>
+                <p className="text-muted-foreground">
+                  {mode === "login"
+                    ? "Enter your credentials to access your account."
+                    : "Create an account to get early access when we launch."}
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {mode === "signup" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="name" className="font-bold">
+                      Full Name
+                    </Label>
+                    <Input
+                      id="name"
+                      placeholder="Jane Doe"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="border-2 border-black h-12 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="font-bold">
+                    Email Address
+                  </Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="jane@example.com"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="border-2 border-black h-12 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <Label htmlFor="password" className="font-bold">
+                      Password
+                    </Label>
+                    {mode === "login" && (
+                      <a
+                        href="#"
+                        className="text-xs font-bold text-primary hover:underline"
+                      >
+                        Forgot?
+                      </a>
+                    )}
+                  </div>
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder="••••••••"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="border-2 border-black h-12 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all"
+                  />
+                </div>
+
+                {mode === "signup" && (
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="checkbox"
+                      id="companion-check"
+                      checked={isCompanion}
+                      onChange={(e) => setIsCompanion(e.target.checked)}
+                      className="w-5 h-5 border-2 border-black rounded focus:ring-primary"
+                    />
+                    <Label
+                      htmlFor="companion-check"
+                      className="font-bold cursor-pointer select-none"
+                    >
+                      Join as a Companion (Earn Money)
+                    </Label>
+                  </div>
+                )}
+
+                <BrutalButton
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full h-14 text-lg bg-black text-white hover:bg-gray-900 border-transparent shadow-[4px_4px_0px_0px_rgba(255,0,128,1)] hover:shadow-[2px_2px_0px_0px_rgba(255,0,128,1)]"
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : mode === "login" ? (
+                    "Log In"
+                  ) : (
+                    "Sign Up"
+                  )}
+                </BrutalButton>
+              </form>
+
+              <div className="mt-8 text-center text-sm font-medium">
+                {mode === "login" ? (
+                  <p>
+                    Don't have an account?{" "}
+                    <Link to="/signup">
+                      <a className="text-primary font-bold hover:underline">
+                        Sign up
+                      </a>
+                    </Link>
+                  </p>
+                ) : (
+                  <p>
+                    Already have an account?{" "}
+                    <Link to="/login">
+                      <a className="text-primary font-bold hover:underline">
+                        Log in
+                      </a>
+                    </Link>
+                  </p>
+                )}
+              </div>
+            </BrutalCard>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

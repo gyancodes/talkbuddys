@@ -1,0 +1,419 @@
+import { Router, Request, Response } from "express";
+import { authMiddleware } from "../middleware/authMiddleware.js";
+import { validate } from "../middleware/validate.js";
+import { SessionService } from "../services/SessionService.js";
+import { UserService } from "../services/UserService.js";
+import { PresenceService } from "../services/PresenceService.js";
+import { TokenService } from "../services/TokenService.js";
+import { logger } from "../lib/logger.js";
+import { AuthenticatedRequest } from "../types/express.js";
+import {
+  createSessionSchema,
+  acceptSessionSchema,
+  endSessionSchema,
+  declineSessionSchema,
+} from "../validators/session.validators.js";
+
+const router = Router();
+
+// ─── CREATE SESSION ────────────────────────────────────────────
+router.post(
+  "/create",
+  authMiddleware,
+  validate(createSessionSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const callerId = user.id;
+      const { calleeId, callType } = req.body;
+
+      // Self-call prevention
+      if (callerId === calleeId) {
+        res.status(400).json({
+          success: false,
+          error: { code: "BAD_REQUEST", message: "Cannot call yourself" },
+        });
+        return;
+      }
+
+      // Check if callee exists
+      const callee = await UserService.getUserById(calleeId);
+      if (!callee) {
+        res.status(404).json({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Callee not found" },
+        });
+        return;
+      }
+
+      // Check if caller is already in an active call
+      const callerActive =
+        await SessionService.getActiveSessionForUser(callerId);
+      if (callerActive) {
+        res.status(409).json({
+          success: false,
+          error: {
+            code: "CONFLICT",
+            message: "You are already in an active call",
+          },
+        });
+        return;
+      }
+
+      // Check if callee is already in an active call
+      const calleeActive =
+        await SessionService.getActiveSessionForUser(calleeId);
+      if (calleeActive) {
+        res.status(409).json({
+          success: false,
+          error: {
+            code: "CONFLICT",
+            message: "Callee is currently in another call",
+          },
+        });
+        return;
+      }
+
+      // Check if callee has blocked the caller
+      const isBlocked = await UserService.isBlocked(callerId, calleeId);
+      if (isBlocked) {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "You have been blocked by this user",
+          },
+        });
+        return;
+      }
+
+      // Create session
+      const session = await SessionService.createSession(
+        callerId,
+        calleeId,
+        callType,
+      );
+
+      logger.info(
+        { sessionId: session.id, callerId, calleeId, callType },
+        "Session created",
+      );
+
+      // Notify callee of incoming call
+      await PresenceService.notifyIncomingCall(
+        session.id,
+        callerId,
+        calleeId,
+        callType,
+      );
+
+      res.json({
+        success: true,
+        data: {
+          sessionId: session.id,
+          state: session.state,
+          callType: session.callType,
+          startTime: session.startTime,
+        },
+      });
+    } catch (error) {
+      logger.error({ error }, "Create session error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to create session",
+        },
+      });
+    }
+  },
+);
+
+// ─── ACCEPT SESSION ────────────────────────────────────────────
+router.post(
+  "/accept",
+  authMiddleware,
+  validate(acceptSessionSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const userId = user.id;
+      const { sessionId } = req.body;
+
+      const session = await SessionService.getSessionById(sessionId);
+      if (!session) {
+        res.status(404).json({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Session not found" },
+        });
+        return;
+      }
+
+      // Only the callee should accept
+      if (session.calleeId !== userId) {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "Only the callee can accept this call",
+          },
+        });
+        return;
+      }
+
+      // Check session is in initiated state
+      if (session.state !== "initiated") {
+        res.status(409).json({
+          success: false,
+          error: {
+            code: "CONFLICT",
+            message: `Session is in '${session.state}' state, cannot accept`,
+          },
+        });
+        return;
+      }
+
+      // Generate media tokens for both parties
+      const { roomId, callerToken, calleeToken } =
+        TokenService.generateCallTokens(session.callerId, session.calleeId);
+
+      // Update session with room ID
+      await SessionService.setRoomId(sessionId, roomId);
+
+      // Atomically accept session
+      const acceptedSession = await SessionService.acceptSession(sessionId);
+
+      logger.info({ sessionId, roomId }, "Session accepted");
+
+      // Notify both users with their respective tokens
+      await PresenceService.notifyCallAccepted(
+        sessionId,
+        session.callerId,
+        session.calleeId,
+        roomId,
+        callerToken,
+        calleeToken,
+      );
+
+      // Return the callee's token in the HTTP response
+      res.json({
+        success: true,
+        data: {
+          sessionId: acceptedSession.id,
+          state: acceptedSession.state,
+          roomId,
+          token: calleeToken,
+        },
+      });
+    } catch (error) {
+      logger.error({ error }, "Accept session error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to accept session",
+        },
+      });
+    }
+  },
+);
+
+// ─── DECLINE SESSION ───────────────────────────────────────────
+router.post(
+  "/decline",
+  authMiddleware,
+  validate(declineSessionSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const userId = user.id;
+      const { sessionId } = req.body;
+
+      const session = await SessionService.getSessionById(sessionId);
+      if (!session) {
+        res.status(404).json({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Session not found" },
+        });
+        return;
+      }
+
+      // Only the callee should decline
+      if (session.calleeId !== userId) {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "Only the callee can decline this call",
+          },
+        });
+        return;
+      }
+
+      const declinedSession = await SessionService.declineSession(sessionId);
+
+      logger.info({ sessionId }, "Session declined");
+
+      // Notify the caller
+      await PresenceService.notifyCallDeclined(sessionId, session.callerId);
+
+      res.json({
+        success: true,
+        data: {
+          sessionId: declinedSession.id,
+          state: declinedSession.state,
+        },
+      });
+    } catch (error) {
+      logger.error({ error }, "Decline session error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to decline session",
+        },
+      });
+    }
+  },
+);
+
+// ─── END SESSION ───────────────────────────────────────────────
+router.post(
+  "/end",
+  authMiddleware,
+  validate(endSessionSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const userId = user.id;
+      const { sessionId } = req.body;
+
+      const session = await SessionService.getSessionById(sessionId);
+      if (!session) {
+        res.status(404).json({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Session not found" },
+        });
+        return;
+      }
+
+      // Check if user is part of the session
+      if (session.callerId !== userId && session.calleeId !== userId) {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "Not authorized to end this call",
+          },
+        });
+        return;
+      }
+
+      const endedSession = await SessionService.endSession(sessionId);
+
+      logger.info(
+        { sessionId, duration: endedSession.duration },
+        "Session ended",
+      );
+
+      // Notify both users
+      await PresenceService.notifyCallEnded(
+        sessionId,
+        session.callerId,
+        session.calleeId,
+      );
+
+      res.json({
+        success: true,
+        data: {
+          sessionId: endedSession.id,
+          state: endedSession.state,
+          endTime: endedSession.endTime,
+          duration: endedSession.duration,
+        },
+      });
+    } catch (error) {
+      logger.error({ error }, "End session error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to end session",
+        },
+      });
+    }
+  },
+);
+
+// ─── GET ACTIVE SESSION ────────────────────────────────────────
+router.get("/active", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const { user } = req as unknown as AuthenticatedRequest;
+    const userId = user.id;
+    const activeSession = await SessionService.getActiveSessionForUser(userId);
+
+    res.json({
+      success: true,
+      data: activeSession || null,
+    });
+  } catch (error) {
+    logger.error({ error }, "Get active session error");
+    res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to get active session",
+      },
+    });
+  }
+});
+
+// ─── GET SESSION BY ID ─────────────────────────────────────────
+router.get(
+  "/:sessionId",
+  authMiddleware,
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const userId = user.id;
+      const sessionId = req.params.sessionId as string;
+
+      const session = await SessionService.getSessionById(sessionId);
+      if (!session) {
+        res.status(404).json({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Session not found" },
+        });
+        return;
+      }
+
+      // Check if user is part of the session
+      if (session.callerId !== userId && session.calleeId !== userId) {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "Not authorized to view this session",
+          },
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        data: session,
+      });
+    } catch (error) {
+      logger.error({ error }, "Get session error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to get session",
+        },
+      });
+    }
+  },
+);
+
+export default router;

@@ -1,0 +1,125 @@
+import { Router, Request, Response } from "express";
+import { authMiddleware } from "../middleware/authMiddleware.js";
+import { UserService } from "../services/UserService.js";
+import { PresenceService } from "../services/PresenceService.js";
+import { logger } from "../lib/logger.js";
+import { AuthenticatedRequest } from "../types/express.js";
+
+const router = Router();
+
+// ─── GET CURRENT USER ──────────────────────────────────────────
+router.get("/me", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const { user } = req as unknown as AuthenticatedRequest;
+    const userId = user.id;
+    const userProfile = await UserService.getUserById(userId);
+
+    if (!userProfile) {
+      res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "User not found" },
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: userProfile,
+    });
+  } catch (error) {
+    logger.error({ error }, "Get current user error");
+    res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to get user",
+      },
+    });
+  }
+});
+
+// ─── GET ONLINE USERS ──────────────────────────────────────────
+router.get("/", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const { user } = req as unknown as AuthenticatedRequest;
+    const users = await UserService.getOnlineUsers();
+
+    // Filter out the current user
+    const filteredUsers = users.filter((u) => u.id !== user.id);
+
+    res.json({
+      success: true,
+      data: filteredUsers,
+    });
+  } catch (error) {
+    logger.error({ error }, "Get online users error");
+    res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to get users",
+      },
+    });
+  }
+});
+
+// ─── GET USER BY ID ────────────────────────────────────────────
+router.get("/:userId", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const userId = req.params.userId as string;
+    const userProfile = await UserService.getUserById(userId);
+
+    if (!userProfile) {
+      res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "User not found" },
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: userProfile,
+    });
+  } catch (error) {
+    logger.error({ error }, "Get user error");
+    res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to get user",
+      },
+    });
+  }
+});
+
+// ─── GET USER PRESENCE ─────────────────────────────────────────
+router.get(
+  "/:userId/presence",
+  authMiddleware,
+  async (req: Request, res: Response) => {
+    try {
+      const userId = req.params.userId as string;
+      const presence = await PresenceService.getUserPresence(userId);
+
+      res.json({
+        success: true,
+        data: {
+          userId,
+          state: presence,
+        },
+      });
+    } catch (error) {
+      logger.error({ error }, "Get user presence error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to get user presence",
+        },
+      });
+    }
+  },
+);
+
+export default router;
