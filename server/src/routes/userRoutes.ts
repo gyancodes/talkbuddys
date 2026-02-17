@@ -38,6 +38,66 @@ router.get("/me", authMiddleware, async (req: Request, res: Response) => {
   }
 });
 
+// ─── UPDATE USER PROFILE ───────────────────────────────────────
+router.put(
+  "/me/profile",
+  authMiddleware,
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const {
+        bio,
+        gender,
+        languages,
+        interests,
+        dob,
+        address,
+        phone,
+        city,
+        country,
+        tags,
+        priceVoice,
+        priceVideo,
+      } = req.body;
+
+      // Updates or Inserts profile
+      // Note: ID handling might need check if profile exists, but UPSERT is best.
+
+      // Using UserService or DB directly. UserService.updateProfile?
+      // Let's implement it here or add to UserService.
+      // UserService.updateUserStatus uses upsert.
+
+      // We can use db.insert(profile).values(...).onConflictDoUpdate(...)
+      // But we need to import db and profile.
+      // They are imported in UserService. Let's add a method there.
+
+      await UserService.updateProfile(user.id, {
+        bio,
+        gender,
+        languages,
+        interests,
+        dob: dob ? new Date(dob) : undefined,
+        address,
+        phone,
+        city,
+        country,
+        tags,
+        priceVoice,
+        priceVideo,
+        // If updating profile, maybe set verificationStatus to 'pending' if it was rejected?
+        // For now, simple update.
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      logger.error({ error }, "Update profile error");
+      res
+        .status(500)
+        .json({ success: false, error: "Failed to update profile" });
+    }
+  },
+);
+
 // ─── GET ONLINE USERS ──────────────────────────────────────────
 router.get("/", authMiddleware, async (req: Request, res: Response) => {
   try {

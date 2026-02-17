@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useSession, signOut } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -231,7 +232,9 @@ export default function CompanionDashboard() {
           >
             {activeTab === "overview" && <OverviewTab profile={realProfile} />}
             {activeTab === "history" && <HistoryTab />}
-            {activeTab === "profile" && <ProfileTab user={user} />}
+            {activeTab === "profile" && (
+              <ProfileTab user={user} profile={realProfile} />
+            )}
             {activeTab === "payouts" && <PayoutsTab />}
           </motion.div>
         </AnimatePresence>
@@ -429,18 +432,32 @@ function HistoryTab() {
   );
 }
 
-function ProfileTab({ user }: any) {
+function ProfileTab({ user, profile }: any) {
   const { toast } = useToast();
   // Default prices or fetch from user
-  const [priceVoice, setPriceVoice] = useState(1);
-  const [priceVideo, setPriceVideo] = useState(2);
-  const [bio, setBio] = useState("I'm a great listener!");
+  const [priceVoice, setPriceVoice] = useState(profile?.priceVoice || 1);
+  const [priceVideo, setPriceVideo] = useState(profile?.priceVideo || 2);
+  const [bio, setBio] = useState(profile?.bio || "I'm a great listener!");
 
-  const handleSave = () => {
-    toast({
-      title: "Profile Updated",
-      description: "Your rates and bio have been updated.",
-    });
+  const handleSave = async () => {
+    try {
+      await api.user.updateProfile({
+        priceVoice,
+        priceVideo,
+        bio,
+        // Add other fields like tags if implemented
+      });
+      toast({
+        title: "Profile Updated",
+        description: "Your rates and bio have been updated.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update profile.",
+        variant: "destructive",
+      });
+    }
   };
 
   return (

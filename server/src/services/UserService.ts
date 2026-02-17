@@ -18,13 +18,26 @@ export class UserService {
         image: user.image,
         bio: profile.bio,
         avatar: profile.avatar,
+        gender: profile.gender,
+        languages: profile.languages,
+        interests: profile.interests,
+        dob: profile.dob,
+        address: profile.address,
+        phone: profile.phone,
+        city: profile.city,
+        country: profile.country,
         tags: profile.tags,
         priceVoice: profile.priceVoice,
         priceVideo: profile.priceVideo,
         rating: profile.rating,
+        reviewCount: profile.reviewCount,
         verified: profile.verified,
+        verificationStatus: profile.verificationStatus,
         balance: profile.balance,
-        earnings: profile.earnings,
+        earningsTotal: profile.earningsTotal,
+        earningsPending: profile.earningsPending,
+        isOnline: profile.isOnline,
+        lastSeen: profile.lastSeen,
       })
       .from(user)
       .leftJoin(profile, eq(user.id, profile.userId))
@@ -40,13 +53,26 @@ export class UserService {
       email: row.email,
       avatar: row.avatar ?? row.image ?? undefined,
       bio: row.bio ?? undefined,
+      gender: row.gender ?? undefined,
+      languages: row.languages ?? undefined,
+      interests: row.interests ?? undefined,
+      dob: row.dob ?? undefined,
+      address: row.address ?? undefined,
+      phone: row.phone ?? undefined,
+      city: row.city ?? undefined,
+      country: row.country ?? undefined,
       tags: row.tags ?? undefined,
       priceVoice: row.priceVoice ?? undefined,
       priceVideo: row.priceVideo ?? undefined,
       rating: row.rating ?? undefined,
+      reviewCount: row.reviewCount ?? undefined,
       verified: row.verified ?? undefined,
+      verificationStatus: row.verificationStatus ?? undefined,
       balance: row.balance ?? undefined,
-      earnings: row.earnings ?? undefined,
+      earningsTotal: row.earningsTotal ?? undefined,
+      earningsPending: row.earningsPending ?? undefined,
+      isOnline: row.isOnline ?? undefined,
+      lastSeen: row.lastSeen ?? undefined,
     };
   }
 
@@ -143,6 +169,26 @@ export class UserService {
         });
     } catch (error) {
       logger.error({ error, userId, state }, "Failed to update user presence");
+    }
+  }
+
+  static async updateProfile(userId: string, data: any): Promise<void> {
+    try {
+      // Remove undefined fields
+      Object.keys(data).forEach(
+        (key) => data[key] === undefined && delete data[key],
+      );
+
+      await db
+        .insert(profile)
+        .values({ userId, ...data })
+        .onConflictDoUpdate({
+          target: profile.userId,
+          set: { ...data, updatedAt: new Date() },
+        });
+    } catch (error) {
+      logger.error({ error, userId }, "Failed to update profile");
+      throw error;
     }
   }
 

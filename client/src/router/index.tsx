@@ -8,6 +8,7 @@ import Home from "../pages/Home";
 import AuthPage from "../pages/Auth";
 import Dashboard from "../pages/Dashboard";
 import CompanionDashboard from "../pages/CompanionDashboard";
+import AdminDashboard from "../pages/AdminDashboard";
 import NotFound from "../pages/not-found";
 
 // Root route
@@ -57,6 +58,13 @@ const companionRoute = createRoute({
   component: CompanionDashboard,
 });
 
+// Admin Dashboard route
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin",
+  component: AdminDashboard,
+});
+
 // Route tree
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -64,6 +72,7 @@ const routeTree = rootRoute.addChildren([
   signupRoute,
   dashboardRoute,
   companionRoute,
+  adminRoute,
   notFoundRoute,
 ]);
 

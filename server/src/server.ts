@@ -15,6 +15,9 @@ import { PresenceService } from "./services/PresenceService.js";
 import { SessionService } from "./services/SessionService.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
+import transactionRoutes from "./routes/transaction.routes.js";
+import companionRoutes from "./routes/companion.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 import { requestIdMiddleware } from "./middleware/requestId.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import pinoHttp from "pino-http";
@@ -86,6 +89,9 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 // ─── API routes ─────────────────────────────────────────────────
 app.use("/api/sessions", sessionLimiter, sessionRoutes);
 app.use("/api/users", apiLimiter, userRoutes);
+app.use("/api/wallet", apiLimiter, transactionRoutes);
+app.use("/api/companions", apiLimiter, companionRoutes);
+app.use("/api/admin", apiLimiter, adminRoutes);
 
 // ─── Health check ───────────────────────────────────────────────
 app.get("/api/health", async (_req, res) => {

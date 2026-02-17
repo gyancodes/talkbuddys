@@ -27,98 +27,13 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSession, signOut } from "@/lib/auth";
 
-// Mock Data
-const MOCK_USER = {
-  name: "Alex User",
-  email: "alex@example.com",
-  balance: 150,
-  bio: "Just looking for some good conversation and friendly people.",
-  avatar: "https://i.pravatar.cc/150?u=alex",
-  totalCalls: 42,
-  totalHours: 18.5,
-  memberSince: "Jan 2024",
-};
+import { api } from "@/lib/api";
 
-const MOCK_COMPANIONS = [
-  {
-    id: 1,
-    name: "Sarah",
-    age: 24,
-    bio: "Loves jazz, coffee, and late night talks 🎷☕",
-    priceVoice: 15,
-    priceVideo: 25,
-    online: true,
-    image: "https://i.pravatar.cc/300?u=sarah",
-    rating: 4.9,
-    tags: ["Listener", "Funny"],
-    verified: true,
-  },
-  {
-    id: 2,
-    name: "Mike",
-    age: 28,
-    bio: "Tech enthusiast and avid hiker. Let's chat about the outdoors!",
-    priceVoice: 20,
-    priceVideo: 35,
-    online: true,
-    image: "https://i.pravatar.cc/300?u=mike",
-    rating: 4.8,
-    tags: ["Advice", "Chill"],
-    verified: true,
-  },
-  {
-    id: 3,
-    name: "Jessica",
-    age: 22,
-    bio: "Student by day, gamer by night. I can listen to anything.",
-    priceVoice: 10,
-    priceVideo: 18,
-    online: false,
-    image: "https://i.pravatar.cc/300?u=jessica",
-    rating: 4.7,
-    tags: ["Gamer", "Support"],
-    verified: false,
-  },
-  {
-    id: 4,
-    name: "David",
-    age: 30,
-    bio: "Professional chef who loves swapping recipes and life stories.",
-    priceVoice: 25,
-    priceVideo: 40,
-    online: true,
-    image: "https://i.pravatar.cc/300?u=david",
-    rating: 5.0,
-    tags: ["Life Coach", "Foodie"],
-    verified: true,
-  },
-  {
-    id: 5,
-    name: "Emma",
-    age: 26,
-    bio: "Art lover and creative soul. Here to help you unwind.",
-    priceVoice: 18,
-    priceVideo: 30,
-    online: true,
-    image: "https://i.pravatar.cc/300?u=emma",
-    rating: 4.9,
-    tags: ["Creative", "Calm"],
-    verified: true,
-  },
-  {
-    id: 6,
-    name: "Ryan",
-    age: 27,
-    bio: "Musician and traveler. Ask me about my latest trip!",
-    priceVoice: 22,
-    priceVideo: 38,
-    online: false,
-    image: "https://i.pravatar.cc/300?u=ryan",
-    rating: 4.6,
-    tags: ["Travel", "Music"],
-    verified: false,
-  },
-];
+const LoadingSpinner = () => (
+  <div className="flex justify-center items-center h-40">
+    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+  </div>
+);
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<"browse" | "profile" | "wallet">(
@@ -174,11 +89,27 @@ export default function Dashboard() {
   }
 
   // Use real session data with mock fallbacks for fields not yet in the API
+  const [balance, setBalance] = useState<number>(0);
+
+  useEffect(() => {
+    if (session?.user) {
+      api.wallet
+        .getBalance()
+        .then((data) => setBalance(data.balance))
+        .catch(console.error);
+    }
+  }, [session]);
+
   const currentUser = {
-    ...MOCK_USER,
-    name: session.user.name || MOCK_USER.name,
-    email: session.user.email || MOCK_USER.email,
-    avatar: session.user.image || MOCK_USER.avatar,
+    name: session.user.name || "User",
+    email: session.user.email || "",
+    balance: balance,
+    bio: "Bio here", // TODO: fetch profile
+    avatar: session.user.image || "https://github.com/shadcn.png",
+    totalCalls: 0,
+    totalHours: 0,
+    memberSince: "Jan 2024",
+    id: session.user.id,
   };
 
   return (
@@ -355,6 +286,26 @@ function MobileNavButton({ active, onClick, icon: Icon }: any) {
 }
 
 function BrowseTab() {
+  const [companions, setCompanions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const fetchCompanions = async () => {
+      try {
+        setLoading(true);
+        // Pass search as filter if needed, backend currently doesn't search by name but supports gender/lang
+        const data = await api.companions.search({});
+        setCompanions(data);
+      } catch (error) {
+        console.error("Failed to fetch companions", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCompanions();
+  }, []);
+
   return (
     <div className="space-y-8 md:space-y-12">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-8">
@@ -384,99 +335,109 @@ function BrowseTab() {
         >
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
           <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             className="w-full md:w-96 pl-12 h-16 rounded-2xl border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm focus-visible:ring-primary/30 focus-visible:border-primary transition-all text-base"
             placeholder="Search by interest, name, or tag..."
           />
         </motion.div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10 pb-4">
-        {MOCK_COMPANIONS.map((companion, i) => (
-          <motion.div
-            key={companion.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className="group"
-          >
-            <div className="bg-white dark:bg-[#111] rounded-3xl p-6 border border-gray-100 dark:border-white/5 shadow-sm hover:shadow-xl hover:border-gray-200 dark:hover:border-white/10 transition-all duration-300">
-              <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 dark:bg-slate-800 mb-6">
-                <img
-                  src={companion.image}
-                  alt={companion.name}
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
+      {loading ? (
+        <LoadingSpinner />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10 pb-4">
+          {companions.map((companion, i) => (
+            <motion.div
+              key={companion.id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.1 }}
+              className="group"
+            >
+              <div className="bg-white dark:bg-[#111] rounded-3xl p-6 border border-gray-100 dark:border-white/5 shadow-sm hover:shadow-xl hover:border-gray-200 dark:hover:border-white/10 transition-all duration-300">
+                <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 dark:bg-slate-800 mb-6">
+                  <img
+                    src={
+                      companion.image ||
+                      `https://i.pravatar.cc/300?u=${companion.id}`
+                    }
+                    alt={companion.name}
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
 
-                <div className="absolute top-4 right-4 flex gap-2">
-                  <div className="bg-white/90 dark:bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm text-slate-900 dark:text-white border border-white/20">
-                    <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400" />{" "}
-                    {companion.rating}
+                  <div className="absolute top-4 right-4 flex gap-2">
+                    <div className="bg-white/90 dark:bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm text-slate-900 dark:text-white border border-white/20">
+                      <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400" />{" "}
+                      {companion.rating || 5.0}
+                    </div>
+                  </div>
+
+                  <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
+                    {companion.isOnline ? (
+                      <span className="bg-green-500/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/10">
+                        <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>{" "}
+                        Online
+                      </span>
+                    ) : (
+                      <span className="bg-black/60 backdrop-blur-md text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/10">
+                        Offline
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
-                  {companion.online ? (
-                    <span className="bg-green-500/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/10">
-                      <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>{" "}
-                      Online
-                    </span>
-                  ) : (
-                    <span className="bg-black/60 backdrop-blur-md text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/10">
-                      Offline
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="px-2 pb-2">
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h3 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                      {companion.name}, {companion.age}
-                    </h3>
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {companion.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="text-xs font-semibold text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-white/5 px-3 py-1.5 rounded-full"
-                        >
-                          {tag}
-                        </span>
-                      ))}
+                <div className="px-2 pb-2">
+                  <div className="flex justify-between items-start mb-4">
+                    <div>
+                      <h3 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                        {companion.name}
+                        {/* Age not in updated schema explicitly but in DOB. keeping simple. */}
+                      </h3>
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        {companion.tags?.map((tag: string) => (
+                          <span
+                            key={tag}
+                            className="text-xs font-semibold text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-white/5 px-3 py-1.5 rounded-full"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed mb-8 line-clamp-2">
-                  {companion.bio}
-                </p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed mb-8 line-clamp-2">
+                    {companion.bio}
+                  </p>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <button className="flex flex-col items-center justify-center h-16 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold transition-all active:scale-[0.98]">
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <Phone className="w-4 h-4" />
-                      <span>Voice</span>
-                    </div>
-                    <span className="text-xs text-indigo-100 font-medium">
-                      ₹{companion.priceVoice}/min
-                    </span>
-                  </button>
-                  <button className="flex flex-col items-center justify-center h-16 rounded-2xl bg-primary hover:bg-primary/90 text-white font-bold transition-all active:scale-[0.98]">
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <Video className="w-4 h-4" />
-                      <span>Video</span>
-                    </div>
-                    <span className="text-xs text-white/80 font-medium">
-                      ₹{companion.priceVideo}/min
-                    </span>
-                  </button>
+                  <div className="grid grid-cols-2 gap-4">
+                    <button className="flex flex-col items-center justify-center h-16 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold transition-all active:scale-[0.98]">
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        <Phone className="w-4 h-4" />
+                        <span>Voice</span>
+                      </div>
+                      <span className="text-xs text-indigo-100 font-medium">
+                        ₹{companion.priceVoice || 0}/min
+                      </span>
+                    </button>
+                    <button className="flex flex-col items-center justify-center h-16 rounded-2xl bg-primary hover:bg-primary/90 text-white font-bold transition-all active:scale-[0.98]">
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        <Video className="w-4 h-4" />
+                        <span>Video</span>
+                      </div>
+                      <span className="text-xs text-white/80 font-medium">
+                        ₹{companion.priceVideo || 0}/min
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          </motion.div>
-        ))}
-      </div>
+            </motion.div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -496,12 +457,26 @@ function WalletTab({ user }: { user: UserData }) {
   const [amount, setAmount] = useState("");
   const { toast } = useToast();
 
-  const handleAddMoney = () => {
+  const handleAddMoney = async () => {
     if (!amount) return;
-    toast({
-      title: "Processing Payment",
-      description: `Adding ₹${amount} to your wallet (Demo only)`,
-    });
+    try {
+      toast({
+        title: "Processing Payment",
+        description: `Initiating recharge of ₹${amount}...`,
+      });
+      await api.wallet.recharge(Number(amount));
+      toast({
+        title: "Success",
+        description: `Added ₹${amount} to wallet.`,
+      });
+      window.location.reload(); // Simple reload to refresh balance
+    } catch (e) {
+      toast({
+        title: "Error",
+        description: "Payment failed",
+        variant: "destructive",
+      });
+    }
     setAmount("");
   };
 

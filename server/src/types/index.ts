@@ -6,13 +6,26 @@ export interface User {
   email: string;
   avatar?: string;
   bio?: string;
+  gender?: string;
+  languages?: string[];
+  interests?: string[];
+  dob?: Date;
+  address?: string;
+  phone?: string;
+  city?: string;
+  country?: string;
   tags?: string[];
   priceVoice?: number;
   priceVideo?: number;
   rating?: number;
+  reviewCount?: number;
   verified?: boolean;
+  verificationStatus?: "pending" | "approved" | "rejected";
   balance?: number;
-  earnings?: number;
+  earningsTotal?: number;
+  earningsPending?: number;
+  isOnline?: boolean;
+  lastSeen?: Date;
 }
 
 // --- Session Types ---

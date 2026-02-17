@@ -26,6 +26,22 @@ export const sessionStateEnum = pgEnum("session_state", [
 
 export const callTypeEnum = pgEnum("call_type", ["voice", "video"]);
 export const userRoleEnum = pgEnum("user_role", ["user", "companion", "admin"]);
+export const transactionTypeEnum = pgEnum("transaction_type", [
+  "credit_recharge",
+  "debit_call",
+  "payout",
+  "bonus",
+]);
+export const transactionStatusEnum = pgEnum("transaction_status", [
+  "pending",
+  "success",
+  "failed",
+]);
+export const verificationStatusEnum = pgEnum("verification_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);
 
 // ─── Better Auth Tables ─────────────────────────────────────────
 // These tables are managed by better-auth migrations.
@@ -94,14 +110,28 @@ export const profile = pgTable("profile", {
     .references(() => user.id, { onDelete: "cascade" }),
   bio: text("bio"),
   avatar: text("avatar"),
+  gender: text("gender"),
+  languages: text("languages").array(),
+  interests: text("interests").array(),
+  dob: timestamp("dob"),
+  address: text("address"),
+  phone: text("phone"),
+  city: text("city"),
+  country: text("country"),
   tags: text("tags").array(),
   priceVoice: integer("price_voice").default(0),
   priceVideo: integer("price_video").default(0),
   rating: real("rating").default(0),
+  reviewCount: integer("review_count").default(0),
   verified: boolean("verified").default(false),
+  verificationStatus: verificationStatusEnum("verification_status").default(
+    "pending",
+  ),
   balance: integer("balance").default(0),
-  earnings: integer("earnings").default(0),
+  earningsTotal: integer("earnings_total").default(0),
+  earningsPending: integer("earnings_pending").default(0),
   isOnline: boolean("is_online").default(false),
+  lastSeen: timestamp("last_seen"),
   presenceState: presenceStateEnum("presence_state").default("offline"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -125,6 +155,7 @@ export const callSession = pgTable("call_session", {
   endTime: timestamp("end_time"),
   duration: integer("duration"), // in seconds
   cost: real("cost"), // calculated cost
+  status: sessionStateEnum("status").default("initiated"),
 });
 
 /**
@@ -138,5 +169,31 @@ export const block = pgTable("block", {
   blockedId: text("blocked_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const transaction = pgTable("transaction", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id),
+  amount: real("amount").notNull(),
+  type: transactionTypeEnum("type").notNull(),
+  status: transactionStatusEnum("status").notNull().default("pending"),
+  referenceId: text("reference_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const review = pgTable("review", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  callSessionId: uuid("call_session_id").references(() => callSession.id),
+  reviewerId: text("reviewer_id")
+    .notNull()
+    .references(() => user.id),
+  targetId: text("target_id")
+    .notNull()
+    .references(() => user.id),
+  rating: integer("rating").notNull(),
+  comment: text("comment"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
