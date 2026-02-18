@@ -10,6 +10,48 @@ export const api = {
       if (!res.ok) throw new Error("Failed to fetch balance");
       return res.json();
     },
+
+    /**
+     * Create a payment order. Returns orderId, amount, credits, and gateway config.
+     */
+    createOrder: async (amount: number) => {
+      const res = await fetch("/api/wallet/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to create order");
+      }
+      return res.json();
+    },
+
+    /**
+     * Verify a payment after the user completes it.
+     * In mock mode, the signature can be any string.
+     */
+    verifyPayment: async (
+      orderId: string,
+      paymentId: string,
+      signature: string,
+    ) => {
+      const res = await fetch("/api/wallet/verify-payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, paymentId, signature }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Payment verification failed");
+      }
+      return res.json();
+    },
+
+    /**
+     * @deprecated Use createOrder + verifyPayment instead.
+     * Kept for backward compatibility.
+     */
     recharge: async (amount: number) => {
       const res = await fetch("/api/wallet/recharge", {
         method: "POST",
@@ -19,8 +61,13 @@ export const api = {
       if (!res.ok) throw new Error("Recharge failed");
       return res.json();
     },
-    getTransactions: async () => {
-      const res = await fetch("/api/wallet/transactions");
+
+    getTransactions: async (limit?: number, offset?: number) => {
+      const params = new URLSearchParams();
+      if (limit) params.append("limit", String(limit));
+      if (offset) params.append("offset", String(offset));
+      const qs = params.toString();
+      const res = await fetch(`/api/wallet/transactions${qs ? `?${qs}` : ""}`);
       if (!res.ok) throw new Error("Failed to fetch transactions");
       return res.json();
     },

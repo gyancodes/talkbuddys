@@ -1,0 +1,513 @@
+import { eq, desc, sql } from "drizzle-orm";
+import { db } from "../lib/db.js";
+import { wallet, walletTransaction, profile } from "../db/schema.js";
+import { config } from "../config/index.js";
+import { logger } from "../lib/logger.js";
+import { logAudit } from "../lib/logger.js";
+import { getPaymentGateway } from "./PaymentGateway.js";
+import type {
+  GatewayOrder,
+  GatewayWebhookEvent,
+} from "../types/index.js";
+
+export class WalletService {
+  // ─── Credit Conversion ──────────────────────────────────────────
+
+  /**
+   * Convert INR amount to wallet credits using the configured rate.
+   * Default: 1 INR = 1 credit (configurable via CREDIT_CONVERSION_RATE)
+   */
+  static convertToCredits(amountInr: number): number {
+    return Math.floor(amountInr * config.wallet.creditConversionRate);
+  }
+
+  // ─── Wallet CRUD ────────────────────────────────────────────────
+
+  /**
+   * Get or create a wallet for the given user.
+   * Lazily creates the wallet on first access.
+   */
+  static async getOrCreateWallet(userId: string) {
+    const existing = await db.query.wallet.findFirst({
+      where: eq(wallet.userId, userId),
+    });
+
+    if (existing) return existing;
+
+    const [newWallet] = await db
+      .insert(wallet)
+      .values({ userId, balance: 0, totalCredited: 0, totalDebited: 0 })
+      .onConflictDoNothing({ target: wallet.userId })
+      .returning();
+
+    // If onConflictDoNothing returned nothing (race condition), re-fetch
+    if (!newWallet) {
+      const refetched = await db.query.wallet.findFirst({
+        where: eq(wallet.userId, userId),
+      });
+      return refetched!;
+    }
+
+    logger.info({ userId, walletId: newWallet.id }, "Wallet created");
+    return newWallet;
+  }
+
+  /**
+   * Get wallet balance for a user.
+   */
+  static async getBalance(userId: string) {
+    const w = await this.getOrCreateWallet(userId);
+    return {
+      balance: w.balance,
+      totalCredited: w.totalCredited,
+      totalDebited: w.totalDebited,
+    };
+  }
+
+  // ─── Payment Order Flow ─────────────────────────────────────────
+
+  /**
+   * Create a payment order via the gateway and record a pending transaction.
+   */
+  static async createOrder(userId: string, amountInr: number) {
+    // Validate amount
+    if (amountInr < config.wallet.minRechargeAmount) {
+      throw new Error(
+        `Minimum recharge amount is ₹${config.wallet.minRechargeAmount}`,
+      );
+    }
+    if (amountInr > config.wallet.maxRechargeAmount) {
+      throw new Error(
+        `Maximum recharge amount is ₹${config.wallet.maxRechargeAmount}`,
+      );
+    }
+
+    const w = await this.getOrCreateWallet(userId);
+    const credits = this.convertToCredits(amountInr);
+    const gateway = getPaymentGateway();
+
+    // Create order with gateway
+    const receipt = `wallet_${userId}_${Date.now()}`;
+    const order: GatewayOrder = await gateway.createOrder(
+      amountInr,
+      "INR",
+      receipt,
+    );
+
+    // Record pending transaction
+    const [tx] = await db
+      .insert(walletTransaction)
+      .values({
+        walletId: w.id,
+        userId,
+        gatewayOrderId: order.orderId,
+        amountInr,
+        credits,
+        type: "credit_purchase",
+        status: "pending",
+        description: `Add ${credits} credits for ₹${amountInr}`,
+        metadata: { receipt, gatewayStatus: order.status },
+      })
+      .returning();
+
+    logger.info(
+      { userId, orderId: order.orderId, amountInr, credits },
+      "Payment order created",
+    );
+
+    return {
+      orderId: order.orderId,
+      amount: amountInr,
+      currency: "INR",
+      credits,
+      transactionId: tx.id,
+      gatewayConfig: {
+        key: gateway.getPublicKey(),
+        name: "TalkBuddys",
+        description: `Add ${credits} credits`,
+        prefill: {},
+      },
+    };
+  }
+
+  // ─── Payment Verification ───────────────────────────────────────
+
+  /**
+   * Verify a payment and credit the wallet atomically.
+   * Uses a DB transaction with rollback on failure.
+   */
+  static async verifyPayment(
+    userId: string,
+    orderId: string,
+    paymentId: string,
+    signature: string,
+  ) {
+    const gateway = getPaymentGateway();
+
+    // 1. Verify with gateway
+    const isValid = await gateway.verifyPayment(orderId, paymentId, signature);
+    if (!isValid) {
+      // Mark transaction as failed
+      await db
+        .update(walletTransaction)
+        .set({
+          status: "failed",
+          gatewayPaymentId: paymentId,
+          metadata: sql`COALESCE(metadata, '{}'::jsonb) || '{"failureReason": "signature_mismatch"}'::jsonb`,
+          updatedAt: new Date(),
+        })
+        .where(eq(walletTransaction.gatewayOrderId, orderId));
+
+      throw new Error("Payment verification failed — invalid signature");
+    }
+
+    // 2. Credit wallet atomically
+    return await this.creditWalletForOrder(userId, orderId, paymentId);
+  }
+
+  /**
+   * Credit wallet for a verified order. Idempotent — safe to call multiple times.
+   * Used by both verify-payment endpoint and webhook handler.
+   */
+  static async creditWalletForOrder(
+    userId: string,
+    orderId: string,
+    paymentId: string,
+  ) {
+    // Use a DB transaction for atomicity
+    return await db.transaction(async (tx) => {
+      // Find the pending transaction
+      const [pendingTx] = await tx
+        .select()
+        .from(walletTransaction)
+        .where(eq(walletTransaction.gatewayOrderId, orderId))
+        .limit(1);
+
+      if (!pendingTx) {
+        throw new Error(`No transaction found for order ${orderId}`);
+      }
+
+      // Idempotency: if already processed, return current state
+      if (pendingTx.status === "success") {
+        const w = await tx.query.wallet.findFirst({
+          where: eq(wallet.userId, userId),
+        });
+        return {
+          success: true,
+          credits: pendingTx.credits,
+          newBalance: w?.balance ?? 0,
+          transactionId: pendingTx.id,
+          alreadyProcessed: true,
+        };
+      }
+
+      if (pendingTx.status === "failed") {
+        throw new Error(`Transaction ${pendingTx.id} already marked as failed`);
+      }
+
+      // Verify the transaction belongs to this user
+      if (pendingTx.userId !== userId) {
+        throw new Error("Transaction does not belong to this user");
+      }
+
+      // Update transaction status
+      await tx
+        .update(walletTransaction)
+        .set({
+          status: "success",
+          gatewayPaymentId: paymentId,
+          updatedAt: new Date(),
+        })
+        .where(eq(walletTransaction.id, pendingTx.id));
+
+      // Credit wallet balance
+      const [updatedWallet] = await tx
+        .update(wallet)
+        .set({
+          balance: sql`${wallet.balance} + ${pendingTx.credits}`,
+          totalCredited: sql`${wallet.totalCredited} + ${pendingTx.credits}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(wallet.id, pendingTx.walletId))
+        .returning();
+
+      // Also sync profile.balance for backward compatibility
+      await tx
+        .update(profile)
+        .set({
+          balance: sql`COALESCE(${profile.balance}, 0) + ${pendingTx.credits}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(profile.userId, userId));
+
+      // Audit log
+      logAudit("wallet_credit", userId, {
+        transactionId: pendingTx.id,
+        orderId,
+        paymentId,
+        amountInr: pendingTx.amountInr,
+        credits: pendingTx.credits,
+        newBalance: updatedWallet.balance,
+      });
+
+      logger.info(
+        {
+          userId,
+          orderId,
+          credits: pendingTx.credits,
+          newBalance: updatedWallet.balance,
+        },
+        "Wallet credited successfully",
+      );
+
+      return {
+        success: true,
+        credits: pendingTx.credits,
+        newBalance: updatedWallet.balance,
+        transactionId: pendingTx.id,
+        alreadyProcessed: false,
+      };
+    });
+  }
+
+  // ─── Webhook Processing ─────────────────────────────────────────
+
+  /**
+   * Process a payment gateway webhook event.
+   * Handles payment.captured and payment.failed events.
+   */
+  static async processWebhookEvent(event: GatewayWebhookEvent) {
+    const paymentEntity = event.payload?.payment?.entity;
+    if (!paymentEntity) {
+      logger.warn({ event: event.event }, "Webhook event missing payment entity");
+      return { processed: false, reason: "missing_payment_entity" };
+    }
+
+    const { id: paymentId, order_id: orderId, status } = paymentEntity;
+
+    // Find the transaction
+    const [tx] = await db
+      .select()
+      .from(walletTransaction)
+      .where(eq(walletTransaction.gatewayOrderId, orderId))
+      .limit(1);
+
+    if (!tx) {
+      logger.warn({ orderId }, "Webhook: no transaction found for order");
+      return { processed: false, reason: "transaction_not_found" };
+    }
+
+    // Already processed — idempotent
+    if (tx.status !== "pending") {
+      logger.info(
+        { orderId, currentStatus: tx.status },
+        "Webhook: transaction already processed",
+      );
+      return { processed: true, reason: "already_processed" };
+    }
+
+    switch (event.event) {
+      case "payment.captured": {
+        const result = await this.creditWalletForOrder(
+          tx.userId,
+          orderId,
+          paymentId,
+        );
+        return { processed: true, result };
+      }
+
+      case "payment.failed": {
+        await db
+          .update(walletTransaction)
+          .set({
+            status: "failed",
+            gatewayPaymentId: paymentId,
+            metadata: sql`COALESCE(metadata, '{}'::jsonb) || ${JSON.stringify({ failureReason: "payment_failed", gatewayStatus: status })}::jsonb`,
+            updatedAt: new Date(),
+          })
+          .where(eq(walletTransaction.id, tx.id));
+
+        logger.info(
+          { orderId, paymentId },
+          "Webhook: payment marked as failed",
+        );
+
+        return { processed: true, reason: "payment_failed" };
+      }
+
+      default:
+        logger.info({ event: event.event }, "Webhook: unhandled event type");
+        return { processed: false, reason: "unhandled_event" };
+    }
+  }
+
+  // ─── Wallet Summary ──────────────────────────────────────────────
+
+  /**
+   * Get a full wallet summary including balance, totals, and last transaction date.
+   */
+  static async getWalletSummary(userId: string) {
+    const w = await this.getOrCreateWallet(userId);
+
+    // Get last transaction date
+    const lastTx = await db.query.walletTransaction.findFirst({
+      where: eq(walletTransaction.userId, userId),
+      orderBy: [desc(walletTransaction.createdAt)],
+      columns: { createdAt: true },
+    });
+
+    return {
+      balance: w.balance,
+      totalCredited: w.totalCredited,
+      totalDebited: w.totalDebited,
+      lastTransactionAt: lastTx?.createdAt ?? null,
+      createdAt: w.createdAt,
+      updatedAt: w.updatedAt,
+    };
+  }
+
+  // ─── Transaction History ────────────────────────────────────────
+
+  /**
+   * Get paginated and filtered transaction history for a user.
+   */
+  static async getTransactions(
+    userId: string,
+    options: {
+      limit?: number;
+      offset?: number;
+      type?: string;
+      status?: string;
+      from?: Date;
+      to?: Date;
+      sort?: "asc" | "desc";
+    } = {},
+  ) {
+    const {
+      limit = 50,
+      offset = 0,
+      type,
+      status,
+      from,
+      to,
+      sort = "desc",
+    } = options;
+
+    const conditions: any[] = [eq(walletTransaction.userId, userId)];
+
+    if (type) {
+      conditions.push(eq(walletTransaction.type, type as any));
+    }
+    if (status) {
+      conditions.push(eq(walletTransaction.status, status as any));
+    }
+    if (from) {
+      conditions.push(sql`${walletTransaction.createdAt} >= ${from}`);
+    }
+    if (to) {
+      conditions.push(sql`${walletTransaction.createdAt} <= ${to}`);
+    }
+
+    const orderDirection =
+      sort === "asc"
+        ? [asc(walletTransaction.createdAt)]
+        : [desc(walletTransaction.createdAt)];
+
+    const transactions = await db
+      .select()
+      .from(walletTransaction)
+      .where(and(...conditions))
+      .orderBy(...orderDirection)
+      .limit(limit)
+      .offset(offset);
+
+    // Get total count for pagination
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(walletTransaction)
+      .where(and(...conditions));
+
+    return {
+      transactions,
+      total: count,
+      limit,
+      offset,
+      hasMore: offset + limit < count,
+    };
+  }
+
+  // ─── Debit Operations (for call charges, etc.) ──────────────────
+
+  /**
+   * Debit credits from a user's wallet (e.g., for call charges).
+   * Returns the updated balance or throws if insufficient funds.
+   */
+  static async debitCredits(
+    userId: string,
+    credits: number,
+    description: string,
+    metadata?: Record<string, unknown>,
+  ) {
+    return await db.transaction(async (tx) => {
+      const w = await tx.query.wallet.findFirst({
+        where: eq(wallet.userId, userId),
+      });
+
+      if (!w) {
+        throw new Error("Wallet not found");
+      }
+
+      if (w.balance < credits) {
+        throw new Error("Insufficient wallet balance");
+      }
+
+      // Create debit transaction
+      const [debitTx] = await tx
+        .insert(walletTransaction)
+        .values({
+          walletId: w.id,
+          userId,
+          amountInr: credits / config.wallet.creditConversionRate,
+          credits: -credits,
+          type: "debit_call",
+          status: "success",
+          description,
+          metadata: metadata ?? null,
+        })
+        .returning();
+
+      // Update wallet balance
+      const [updatedWallet] = await tx
+        .update(wallet)
+        .set({
+          balance: sql`${wallet.balance} - ${credits}`,
+          totalDebited: sql`${wallet.totalDebited} + ${credits}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(wallet.id, w.id))
+        .returning();
+
+      // Sync profile.balance
+      await tx
+        .update(profile)
+        .set({
+          balance: sql`GREATEST(COALESCE(${profile.balance}, 0) - ${credits}, 0)`,
+          updatedAt: new Date(),
+        })
+        .where(eq(profile.userId, userId));
+
+      logAudit("wallet_debit", userId, {
+        transactionId: debitTx.id,
+        credits,
+        description,
+        newBalance: updatedWallet.balance,
+      });
+
+      return {
+        transactionId: debitTx.id,
+        credits: -credits,
+        newBalance: updatedWallet.balance,
+      };
+    });
+  }
+}

@@ -166,9 +166,8 @@ export class SessionService {
         await tx
           .update(profile)
           .set({
-            earnings: sql`${profile.earnings} + ${cost}`,
-            balance: sql`${profile.balance} + ${cost}`, // giving them balance too? No, separated.
-            // Usually earnings are separate. Let's just update earnings.
+            earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${cost}`,
+            earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${cost}`,
           })
           .where(eq(profile.userId, existing.calleeId));
 

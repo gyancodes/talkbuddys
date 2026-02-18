@@ -7,6 +7,7 @@ import {
   real,
   uuid,
   pgEnum,
+  jsonb,
 } from "drizzle-orm/pg-core";
 
 // ─── Enums ──────────────────────────────────────────────────────
@@ -33,6 +34,18 @@ export const transactionTypeEnum = pgEnum("transaction_type", [
   "bonus",
 ]);
 export const transactionStatusEnum = pgEnum("transaction_status", [
+  "pending",
+  "success",
+  "failed",
+]);
+export const walletTxTypeEnum = pgEnum("wallet_tx_type", [
+  "credit_purchase",
+  "debit_call",
+  "payout",
+  "bonus",
+  "refund",
+]);
+export const walletTxStatusEnum = pgEnum("wallet_tx_status", [
   "pending",
   "success",
   "failed",
@@ -196,4 +209,44 @@ export const review = pgTable("review", {
   rating: integer("rating").notNull(),
   comment: text("comment"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/**
+ * Wallet — one per user, tracks credit balance.
+ */
+export const wallet = pgTable("wallet", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: "cascade" }),
+  balance: integer("balance").notNull().default(0),
+  totalCredited: integer("total_credited").notNull().default(0),
+  totalDebited: integer("total_debited").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * Wallet transactions — detailed log of every wallet operation
+ * with payment gateway references and credit conversion info.
+ */
+export const walletTransaction = pgTable("wallet_transaction", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  walletId: uuid("wallet_id")
+    .notNull()
+    .references(() => wallet.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id),
+  gatewayOrderId: text("gateway_order_id").unique(),
+  gatewayPaymentId: text("gateway_payment_id"),
+  amountInr: real("amount_inr").notNull(),
+  credits: integer("credits").notNull(),
+  type: walletTxTypeEnum("type").notNull(),
+  status: walletTxStatusEnum("status").notNull().default("pending"),
+  description: text("description"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

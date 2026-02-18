@@ -1,136 +1,211 @@
 import { Router } from "express";
-import { eq, desc } from "drizzle-orm";
-import { db } from "../lib/db.js";
-import { transaction, user, profile } from "../db/schema.js";
 import { auth } from "../lib/auth.js";
-import { toNodeHandler } from "better-auth/node";
 import { logAudit, logSecurity } from "../lib/logger.js";
+import { logger } from "../lib/logger.js";
+import { WalletService } from "../services/WalletService.js";
+import { getPaymentGateway } from "../services/PaymentGateway.js";
+import {
+  createOrderSchema,
+  verifyPaymentSchema,
+  transactionsQuerySchema,
+} from "../validators/wallet.validators.js";
+import type { GatewayWebhookEvent } from "../types/index.js";
 
 const router = Router();
 
-// Middleware to ensure user is authenticated
-const requireAuth = async (req: any, res: any, next: any) => {
-  const session = await auth.api.getSession({
-    headers: req.headers,
-  });
+// ─── Auth Middleware ─────────────────────────────────────────────
 
-  if (!session) {
+const requireAuth = async (req: any, res: any, next: any) => {
+  try {
+    const session = await auth.api.getSession({
+      headers: req.headers,
+    });
+
+    if (!session) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    req.user = session.user;
+    next();
+  } catch (error) {
+    logger.error({ error }, "Auth middleware error");
     return res.status(401).json({ error: "Unauthorized" });
   }
-
-  req.user = session.user;
-  next();
 };
 
-// GET /api/wallet/balance
+// ─── GET /api/wallet/balance ────────────────────────────────────
+// Returns current wallet balance and credit totals.
+
 router.get("/balance", requireAuth, async (req: any, res) => {
   try {
-    const userProfile = await db.query.profile.findFirst({
-      where: eq(profile.userId, req.user.id),
-    });
-
-    // If profile doesn't exist (should happen on registration ideally), return 0
-    // But schema says profile is separate. Let's assume profile created on reg.
-    // For now, fetch from profile.
-
-    // Wait, profile is not imported. Let's import it.
-    // Actually, user table doesn't have balance. Profile has balance.
-    // Let's check schema again. `profile` has `balance`.
-
-    // Correct logic:
-    const userProfileData = await db.query.profile.findFirst({
-      where: (profile, { eq }) => eq(profile.userId, req.user.id),
-    });
-
-    res.json({ balance: userProfileData?.balance || 0 });
+    const balance = await WalletService.getBalance(req.user.id);
+    res.json(balance);
   } catch (error) {
+    logger.error({ error, userId: req.user?.id }, "Failed to fetch balance");
     res.status(500).json({ error: "Failed to fetch balance" });
   }
 });
 
-// POST /api/wallet/recharge
-// This is a MOCK implementation. in real world, this would initiate a PG order.
-router.post("/recharge", requireAuth, async (req: any, res) => {
-  const { amount } = req.body;
+// ─── POST /api/wallet/create-order ──────────────────────────────
+// Creates a payment order via the gateway and records a pending transaction.
 
-  if (!amount || amount <= 0) {
-    logSecurity("recharge_invalid_amount", {
-      userId: req.user?.id,
-      amount,
-    });
-    
-    return res.status(400).json({ error: "Invalid amount" });
-  }
-
+router.post("/create-order", requireAuth, async (req: any, res) => {
   try {
-    // 1. Create a transaction record
-    const [newTransaction] = await db
-      .insert(transaction)
-      .values({
-        userId: req.user.id,
-        amount: amount,
-        type: "credit_recharge",
-        status: "success", // Mocking success immediately
-        referenceId: `mock_${Date.now()}`,
-      })
-      .returning();
-
-    // 2. Update user balance in profile
-    // We need to upsert profile if it doesn't exist, or update if it does.
-    // Drizzle doesn't have easier upsert in all drivers, but PG has.
-    // For simplicity, let's assume profile exists or we create it.
-
-    // Check if profile exists
-    const existingProfile = await db.query.profile.findFirst({
-      where: (profile, { eq }) => eq(profile.userId, req.user.id),
-    });
-
-    if (existingProfile) {
-      await db
-        .update(profile)
-        .set({ balance: (existingProfile.balance || 0) + amount })
-        .where(eq(profile.userId, req.user.id));
-    } else {
-      // Create profile? Usually created at signup or "become a companion".
-      // For standard user, maybe they don't have a profile entry yet?
-      // Schema: `profile` keys off `userId`. User table exists.
-      // Let's create it with just balance.
-      await db.insert(profile).values({
-        userId: req.user.id,
-        balance: amount,
+    const parsed = createOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      logSecurity("create_order_invalid_input", {
+        userId: req.user?.id,
+        errors: parsed.error.flatten(),
+      });
+      return res.status(400).json({
+        error: "Invalid input",
+        details: parsed.error.flatten().fieldErrors,
       });
     }
 
-    res.json({
-      success: true,
-      transaction: newTransaction,
-      newBalance: (existingProfile?.balance || 0) + amount,
-    });
-    
-    // Audit log for successful recharge
-    logAudit("wallet_recharge", req.user.id, {
-      transactionId: newTransaction.id,
+    const { amount } = parsed.data;
+    const result = await WalletService.createOrder(req.user.id, amount);
+
+    logAudit("wallet_order_created", req.user.id, {
+      orderId: result.orderId,
       amount,
-      newBalance: (existingProfile?.balance || 0) + amount,
-      paymentMethod: "mock",
+      credits: result.credits,
     });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Recharge failed" });
+
+    res.json(result);
+  } catch (error: any) {
+    logger.error({ error, userId: req.user?.id }, "Failed to create order");
+    res.status(400).json({ error: error.message || "Failed to create order" });
   }
 });
 
-// GET /api/wallet/transactions
+// ─── POST /api/wallet/verify-payment ────────────────────────────
+// Verifies a payment with the gateway and credits the wallet atomically.
+
+router.post("/verify-payment", requireAuth, async (req: any, res) => {
+  try {
+    const parsed = verifyPaymentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      logSecurity("verify_payment_invalid_input", {
+        userId: req.user?.id,
+        errors: parsed.error.flatten(),
+      });
+      return res.status(400).json({
+        error: "Invalid input",
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const { orderId, paymentId, signature } = parsed.data;
+
+    const result = await WalletService.verifyPayment(
+      req.user.id,
+      orderId,
+      paymentId,
+      signature,
+    );
+
+    logAudit("wallet_payment_verified", req.user.id, {
+      orderId,
+      paymentId,
+      credits: result.credits,
+      newBalance: result.newBalance,
+    });
+
+    res.json(result);
+  } catch (error: any) {
+    logger.error({ error, userId: req.user?.id }, "Payment verification failed");
+    res.status(400).json({
+      error: error.message || "Payment verification failed",
+    });
+  }
+});
+
+// ─── GET /api/wallet/transactions ───────────────────────────────
+// Returns paginated transaction history for the authenticated user.
+
 router.get("/transactions", requireAuth, async (req: any, res) => {
   try {
-    const transactions = await db.query.transaction.findMany({
-      where: (transaction, { eq }) => eq(transaction.userId, req.user.id),
-      orderBy: [desc(transaction.createdAt)],
-      limit: 50,
-    });
+    const parsed = transactionsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "Invalid query parameters",
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const { limit, offset } = parsed.data;
+    const transactions = await WalletService.getTransactions(
+      req.user.id,
+      limit,
+      offset,
+    );
+
     res.json(transactions);
   } catch (error) {
+    logger.error(
+      { error, userId: req.user?.id },
+      "Failed to fetch transactions",
+    );
     res.status(500).json({ error: "Failed to fetch transactions" });
+  }
+});
+
+// ─── POST /api/wallet/webhook ───────────────────────────────────
+// Receives async payment notifications from the payment gateway.
+// No auth required — validated via webhook signature.
+
+router.post("/webhook", async (req: any, res) => {
+  try {
+    const signature = req.headers["x-razorpay-signature"] as string;
+
+    if (!signature) {
+      logSecurity("webhook_missing_signature", {
+        ip: req.ip,
+        headers: Object.keys(req.headers),
+      });
+      return res.status(400).json({ error: "Missing signature" });
+    }
+
+    // Verify webhook signature
+    const gateway = getPaymentGateway();
+    const rawBody = JSON.stringify(req.body);
+    const isValid = gateway.verifyWebhookSignature(rawBody, signature);
+
+    if (!isValid) {
+      logSecurity("webhook_invalid_signature", {
+        ip: req.ip,
+        event: req.body?.event,
+      });
+      return res.status(401).json({ error: "Invalid signature" });
+    }
+
+    // Process the webhook event
+    const event = req.body as GatewayWebhookEvent;
+
+    logger.info(
+      {
+        event: event.event,
+        orderId: event.payload?.payment?.entity?.order_id,
+        paymentId: event.payload?.payment?.entity?.id,
+      },
+      "Webhook event received",
+    );
+
+    const result = await WalletService.processWebhookEvent(event);
+
+    logAudit("webhook_processed", "system", {
+      event: event.event,
+      orderId: event.payload?.payment?.entity?.order_id,
+      result,
+    });
+
+    // Always return 200 to acknowledge receipt (gateway will retry on non-2xx)
+    res.json({ ok: true, ...result });
+  } catch (error: any) {
+    logger.error({ error }, "Webhook processing error");
+    // Still return 200 to prevent gateway retries for application errors
+    res.json({ ok: true, error: error.message });
   }
 });
 

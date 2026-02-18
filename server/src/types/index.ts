@@ -126,6 +126,76 @@ export interface WebSocketMessage {
   payload: WebSocketPayload;
 }
 
+// --- Wallet Types ---
+
+export type WalletTxType =
+  | "credit_purchase"
+  | "debit_call"
+  | "payout"
+  | "bonus"
+  | "refund";
+
+export type WalletTxStatus = "pending" | "success" | "failed";
+
+export interface Wallet {
+  id: string;
+  userId: string;
+  balance: number;
+  totalCredited: number;
+  totalDebited: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface WalletTransaction {
+  id: string;
+  walletId: string;
+  userId: string;
+  gatewayOrderId?: string;
+  gatewayPaymentId?: string;
+  amountInr: number;
+  credits: number;
+  type: WalletTxType;
+  status: WalletTxStatus;
+  description?: string;
+  metadata?: Record<string, unknown>;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface GatewayOrder {
+  orderId: string;
+  amount: number;
+  currency: string;
+  receipt: string;
+  status: string;
+}
+
+export interface GatewayWebhookEvent {
+  event: string;
+  payload: {
+    payment: {
+      entity: {
+        id: string;
+        order_id: string;
+        amount: number;
+        currency: string;
+        status: string;
+      };
+    };
+  };
+}
+
+export interface CreateOrderRequest {
+  amount: number;
+}
+
+export interface VerifyPaymentRequest {
+  orderId: string;
+  paymentId: string;
+  signature: string;
+}
+
 // --- Request/Response Types ---
 
 export interface CreateSessionRequest {

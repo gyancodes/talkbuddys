@@ -41,6 +41,21 @@ export const config = {
     secret: requiredEnv("VIDEO_SDK_SECRET"),
     tokenExpiry: Number(process.env.VIDEO_SDK_TOKEN_EXPIRY) || 600,
   },
+
+  razorpay: {
+    keyId: optionalEnv("RAZORPAY_KEY_ID", "mock_key_id"),
+    keySecret: optionalEnv("RAZORPAY_KEY_SECRET", "mock_key_secret"),
+    webhookSecret: optionalEnv("RAZORPAY_WEBHOOK_SECRET", "mock_webhook_secret"),
+  },
+
+  wallet: {
+    /** How many credits per 1 INR. Default: 1 INR = 1 credit */
+    creditConversionRate: Number(process.env.CREDIT_CONVERSION_RATE) || 1,
+    /** Minimum recharge amount in INR */
+    minRechargeAmount: Number(process.env.MIN_RECHARGE_AMOUNT) || 50,
+    /** Maximum recharge amount in INR */
+    maxRechargeAmount: Number(process.env.MAX_RECHARGE_AMOUNT) || 50000,
+  },
 };
 
 /**
