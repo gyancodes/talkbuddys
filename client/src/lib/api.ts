@@ -158,23 +158,302 @@ export const api = {
     },
   },
   admin: {
-    getVerifications: async () => {
-      const res = await fetch("/api/admin/verifications");
-      if (!res.ok) throw new Error("Failed to fetch verifications");
-      return res.json();
+    // ─── Users ────────────────────────────────────────────
+    users: {
+      list: async (filters?: Record<string, any>) => {
+        const params = new URLSearchParams();
+        if (filters?.search) params.append("search", filters.search);
+        if (filters?.role) params.append("role", filters.role);
+        if (filters?.status) params.append("status", filters.status);
+        if (filters?.limit) params.append("limit", String(filters.limit));
+        if (filters?.offset) params.append("offset", String(filters.offset));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/users${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch users");
+        return res.json();
+      },
+      getById: async (id: string) => {
+        const res = await fetch(`/api/admin/users/${id}`);
+        if (!res.ok) throw new Error("Failed to fetch user detail");
+        return res.json();
+      },
+      ban: async (id: string, reason?: string) => {
+        const res = await fetch(`/api/admin/users/${id}/ban`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason }),
+        });
+        if (!res.ok) throw new Error("Failed to ban user");
+        return res.json();
+      },
+      unban: async (id: string) => {
+        const res = await fetch(`/api/admin/users/${id}/unban`, { method: "POST" });
+        if (!res.ok) throw new Error("Failed to unban user");
+        return res.json();
+      },
+      suspend: async (id: string, reason?: string) => {
+        const res = await fetch(`/api/admin/users/${id}/suspend`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason }),
+        });
+        if (!res.ok) throw new Error("Failed to suspend user");
+        return res.json();
+      },
+      assignRole: async (id: string, role: string) => {
+        const res = await fetch(`/api/admin/users/${id}/role`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role }),
+        });
+        if (!res.ok) throw new Error("Failed to assign role");
+        return res.json();
+      },
+      getActivity: async (id: string) => {
+        const res = await fetch(`/api/admin/users/${id}/activity`);
+        if (!res.ok) throw new Error("Failed to fetch activity");
+        return res.json();
+      },
     },
-    verifyUser: async (
-      userId: string,
-      status: "approved" | "rejected",
-      reason?: string,
-    ) => {
-      const res = await fetch(`/api/admin/verify/${userId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, reason }),
-      });
-      if (!res.ok) throw new Error("Failed to verify user");
-      return res.json();
+
+    // ─── Companions ───────────────────────────────────────
+    companions: {
+      list: async (filters?: Record<string, any>) => {
+        const params = new URLSearchParams();
+        if (filters?.search) params.append("search", filters.search);
+        if (filters?.verificationStatus) params.append("verificationStatus", filters.verificationStatus);
+        if (filters?.minRating) params.append("minRating", String(filters.minRating));
+        if (filters?.limit) params.append("limit", String(filters.limit));
+        if (filters?.offset) params.append("offset", String(filters.offset));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/companions${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch companions");
+        return res.json();
+      },
+      getById: async (id: string) => {
+        const res = await fetch(`/api/admin/companions/${id}`);
+        if (!res.ok) throw new Error("Failed to fetch companion detail");
+        return res.json();
+      },
+      getMetrics: async (id: string) => {
+        const res = await fetch(`/api/admin/companions/${id}/metrics`);
+        if (!res.ok) throw new Error("Failed to fetch companion metrics");
+        return res.json();
+      },
+    },
+
+    // ─── Revenue ──────────────────────────────────────────
+    revenue: {
+      getOverview: async (period?: string) => {
+        const params = period ? `?period=${period}` : "";
+        const res = await fetch(`/api/admin/revenue/overview${params}`);
+        if (!res.ok) throw new Error("Failed to fetch revenue overview");
+        return res.json();
+      },
+      getTransactions: async (filters?: Record<string, any>) => {
+        const params = new URLSearchParams();
+        if (filters?.userId) params.append("userId", filters.userId);
+        if (filters?.type) params.append("type", filters.type);
+        if (filters?.status) params.append("status", filters.status);
+        if (filters?.from) params.append("from", filters.from);
+        if (filters?.to) params.append("to", filters.to);
+        if (filters?.limit) params.append("limit", String(filters.limit));
+        if (filters?.offset) params.append("offset", String(filters.offset));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/revenue/transactions${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch transactions");
+        return res.json();
+      },
+    },
+
+    // ─── Payouts ──────────────────────────────────────────
+    payouts: {
+      list: async (status?: string, limit?: number, offset?: number) => {
+        const params = new URLSearchParams();
+        if (status) params.append("status", status);
+        if (limit) params.append("limit", String(limit));
+        if (offset) params.append("offset", String(offset));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/payouts${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch payouts");
+        return res.json();
+      },
+      process: async (id: string) => {
+        const res = await fetch(`/api/admin/payouts/${id}/process`, { method: "POST" });
+        if (!res.ok) throw new Error("Failed to process payout");
+        return res.json();
+      },
+    },
+
+    // ─── Verification ─────────────────────────────────────
+    verification: {
+      getPending: async (limit?: number, offset?: number) => {
+        const params = new URLSearchParams();
+        if (limit) params.append("limit", String(limit));
+        if (offset) params.append("offset", String(offset));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/verification/pending${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch pending verifications");
+        return res.json();
+      },
+      reviewDocument: async (docId: string, status: "approved" | "rejected", notes?: string) => {
+        const res = await fetch(`/api/admin/verification/documents/${docId}/review`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status, notes }),
+        });
+        if (!res.ok) throw new Error("Failed to review document");
+        return res.json();
+      },
+      getHistory: async (userId: string) => {
+        const res = await fetch(`/api/admin/verification/history/${userId}`);
+        if (!res.ok) throw new Error("Failed to fetch verification history");
+        return res.json();
+      },
+    },
+
+    // ─── Analytics ────────────────────────────────────────
+    analytics: {
+      getMetrics: async () => {
+        const res = await fetch("/api/admin/analytics/metrics");
+        if (!res.ok) throw new Error("Failed to fetch metrics");
+        return res.json();
+      },
+      getUserGrowth: async (period?: string, days?: number) => {
+        const params = new URLSearchParams();
+        if (period) params.append("period", period);
+        if (days) params.append("days", String(days));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/analytics/user-growth${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch user growth");
+        return res.json();
+      },
+      getSessions: async (days?: number) => {
+        const params = days ? `?days=${days}` : "";
+        const res = await fetch(`/api/admin/analytics/sessions${params}`);
+        if (!res.ok) throw new Error("Failed to fetch session analytics");
+        return res.json();
+      },
+      getRevenue: async (days?: number) => {
+        const params = days ? `?days=${days}` : "";
+        const res = await fetch(`/api/admin/analytics/revenue${params}`);
+        if (!res.ok) throw new Error("Failed to fetch revenue analytics");
+        return res.json();
+      },
+      getGeographic: async () => {
+        const res = await fetch("/api/admin/analytics/geographic");
+        if (!res.ok) throw new Error("Failed to fetch geographic data");
+        return res.json();
+      },
+      getLeaderboard: async (metric?: string, limit?: number) => {
+        const params = new URLSearchParams();
+        if (metric) params.append("metric", metric);
+        if (limit) params.append("limit", String(limit));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/analytics/leaderboard${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch leaderboard");
+        return res.json();
+      },
+      getRetention: async (days?: number) => {
+        const params = days ? `?days=${days}` : "";
+        const res = await fetch(`/api/admin/analytics/retention${params}`);
+        if (!res.ok) throw new Error("Failed to fetch retention data");
+        return res.json();
+      },
+    },
+
+    // ─── Monitoring ───────────────────────────────────────
+    monitoring: {
+      getRealtime: async () => {
+        const res = await fetch("/api/admin/monitoring/realtime");
+        if (!res.ok) throw new Error("Failed to fetch realtime stats");
+        return res.json();
+      },
+      getWebSocket: async () => {
+        const res = await fetch("/api/admin/monitoring/websocket");
+        if (!res.ok) throw new Error("Failed to fetch WebSocket stats");
+        return res.json();
+      },
+      getHealth: async () => {
+        const res = await fetch("/api/admin/monitoring/health");
+        if (!res.ok) throw new Error("Failed to fetch health");
+        return res.json();
+      },
+      getDatabase: async () => {
+        const res = await fetch("/api/admin/monitoring/database");
+        if (!res.ok) throw new Error("Failed to fetch database status");
+        return res.json();
+      },
+      getRedis: async () => {
+        const res = await fetch("/api/admin/monitoring/redis");
+        if (!res.ok) throw new Error("Failed to fetch Redis status");
+        return res.json();
+      },
+      getErrors: async (limit?: number) => {
+        const params = limit ? `?limit=${limit}` : "";
+        const res = await fetch(`/api/admin/monitoring/errors${params}`);
+        if (!res.ok) throw new Error("Failed to fetch errors");
+        return res.json();
+      },
+      getUptime: async () => {
+        const res = await fetch("/api/admin/monitoring/uptime");
+        if (!res.ok) throw new Error("Failed to fetch uptime");
+        return res.json();
+      },
+    },
+
+    // ─── Settings ─────────────────────────────────────────
+    settings: {
+      getAll: async () => {
+        const res = await fetch("/api/admin/settings");
+        if (!res.ok) throw new Error("Failed to fetch settings");
+        return res.json();
+      },
+      update: async (key: string, value: any) => {
+        const res = await fetch(`/api/admin/settings/${key}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ value }),
+        });
+        if (!res.ok) throw new Error("Failed to update setting");
+        return res.json();
+      },
+    },
+
+    // ─── Export ───────────────────────────────────────────
+    export: {
+      users: async () => {
+        const res = await fetch("/api/admin/export/users");
+        if (!res.ok) throw new Error("Failed to export users");
+        return res.blob();
+      },
+      transactions: async (from?: string, to?: string) => {
+        const params = new URLSearchParams();
+        if (from) params.append("from", from);
+        if (to) params.append("to", to);
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/export/transactions${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to export transactions");
+        return res.blob();
+      },
+      companions: async () => {
+        const res = await fetch("/api/admin/export/companions");
+        if (!res.ok) throw new Error("Failed to export companions");
+        return res.blob();
+      },
+    },
+
+    // ─── Audit Logs ───────────────────────────────────────
+    auditLogs: {
+      list: async (limit?: number, offset?: number) => {
+        const params = new URLSearchParams();
+        if (limit) params.append("limit", String(limit));
+        if (offset) params.append("offset", String(offset));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/audit-logs${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch audit logs");
+        return res.json();
+      },
     },
   },
 };
