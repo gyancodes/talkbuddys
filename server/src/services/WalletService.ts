@@ -1,4 +1,4 @@
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, asc, sql, and } from "drizzle-orm";
 import { db } from "../lib/db.js";
 import { wallet, walletTransaction, profile } from "../db/schema.js";
 import { config } from "../config/index.js";

@@ -46,6 +46,19 @@ router.get("/balance", requireAuth, async (req: any, res) => {
   }
 });
 
+// ─── GET /api/wallet/summary ────────────────────────────────────
+// Returns full wallet summary including balance, totals, and last transaction date.
+
+router.get("/summary", requireAuth, async (req: any, res) => {
+  try {
+    const summary = await WalletService.getWalletSummary(req.user.id);
+    res.json(summary);
+  } catch (error) {
+    logger.error({ error, userId: req.user?.id }, "Failed to fetch wallet summary");
+    res.status(500).json({ error: "Failed to fetch wallet summary" });
+  }
+});
+
 // ─── POST /api/wallet/create-order ──────────────────────────────
 // Creates a payment order via the gateway and records a pending transaction.
 
@@ -122,7 +135,7 @@ router.post("/verify-payment", requireAuth, async (req: any, res) => {
 });
 
 // ─── GET /api/wallet/transactions ───────────────────────────────
-// Returns paginated transaction history for the authenticated user.
+// Returns paginated and filtered transaction history for the authenticated user.
 
 router.get("/transactions", requireAuth, async (req: any, res) => {
   try {
@@ -134,14 +147,18 @@ router.get("/transactions", requireAuth, async (req: any, res) => {
       });
     }
 
-    const { limit, offset } = parsed.data;
-    const transactions = await WalletService.getTransactions(
-      req.user.id,
+    const { limit, offset, type, status, from, to, sort } = parsed.data;
+    const result = await WalletService.getTransactions(req.user.id, {
       limit,
       offset,
-    );
+      type,
+      status,
+      from,
+      to,
+      sort,
+    });
 
-    res.json(transactions);
+    res.json(result);
   } catch (error) {
     logger.error(
       { error, userId: req.user?.id },

@@ -27,7 +27,8 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSession, signOut } from "@/lib/auth";
 
-import { api } from "@/lib/api";
+import { api, type WalletSummary } from "@/lib/api";
+import { TransactionHistory } from "@/components/TransactionHistory";
 
 const LoadingSpinner = () => (
   <div className="flex justify-center items-center h-40">
@@ -46,14 +47,14 @@ export default function Dashboard() {
   // Real session from better-auth
   const { data: session, isPending: isSessionLoading } = useSession();
 
-  // Use real session data with mock fallbacks for fields not yet in the API
-  const [balance, setBalance] = useState<number>(0);
+  // Wallet summary from the new wallet system
+  const [walletSummary, setWalletSummary] = useState<WalletSummary | null>(null);
 
   useEffect(() => {
     if (session?.user) {
       api.wallet
-        .getBalance()
-        .then((data) => setBalance(data.balance))
+        .getSummary()
+        .then((data) => setWalletSummary(data))
         .catch(console.error);
     }
   }, [session]);
@@ -103,7 +104,10 @@ export default function Dashboard() {
   const currentUser = {
     name: session.user.name || "User",
     email: session.user.email || "",
-    balance: balance,
+    balance: walletSummary?.balance ?? 0,
+    totalCredited: walletSummary?.totalCredited ?? 0,
+    totalDebited: walletSummary?.totalDebited ?? 0,
+    lastTransactionAt: walletSummary?.lastTransactionAt ?? null,
     bio: "Bio here", // TODO: fetch profile
     avatar: session.user.image || "https://github.com/shadcn.png",
     totalCalls: 0,
@@ -161,10 +165,10 @@ export default function Dashboard() {
 
           <div className="hidden md:flex flex-col items-end mr-2">
             <span className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-              Balance
+              Credits
             </span>
             <span className="font-bold text-lg text-slate-900 dark:text-white">
-              ₹{currentUser.balance}
+              {currentUser.balance.toLocaleString("en-IN")}
             </span>
           </div>
 
@@ -446,6 +450,9 @@ interface UserData {
   name: string;
   email: string;
   balance: number;
+  totalCredited: number;
+  totalDebited: number;
+  lastTransactionAt: string | null;
   bio: string;
   avatar: string;
   totalCalls: number;
@@ -455,27 +462,45 @@ interface UserData {
 
 function WalletTab({ user }: { user: UserData }) {
   const [amount, setAmount] = useState("");
+  const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
   const handleAddMoney = async () => {
-    if (!amount) return;
+    if (!amount || Number(amount) <= 0) return;
+    setLoading(true);
     try {
       toast({
         title: "Processing Payment",
-        description: `Initiating recharge of ₹${amount}...`,
+        description: `Creating order for ₹${amount}...`,
       });
-      await api.wallet.recharge(Number(amount));
+
+      // Step 1: Create order
+      const order = await api.wallet.createOrder(Number(amount));
+
+      // Step 2: Simulate payment (mock gateway)
+      await new Promise((resolve) => setTimeout(resolve, 800));
+
+      // Step 3: Verify payment
+      const mockPaymentId = `pay_mock_${Date.now()}`;
+      const result = await api.wallet.verifyPayment(
+        order.orderId,
+        mockPaymentId,
+        "mock_signature",
+      );
+
       toast({
-        title: "Success",
-        description: `Added ₹${amount} to wallet.`,
+        title: "Credits Added!",
+        description: `+${result.credits} credits added. New balance: ${result.newBalance}`,
       });
-      window.location.reload(); // Simple reload to refresh balance
-    } catch (e) {
+      window.location.reload();
+    } catch (_error) {
       toast({
         title: "Error",
-        description: "Payment failed",
+        description: "Payment failed. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      setLoading(false);
     }
     setAmount("");
   };
@@ -496,22 +521,21 @@ function WalletTab({ user }: { user: UserData }) {
           transition={{ delay: 0.1 }}
           className="text-gray-500 dark:text-gray-400 text-lg md:text-xl"
         >
-          Manage your balance and payment methods securely.
+          Manage your credits and view transaction history.
         </motion.p>
       </div>
 
       <div className="grid md:grid-cols-2 gap-8 md:gap-12">
-        {/* Left Column: Balance & Methods */}
+        {/* Left Column: Balance Card & Stats */}
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.2 }}
           className="space-y-6"
         >
-          {/* 3D Glassmorphism Card */}
+          {/* Balance Card */}
           <div className="relative group perspective-1000">
-            <div className="relative bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-800 dark:to-slate-900 text-white p-8 md:p-10 rounded-3xl shadow-2xl shadow-primary/20 overflow-hidden transform-style-3d transition-transform duration-500 hover:rotate-x-2 hover:rotate-y-2">
-              {/* Decorative Blobs */}
+            <div className="relative bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-800 dark:to-slate-900 text-white p-8 md:p-10 rounded-3xl shadow-2xl shadow-primary/20 overflow-hidden">
               <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary rounded-full blur-[80px] opacity-40 animate-pulse"></div>
               <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-purple-600 rounded-full blur-[80px] opacity-30 animate-pulse delay-1000"></div>
 
@@ -528,43 +552,52 @@ function WalletTab({ user }: { user: UserData }) {
 
                 <div className="mt-10">
                   <span className="block text-sm font-medium text-gray-300 mb-2">
-                    Total Balance
+                    Available Balance
                   </span>
                   <span className="block text-6xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400">
-                    ₹{user.balance}
+                    {user.balance.toLocaleString("en-IN")}
                   </span>
+                  <span className="text-sm text-gray-400 mt-1">credits</span>
                 </div>
 
                 <div className="mt-10 flex justify-between items-center text-sm text-gray-400">
-                  <span>**** **** **** 4242</span>
+                  <span>
+                    Last activity:{" "}
+                    {user.lastTransactionAt
+                      ? new Date(user.lastTransactionAt).toLocaleDateString(
+                          "en-IN",
+                          { day: "numeric", month: "short" },
+                        )
+                      : "No activity yet"}
+                  </span>
                   <CreditCard className="w-5 h-5 opacity-70" />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Quick Stats Grid */}
+          {/* Wallet Stats Grid */}
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm flex flex-col justify-center gap-2">
               <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">
-                <Clock className="w-4 h-4" /> Hours Talked
+                <Plus className="w-4 h-4 text-green-500" /> Total Added
               </div>
-              <span className="text-3xl font-bold text-slate-900 dark:text-white">
-                {user.totalHours}h
+              <span className="text-3xl font-bold text-green-600">
+                {user.totalCredited.toLocaleString("en-IN")}
               </span>
             </div>
             <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm flex flex-col justify-center gap-2">
               <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">
-                <Phone className="w-4 h-4" /> Total Calls
+                <Phone className="w-4 h-4 text-red-500" /> Total Spent
               </div>
-              <span className="text-3xl font-bold text-slate-900 dark:text-white">
-                {user.totalCalls}
+              <span className="text-3xl font-bold text-red-500">
+                {user.totalDebited.toLocaleString("en-IN")}
               </span>
             </div>
           </div>
         </motion.div>
 
-        {/* Right Column: Add Funds */}
+        {/* Right Column: Add Credits */}
         <motion.div
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -572,7 +605,7 @@ function WalletTab({ user }: { user: UserData }) {
           className="bg-white dark:bg-slate-900 p-8 md:p-10 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm h-fit"
         >
           <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-8 flex items-center gap-2">
-            Add Funds
+            Add Credits
           </h3>
 
           <div className="grid grid-cols-3 gap-4 mb-8">
@@ -580,7 +613,8 @@ function WalletTab({ user }: { user: UserData }) {
               <button
                 key={val}
                 onClick={() => setAmount(val.toString())}
-                className="py-4 rounded-2xl border border-gray-200 dark:border-slate-700 font-bold text-gray-600 dark:text-gray-400 hover:border-primary hover:text-primary dark:hover:text-primary hover:bg-primary/5 transition-all focus:ring-2 focus:ring-primary focus:ring-offset-2 active:scale-95"
+                disabled={loading}
+                className="py-4 rounded-2xl border border-gray-200 dark:border-slate-700 font-bold text-gray-600 dark:text-gray-400 hover:border-primary hover:text-primary dark:hover:text-primary hover:bg-primary/5 transition-all focus:ring-2 focus:ring-primary focus:ring-offset-2 active:scale-95 disabled:opacity-50"
               >
                 ₹{val}
               </button>
@@ -604,26 +638,46 @@ function WalletTab({ user }: { user: UserData }) {
                   type="number"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
+                  disabled={loading}
                   className="pl-10 h-16 text-xl font-bold rounded-2xl border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 transition-all shadow-none"
                   placeholder="0"
                 />
               </div>
+              <p className="text-xs text-muted-foreground ml-1">
+                1 INR = 1 Credit · Min ₹50 · Max ₹50,000
+              </p>
             </div>
 
             <button
               onClick={handleAddMoney}
-              className="w-full h-16 rounded-2xl bg-primary text-white font-bold text-xl hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-3"
+              disabled={loading || !amount || Number(amount) <= 0}
+              className="w-full h-16 rounded-2xl bg-primary text-white font-bold text-xl hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Plus className="w-6 h-6" /> Add Funds
+              {loading ? (
+                <Loader2 className="w-6 h-6 animate-spin" />
+              ) : (
+                <Plus className="w-6 h-6" />
+              )}
+              {loading ? "Processing..." : "Add Credits"}
             </button>
 
             <div className="flex items-center justify-center gap-2 text-sm text-gray-400">
               <ShieldCheck className="w-4 h-4" />
-              <span>Payments secured by Stripe</span>
+              <span>Secure payment processing</span>
             </div>
           </div>
         </motion.div>
       </div>
+
+      {/* Transaction History */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+        className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm"
+      >
+        <TransactionHistory pageSize={10} showFilters={true} />
+      </motion.div>
     </div>
   );
 }

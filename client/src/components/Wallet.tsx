@@ -1,6 +1,16 @@
-import { useState, useEffect } from "react";
-import { api } from "../lib/api";
-import { Loader2, CreditCard, History } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { api, type WalletSummary } from "../lib/api";
+import {
+  Loader2,
+  CreditCard,
+  CheckCircle2,
+  XCircle,
+  IndianRupee,
+  Coins,
+  TrendingUp,
+  TrendingDown,
+  Clock,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,144 +27,260 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { TransactionHistory } from "./TransactionHistory";
+
+type PaymentStep = "select" | "processing" | "success" | "error";
+
+function formatRelativeDate(dateStr: string | null): string {
+  if (!dateStr) return "Never";
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  if (diffMins < 1) return "Just now";
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+const RECHARGE_OPTIONS = [
+  { amount: 100, label: "100" },
+  { amount: 500, label: "500" },
+  { amount: 1000, label: "1,000" },
+  { amount: 5000, label: "5,000" },
+];
 
 export function Wallet() {
-  const [balance, setBalance] = useState<number | null>(null);
+  const [summary, setSummary] = useState<WalletSummary | null>(null);
   const [loading, setLoading] = useState(false);
-  const [transactions, setTransactions] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
+  const [paymentStep, setPaymentStep] = useState<PaymentStep>("select");
+  const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
+  const [paymentResult, setPaymentResult] = useState<{
+    credits?: number;
+    newBalance?: number;
+    error?: string;
+  } | null>(null);
 
-  const fetchBalance = async () => {
+  const fetchSummary = useCallback(async () => {
     try {
-      const data = await api.wallet.getBalance();
-      setBalance(data.balance);
+      const data = await api.wallet.getSummary();
+      setSummary(data);
     } catch (error) {
-      console.error(error);
+      console.error("Failed to fetch wallet summary:", error);
     }
-  };
-
-  const fetchTransactions = async () => {
-    try {
-      const data = await api.wallet.getTransactions();
-      setTransactions(data);
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
-  useEffect(() => {
-    fetchBalance();
   }, []);
 
+  useEffect(() => {
+    fetchSummary();
+  }, [fetchSummary]);
+
   const handleRecharge = async (amount: number) => {
+    setSelectedAmount(amount);
+    setPaymentStep("processing");
     setLoading(true);
+    setPaymentResult(null);
+
     try {
-      await api.wallet.recharge(amount);
-      await fetchBalance();
-      await fetchTransactions();
-      setOpen(false);
-    } catch (error) {
-      console.error(error);
-      alert("Recharge failed");
+      const order = await api.wallet.createOrder(amount);
+      await new Promise((resolve) => setTimeout(resolve, 800));
+
+      const mockPaymentId = `pay_mock_${Date.now()}`;
+      const mockSignature = "mock_signature";
+
+      const result = await api.wallet.verifyPayment(
+        order.orderId,
+        mockPaymentId,
+        mockSignature,
+      );
+
+      setPaymentResult({
+        credits: result.credits,
+        newBalance: result.newBalance,
+      });
+      setPaymentStep("success");
+      await fetchSummary();
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Payment failed";
+      setPaymentResult({ error: message });
+      setPaymentStep("error");
     } finally {
       setLoading(false);
     }
   };
 
+  const resetPaymentFlow = () => {
+    setPaymentStep("select");
+    setSelectedAmount(null);
+    setPaymentResult(null);
+  };
+
+  const handleDialogChange = (val: boolean) => {
+    setOpen(val);
+    if (val) resetPaymentFlow();
+  };
+
   return (
-    <div className="flex flax-col gap-4">
-      <Card className="w-full max-w-sm">
+    <div className="flex flex-col gap-6 w-full max-w-2xl">
+      {/* Wallet Summary Card */}
+      <Card className="w-full">
         <CardHeader>
-          <CardTitle>Wallet Balance</CardTitle>
-          <CardDescription>Manage your coins</CardDescription>
+          <CardTitle className="flex items-center gap-2">
+            <Coins className="h-5 w-5" />
+            Wallet
+          </CardTitle>
+          <CardDescription>Your credit balance and activity</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="text-4xl font-bold flex items-center gap-2">
-            {balance !== null ? balance : <Loader2 className="animate-spin" />}
+          <div className="text-4xl font-bold flex items-center gap-2 mb-4">
+            {summary !== null ? (
+              summary.balance.toLocaleString("en-IN")
+            ) : (
+              <Loader2 className="animate-spin" />
+            )}
             <span className="text-sm font-normal text-muted-foreground">
-              Coins
+              Credits
             </span>
           </div>
+
+          {summary && (
+            <div className="grid grid-cols-3 gap-4">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <TrendingUp className="h-3 w-3 text-green-500" />
+                  Total Added
+                </div>
+                <span className="text-sm font-semibold text-green-600">
+                  {summary.totalCredited.toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <TrendingDown className="h-3 w-3 text-red-500" />
+                  Total Spent
+                </div>
+                <span className="text-sm font-semibold text-red-500">
+                  {summary.totalDebited.toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock className="h-3 w-3" />
+                  Last Activity
+                </div>
+                <span className="text-sm font-semibold">
+                  {formatRelativeDate(summary.lastTransactionAt)}
+                </span>
+              </div>
+            </div>
+          )}
         </CardContent>
-        <CardFooter className="flex gap-2">
-          <Dialog
-            open={open}
-            onOpenChange={(val) => {
-              setOpen(val);
-              if (val) fetchTransactions();
-            }}
-          >
+        <CardFooter>
+          <Dialog open={open} onOpenChange={handleDialogChange}>
             <DialogTrigger asChild>
               <Button className="w-full">
-                <CreditCard className="mr-2 h-4 w-4" /> Recharge
+                <CreditCard className="mr-2 h-4 w-4" /> Add Credits
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
               <DialogHeader>
-                <DialogTitle>Add Coins</DialogTitle>
+                <DialogTitle>
+                  {paymentStep === "select" && "Add Credits"}
+                  {paymentStep === "processing" && "Processing Payment..."}
+                  {paymentStep === "success" && "Payment Successful!"}
+                  {paymentStep === "error" && "Payment Failed"}
+                </DialogTitle>
               </DialogHeader>
-              <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <Button
-                    variant="outline"
-                    onClick={() => handleRecharge(100)}
-                    disabled={loading}
-                  >
-                    100 Coins (₹100)
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => handleRecharge(500)}
-                    disabled={loading}
-                  >
-                    500 Coins (₹500)
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => handleRecharge(1000)}
-                    disabled={loading}
-                  >
-                    1000 Coins (₹1000)
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => handleRecharge(5000)}
-                    disabled={loading}
-                  >
-                    5000 Coins (₹5000)
-                  </Button>
-                </div>
-              </div>
 
-              {/* Simple Transaction History in Dialog for now */}
-              <div className="mt-4">
-                <h4 className="font-semibold mb-2 flex items-center">
-                  <History className="mr-2 h-4 w-4" /> Recent Transactions
-                </h4>
-                <div className="max-h-[200px] overflow-y-auto space-y-2">
-                  {transactions.map((tx: any) => (
-                    <div
-                      key={tx.id}
-                      className="flex justify-between text-sm border-b pb-1"
-                    >
-                      <span>{tx.type}</span>
-                      <span
-                        className={
-                          tx.type === "credit_recharge"
-                            ? "text-green-500"
-                            : "text-red-500"
-                        }
+              {paymentStep === "select" && (
+                <div className="grid gap-4 py-4">
+                  <p className="text-sm text-muted-foreground">
+                    1 INR = 1 Credit. Select an amount to add:
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {RECHARGE_OPTIONS.map((opt) => (
+                      <Button
+                        key={opt.amount}
+                        variant="outline"
+                        onClick={() => handleRecharge(opt.amount)}
+                        disabled={loading}
+                        className="h-auto py-3 flex flex-col items-center gap-1"
                       >
-                        {tx.type === "credit_recharge" ? "+" : "-"}
-                        {tx.amount}
-                      </span>
-                    </div>
-                  ))}
+                        <span className="flex items-center gap-1 font-semibold">
+                          <Coins className="h-4 w-4" />
+                          {opt.label}
+                        </span>
+                        <span className="text-xs text-muted-foreground flex items-center">
+                          <IndianRupee className="h-3 w-3" />
+                          {opt.label}
+                        </span>
+                      </Button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {paymentStep === "processing" && (
+                <div className="flex flex-col items-center gap-4 py-8">
+                  <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                  <p className="text-sm text-muted-foreground">
+                    Processing payment of ₹{selectedAmount}...
+                  </p>
+                </div>
+              )}
+
+              {paymentStep === "success" && paymentResult && (
+                <div className="flex flex-col items-center gap-4 py-6">
+                  <CheckCircle2 className="h-16 w-16 text-green-500" />
+                  <div className="text-center">
+                    <p className="text-lg font-semibold">
+                      +{paymentResult.credits} Credits Added!
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      New balance:{" "}
+                      {paymentResult.newBalance?.toLocaleString("en-IN")}{" "}
+                      credits
+                    </p>
+                  </div>
+                  <Button onClick={resetPaymentFlow} className="mt-2">
+                    Add More Credits
+                  </Button>
+                </div>
+              )}
+
+              {paymentStep === "error" && paymentResult && (
+                <div className="flex flex-col items-center gap-4 py-6">
+                  <XCircle className="h-16 w-16 text-red-500" />
+                  <div className="text-center">
+                    <p className="text-lg font-semibold">Payment Failed</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {paymentResult.error}
+                    </p>
+                  </div>
+                  <Button
+                    onClick={resetPaymentFlow}
+                    variant="outline"
+                    className="mt-2"
+                  >
+                    Try Again
+                  </Button>
+                </div>
+              )}
             </DialogContent>
           </Dialog>
         </CardFooter>
+      </Card>
+
+      {/* Transaction History */}
+      <Card className="w-full">
+        <CardContent className="pt-6">
+          <TransactionHistory pageSize={10} showFilters={true} />
+        </CardContent>
       </Card>
     </div>
   );

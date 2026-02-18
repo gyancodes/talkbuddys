@@ -1,19 +1,70 @@
 import { authClient } from "./auth";
 
-// Helper to get headers with auth if needed, but cookies usually handle it.
-// better-auth uses cookies by default.
+// ─── Shared Types ───────────────────────────────────────────────
+
+export interface WalletSummary {
+  balance: number;
+  totalCredited: number;
+  totalDebited: number;
+  lastTransactionAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WalletTransaction {
+  id: string;
+  walletId: string;
+  userId: string;
+  gatewayOrderId: string | null;
+  gatewayPaymentId: string | null;
+  amountInr: number;
+  credits: number;
+  type: "credit_purchase" | "debit_call" | "payout" | "bonus" | "refund";
+  status: "pending" | "success" | "failed";
+  description: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TransactionFilters {
+  limit?: number;
+  offset?: number;
+  type?: WalletTransaction["type"];
+  status?: WalletTransaction["status"];
+  from?: string;
+  to?: string;
+  sort?: "asc" | "desc";
+}
+
+export interface PaginatedTransactions {
+  transactions: WalletTransaction[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
+// ─── API Client ─────────────────────────────────────────────────
 
 export const api = {
   wallet: {
-    getBalance: async () => {
+    getBalance: async (): Promise<{
+      balance: number;
+      totalCredited: number;
+      totalDebited: number;
+    }> => {
       const res = await fetch("/api/wallet/balance");
       if (!res.ok) throw new Error("Failed to fetch balance");
       return res.json();
     },
 
-    /**
-     * Create a payment order. Returns orderId, amount, credits, and gateway config.
-     */
+    getSummary: async (): Promise<WalletSummary> => {
+      const res = await fetch("/api/wallet/summary");
+      if (!res.ok) throw new Error("Failed to fetch wallet summary");
+      return res.json();
+    },
+
     createOrder: async (amount: number) => {
       const res = await fetch("/api/wallet/create-order", {
         method: "POST",
@@ -27,10 +78,6 @@ export const api = {
       return res.json();
     },
 
-    /**
-     * Verify a payment after the user completes it.
-     * In mock mode, the signature can be any string.
-     */
     verifyPayment: async (
       orderId: string,
       paymentId: string,
@@ -48,10 +95,26 @@ export const api = {
       return res.json();
     },
 
-    /**
-     * @deprecated Use createOrder + verifyPayment instead.
-     * Kept for backward compatibility.
-     */
+    getTransactions: async (
+      filters?: TransactionFilters,
+    ): Promise<PaginatedTransactions> => {
+      const params = new URLSearchParams();
+      if (filters?.limit) params.append("limit", String(filters.limit));
+      if (filters?.offset) params.append("offset", String(filters.offset));
+      if (filters?.type) params.append("type", filters.type);
+      if (filters?.status) params.append("status", filters.status);
+      if (filters?.from) params.append("from", filters.from);
+      if (filters?.to) params.append("to", filters.to);
+      if (filters?.sort) params.append("sort", filters.sort);
+      const qs = params.toString();
+      const res = await fetch(
+        `/api/wallet/transactions${qs ? `?${qs}` : ""}`,
+      );
+      if (!res.ok) throw new Error("Failed to fetch transactions");
+      return res.json();
+    },
+
+    /** @deprecated Use createOrder + verifyPayment instead */
     recharge: async (amount: number) => {
       const res = await fetch("/api/wallet/recharge", {
         method: "POST",
@@ -61,24 +124,16 @@ export const api = {
       if (!res.ok) throw new Error("Recharge failed");
       return res.json();
     },
-
-    getTransactions: async (limit?: number, offset?: number) => {
-      const params = new URLSearchParams();
-      if (limit) params.append("limit", String(limit));
-      if (offset) params.append("offset", String(offset));
-      const qs = params.toString();
-      const res = await fetch(`/api/wallet/transactions${qs ? `?${qs}` : ""}`);
-      if (!res.ok) throw new Error("Failed to fetch transactions");
-      return res.json();
-    },
   },
   companions: {
-    search: async (filters: any) => {
+    search: async (filters: Record<string, string | number | boolean>) => {
       const params = new URLSearchParams();
-      if (filters.gender) params.append("gender", filters.gender);
-      if (filters.language) params.append("language", filters.language);
-      if (filters.minPrice) params.append("minPrice", String(filters.minPrice));
-      if (filters.maxPrice) params.append("maxPrice", String(filters.maxPrice));
+      if (filters.gender) params.append("gender", String(filters.gender));
+      if (filters.language) params.append("language", String(filters.language));
+      if (filters.minPrice)
+        params.append("minPrice", String(filters.minPrice));
+      if (filters.maxPrice)
+        params.append("maxPrice", String(filters.maxPrice));
       if (filters.isOnline) params.append("isOnline", "true");
 
       const res = await fetch(`/api/companions?${params.toString()}`);
@@ -92,7 +147,7 @@ export const api = {
     },
   },
   user: {
-    updateProfile: async (data: any) => {
+    updateProfile: async (data: Record<string, unknown>) => {
       const res = await fetch("/api/users/me/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

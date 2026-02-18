@@ -22,12 +22,12 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 
-// Mock Data for Companion Dashboard
+// Mock Data for Companion Dashboard (fallbacks)
 const MOCK_EARNINGS = {
-  today: 45,
-  week: 320,
-  month: 1250,
-  balance: 145.5,
+  today: 0,
+  week: 0,
+  month: 0,
+  balance: 0,
 };
 
 const MOCK_HISTORY = [
@@ -85,7 +85,7 @@ export default function CompanionDashboard() {
         return;
       }
 
-      // Fetch full profile including earnings
+      // Fetch full profile including wallet data
       fetch(
         `${import.meta.env.VITE_API_URL || "http://localhost:3001"}/api/users/me`,
         {
@@ -272,17 +272,17 @@ function SidebarItem({ icon: Icon, label, active, onClick }: any) {
 }
 
 function OverviewTab({ profile }: any) {
-  const earnings = profile?.earnings || MOCK_EARNINGS.today; // Use total earnings as today for MVP or 0
-  const balance = profile?.earnings || MOCK_EARNINGS.balance; // Earnings vs Balance distinction?
+  const earningsTotal = profile?.earningsTotal ?? MOCK_EARNINGS.today;
+  const balance = profile?.balance ?? MOCK_EARNINGS.balance;
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <StatCard
           title="Total Earnings"
-          value={`$${earnings}`}
+          value={`₹${Number(earningsTotal).toLocaleString("en-IN")}`}
           icon={DollarSign}
-          trend="+12%"
+          trend=""
         />
         <StatCard title="Total Calls" value="8" icon={Phone} trend="+3" />
         <StatCard
@@ -335,7 +335,7 @@ function OverviewTab({ profile }: any) {
           <div>
             <h3 className="font-bold text-lg opacity-80">Current Balance</h3>
             <p className="text-4xl font-black mt-2">
-              ${Number(balance).toFixed(2)}
+              ₹{Number(balance).toLocaleString("en-IN")}
             </p>
           </div>
           <div>
