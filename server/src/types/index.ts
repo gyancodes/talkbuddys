@@ -49,6 +49,7 @@ export interface Session {
   startTime?: Date;
   endTime?: Date;
   duration?: number;
+  cost?: number;
 }
 
 // --- Token Types ---

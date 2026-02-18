@@ -19,7 +19,7 @@ import transactionRoutes from "./routes/transaction.routes.js";
 import companionRoutes from "./routes/companion.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 import { requestIdMiddleware } from "./middleware/requestId.js";
-import { errorHandler } from "./middleware/errorHandler.js";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import pinoHttp from "pino-http";
 
 const app = express();
@@ -50,6 +50,27 @@ app.use(
         const url = (req as IncomingMessage).url || "";
         return url === "/api/health" || url.startsWith("/api/auth");
       },
+    },
+    // Custom log level based on response status
+    customLogLevel: (res) => {
+      const statusCode = res.statusCode || 0;
+      if (statusCode >= 500) return "error";
+      if (statusCode >= 400) return "warn";
+      return "info";
+    },
+    // Custom success message
+    customSuccessMessage: (req, res) => {
+      return `${req.method} ${req.url} completed with status ${res.statusCode}`;
+    },
+    // Custom error message
+    customErrorMessage: (req, res, err) => {
+      return `${req.method} ${req.url} failed with status ${res.statusCode}: ${err.message}`;
+    },
+    // Add request duration to all logs
+    customProps: (req) => {
+      return {
+        requestId: req.headers["x-request-id"],
+      };
     },
   }),
 );
@@ -114,6 +135,7 @@ app.get("/api/health", async (_req, res) => {
 });
 
 // ─── Centralized error handler ──────────────────────────────────
+app.use(notFoundHandler);
 app.use(errorHandler);
 
 // ─── Server startup ─────────────────────────────────────────────

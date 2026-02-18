@@ -5,7 +5,7 @@ import { SessionService } from "../services/SessionService.js";
 import { UserService } from "../services/UserService.js";
 import { PresenceService } from "../services/PresenceService.js";
 import { TokenService } from "../services/TokenService.js";
-import { logger } from "../lib/logger.js";
+import { logger, logAudit, logSecurity } from "../lib/logger.js";
 import { AuthenticatedRequest } from "../types/express.js";
 import {
   createSessionSchema,
@@ -77,6 +77,11 @@ router.post(
       // Check if callee has blocked the caller
       const isBlocked = await UserService.isBlocked(callerId, calleeId);
       if (isBlocked) {
+        logSecurity("call_blocked", {
+          callerId,
+          calleeId,
+        });
+        
         res.status(403).json({
           success: false,
           error: {
@@ -98,6 +103,13 @@ router.post(
         { sessionId: session.id, callerId, calleeId, callType },
         "Session created",
       );
+
+      // Audit log for session creation
+      logAudit("session_created", callerId, {
+        sessionId: session.id,
+        calleeId,
+        callType,
+      });
 
       // Notify callee of incoming call
       await PresenceService.notifyIncomingCall(
@@ -315,6 +327,16 @@ router.post(
         { sessionId, duration: endedSession.duration },
         "Session ended",
       );
+
+      // Audit log for session end with cost details
+      logAudit("session_ended", userId, {
+        sessionId,
+        callerId: session.callerId,
+        calleeId: session.calleeId,
+        duration: endedSession.duration,
+        cost: endedSession.cost,
+        callType: session.callType,
+      });
 
       // Notify both users
       await PresenceService.notifyCallEnded(

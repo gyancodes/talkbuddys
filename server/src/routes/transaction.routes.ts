@@ -4,6 +4,7 @@ import { db } from "../lib/db.js";
 import { transaction, user, profile } from "../db/schema.js";
 import { auth } from "../lib/auth.js";
 import { toNodeHandler } from "better-auth/node";
+import { logAudit, logSecurity } from "../lib/logger.js";
 
 const router = Router();
 
@@ -53,6 +54,11 @@ router.post("/recharge", requireAuth, async (req: any, res) => {
   const { amount } = req.body;
 
   if (!amount || amount <= 0) {
+    logSecurity("recharge_invalid_amount", {
+      userId: req.user?.id,
+      amount,
+    });
+    
     return res.status(400).json({ error: "Invalid amount" });
   }
 
@@ -99,6 +105,14 @@ router.post("/recharge", requireAuth, async (req: any, res) => {
       success: true,
       transaction: newTransaction,
       newBalance: (existingProfile?.balance || 0) + amount,
+    });
+    
+    // Audit log for successful recharge
+    logAudit("wallet_recharge", req.user.id, {
+      transactionId: newTransaction.id,
+      amount,
+      newBalance: (existingProfile?.balance || 0) + amount,
+      paymentMethod: "mock",
     });
   } catch (error) {
     console.error(error);

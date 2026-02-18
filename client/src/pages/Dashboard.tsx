@@ -46,6 +46,18 @@ export default function Dashboard() {
   // Real session from better-auth
   const { data: session, isPending: isSessionLoading } = useSession();
 
+  // Use real session data with mock fallbacks for fields not yet in the API
+  const [balance, setBalance] = useState<number>(0);
+
+  useEffect(() => {
+    if (session?.user) {
+      api.wallet
+        .getBalance()
+        .then((data) => setBalance(data.balance))
+        .catch(console.error);
+    }
+  }, [session]);
+
   // Redirect to login if not authenticated
   useEffect(() => {
     if (!isSessionLoading && !session?.user) {
@@ -87,18 +99,6 @@ export default function Dashboard() {
   if (!session?.user) {
     return null;
   }
-
-  // Use real session data with mock fallbacks for fields not yet in the API
-  const [balance, setBalance] = useState<number>(0);
-
-  useEffect(() => {
-    if (session?.user) {
-      api.wallet
-        .getBalance()
-        .then((data) => setBalance(data.balance))
-        .catch(console.error);
-    }
-  }, [session]);
 
   const currentUser = {
     name: session.user.name || "User",
