@@ -243,10 +243,8 @@ export default function AuthPage({
                 ) : (
                   <p>
                     Already have an account?{" "}
-                    <Link to="/login">
-                      <a className="text-primary font-bold hover:underline">
-                        Log in
-                      </a>
+                    <Link to="/login" className="text-primary font-bold hover:underline">
+                      Log in
                     </Link>
                   </p>
                 )}

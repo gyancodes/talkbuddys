@@ -3,8 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useSession, signOut } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import { wsClient } from "@/lib/socket";
 import { useAgora } from "@/hooks/useAgora";
+import { useAgoraSignaling, type CallInvitation } from "@/hooks/useAgoraSignaling";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -107,6 +107,28 @@ export default function CompanionDashboard() {
 
   // Agora
   const agora = useAgora();
+  
+  // Agora Signaling for real-time communication
+  const appId = import.meta.env.VITE_AGORA_APP_ID || "";
+  
+  const signaling = useAgoraSignaling({
+    appId,
+    userId: session?.user?.id || "",
+    displayName: session?.user?.name || session?.user?.email || "Companion",
+    avatar: session?.user?.image || undefined,
+    onCallInvitation: (invitation: CallInvitation) => {
+      setIncomingCall({
+        sessionId: invitation.channelName,
+        callerId: invitation.callerId,
+        callerName: invitation.callerName,
+        callerAvatar: invitation.callerAvatar,
+        callType: invitation.callType,
+      });
+    },
+    onCallCanceled: () => {
+      setIncomingCall(null);
+    },
+  });
 
   // ─── Auth redirect ──────────────────────────────────────────
   useEffect(() => {
@@ -137,8 +159,12 @@ export default function CompanionDashboard() {
       const newStatus = !isOnline;
       await api.user.updateStatus(newStatus);
 
-      // Also send via WebSocket for real-time broadcast
-      wsClient.send("status_update", { isOnline: newStatus });
+      // Update presence via Agora Signaling
+      if (newStatus) {
+        await signaling.setUserOnline();
+      } else {
+        await signaling.setUserOffline();
+      }
 
       setIsOnline(newStatus);
       toast({
@@ -159,105 +185,25 @@ export default function CompanionDashboard() {
     }
   }, [isOnline, isTogglingStatus, toast]);
 
-  // ─── WebSocket listeners ────────────────────────────────────
+  // ─── Agora Signaling listeners ──────────────────────────────
   useEffect(() => {
     if (!session?.user) return;
 
-    wsClient.connect();
-
-    // Incoming call
-    const handleIncomingCall = (payload: {
-      sessionId: string;
-      callerId: string;
-      callerName?: string;
-      callerAvatar?: string;
-      callType?: string;
-    }) => {
-      // Only accept calls if online
-      if (!isOnline) return;
-
-      setIncomingCall({
-        sessionId: payload.sessionId,
-        callerId: payload.callerId,
-        callerName: payload.callerName || "Unknown User",
-        callerAvatar: payload.callerAvatar,
-        callType: (payload.callType as "video" | "voice") || "voice",
-      });
-    };
-
-    // Call accepted — join Agora channel
-    const handleCallAccepted = async (payload: {
-      sessionId: string;
-      channelName: string;
-      token: string;
-      uid: number;
-      appId: string;
-      callType?: string;
-    }) => {
-      const callType = (payload.callType as "video" | "voice") || "voice";
-
-      setActiveCall({
-        sessionId: payload.sessionId,
-        channelName: payload.channelName,
-        token: payload.token,
-        uid: payload.uid,
-        appId: payload.appId,
-        callType,
-        remoteName: incomingCall?.callerName || "User",
-        remoteAvatar: incomingCall?.callerAvatar,
-        ratePerMinute: 0, // Companion earns, doesn't pay
-      });
-
-      setIncomingCall(null);
-
-      // Join Agora channel
-      await agora.joinChannel(
-        payload.appId,
-        payload.channelName,
-        payload.token,
-        payload.uid,
-        callType,
-      );
-    };
-
-    // Call ended
-    const handleCallEnded = async () => {
-      await agora.leaveChannel();
-      setActiveCall(null);
-      setIncomingCall(null);
-      toast({ title: "Call Ended", description: "The call has ended." });
-    };
-
-    // Call timeout
-    const handleCallTimeout = () => {
-      setIncomingCall(null);
-    };
-
-    // Status confirmed
-    const handleStatusUpdated = (payload: { isOnline: boolean }) => {
-      setIsOnline(payload.isOnline);
-    };
-
-    wsClient.on("call", handleIncomingCall);
-    wsClient.on("callAccepted", handleCallAccepted);
-    wsClient.on("callEnded", handleCallEnded);
-    wsClient.on("callTimeout", handleCallTimeout);
-    wsClient.on("status_updated", handleStatusUpdated);
-
+    // Already set up via useAgoraSignaling hook
     return () => {
-      wsClient.off("call", handleIncomingCall);
-      wsClient.off("callAccepted", handleCallAccepted);
-      wsClient.off("callEnded", handleCallEnded);
-      wsClient.off("callTimeout", handleCallTimeout);
-      wsClient.off("status_updated", handleStatusUpdated);
+      // Cleanup handled by useAgoraSignaling
     };
-  }, [session, isOnline, incomingCall, agora, toast]);
+  }, [session, signaling]);
 
   // ─── Call handlers ──────────────────────────────────────────
 
   const handleAcceptCall = useCallback(async () => {
     if (!incomingCall) return;
     try {
+      // Accept via Agora Signaling
+      await signaling.acceptCall(incomingCall.callerId, incomingCall.sessionId);
+      
+      // Accept via API to get session details
       const result = await api.sessions.accept(incomingCall.sessionId);
       const { channelName, token, uid, appId, callType } = result.data;
 
@@ -281,17 +227,20 @@ export default function CompanionDashboard() {
       toast({ title: "Error", description: message, variant: "destructive" });
       setIncomingCall(null);
     }
-  }, [incomingCall, agora, toast]);
+  }, [incomingCall, agora, toast, signaling]);
 
   const handleDeclineCall = useCallback(async () => {
     if (!incomingCall) return;
     try {
+      // Decline via Agora Signaling
+      await signaling.declineCall(incomingCall.callerId, incomingCall.sessionId);
+      // Also decline via API for cleanup
       await api.sessions.decline(incomingCall.sessionId);
     } catch {
       // ignore
     }
     setIncomingCall(null);
-  }, [incomingCall]);
+  }, [incomingCall, signaling]);
 
   const handleEndCall = useCallback(async () => {
     if (activeCall) {

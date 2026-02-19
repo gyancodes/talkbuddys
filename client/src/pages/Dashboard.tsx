@@ -23,8 +23,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useSession, signOut } from "@/lib/auth";
 import { api } from "@/lib/api";
 import type { WalletSummary } from "@/lib/api";
-import { wsClient } from "@/lib/socket";
 import { useAgora } from "@/hooks/useAgora";
+import { useAgoraSignaling, type CallInvitation } from "@/hooks/useAgoraSignaling";
 import {
   CompanionCard,
   IncomingCallModal,
@@ -99,6 +99,95 @@ export default function Dashboard() {
 
   // Agora
   const agora = useAgora();
+  
+  // Agora Signaling for real-time communication
+  const appId = import.meta.env.VITE_AGORA_APP_ID || "";
+  
+  const signaling = useAgoraSignaling({
+    appId,
+    userId: session?.user?.id || "",
+    displayName: session?.user?.name || session?.user?.email || "User",
+    avatar: session?.user?.image || undefined,
+    onCallInvitation: (invitation: CallInvitation) => {
+      setIncomingCall({
+        sessionId: invitation.channelName, // Using channelName as sessionId
+        callerId: invitation.callerId,
+        callerName: invitation.callerName,
+        callerAvatar: invitation.callerAvatar,
+        callType: invitation.callType,
+      });
+    },
+    onCallAccepted: async (channelName: string) => {
+      setIsCalling(false);
+      
+      const rate =
+        callingType === "video"
+          ? callingCompanion?.priceVideo || 0
+          : callingCompanion?.priceVoice || 0;
+
+      // Get session details from API using the stored session ID
+      if (callingSessionId) {
+        try {
+          const sessionData = await api.sessions.getById(callingSessionId);
+          if (sessionData?.data) {
+            setActiveCall({
+              sessionId: callingSessionId,
+              channelName: channelName,
+              token: sessionData.data.token || "",
+              uid: sessionData.data.uid || 0,
+              appId: appId,
+              callType: callingType,
+              remoteName: callingCompanion?.name || "Companion",
+              remoteAvatar: callingCompanion?.avatar,
+              ratePerMinute: rate,
+            });
+
+            await agora.joinChannel(
+              appId,
+              channelName,
+              sessionData.data.token || "",
+              sessionData.data.uid || 0,
+              callingType,
+            );
+          }
+        } catch (err) {
+          console.error("Failed to get session data:", err);
+          toast({
+            title: "Error",
+            description: "Failed to join call",
+            variant: "destructive",
+          });
+        }
+      }
+    },
+    onCallDeclined: () => {
+      setIsCalling(false);
+      setCallingCompanion(null);
+      setCallingSessionId(null);
+      toast({
+        title: "Call Declined",
+        description: "The companion declined your call.",
+        variant: "destructive",
+      });
+    },
+    onCallCanceled: () => {
+      setIncomingCall(null);
+    },
+    onUserOnline: (userId: string) => {
+      setCompanions((prev) =>
+        prev.map((c) =>
+          c.id === userId ? { ...c, isOnline: true } : c
+        )
+      );
+    },
+    onUserOffline: (userId: string) => {
+      setCompanions((prev) =>
+        prev.map((c) =>
+          c.id === userId ? { ...c, isOnline: false } : c
+        )
+      );
+    },
+  });
 
   // ─── Auth redirect ──────────────────────────────────────────
   useEffect(() => {
@@ -166,160 +255,26 @@ export default function Dashboard() {
     }
   }, [session, fetchCompanions]);
 
-  // ─── WebSocket listeners ────────────────────────────────────
+  // ─── Agora Signaling listeners ──────────────────────────────
   useEffect(() => {
     if (!session?.user) return;
 
-    wsClient.connect();
-
-    // Presence updates — update companion online status
-    const handlePresence = (payload: { userId: string; state: string }) => {
-      setCompanions((prev) =>
-        prev.map((c) =>
-          c.id === payload.userId
-            ? { ...c, isOnline: payload.state !== "offline" }
-            : c,
-        ),
-      );
-      if (payload.state === "online") {
-        fetchCompanions();
+    // Subscribe to presence updates for all companions
+    companions.forEach((companion) => {
+      if (companion.id !== session.user?.id) {
+        signaling.subscribeToUserPresence(companion.id);
       }
-    };
-
-    // Incoming call
-    const handleIncomingCall = (payload: {
-      sessionId: string;
-      callerId: string;
-      callerName?: string;
-      callerAvatar?: string;
-      callType?: string;
-    }) => {
-      setIncomingCall({
-        sessionId: payload.sessionId,
-        callerId: payload.callerId,
-        callerName: payload.callerName || "Unknown",
-        callerAvatar: payload.callerAvatar,
-        callType: (payload.callType as "video" | "voice") || "voice",
-      });
-    };
-
-    // Call accepted — join Agora channel
-    const handleCallAccepted = async (payload: {
-      sessionId: string;
-      channelName: string;
-      token: string;
-      uid: number;
-      appId: string;
-      callType?: string;
-    }) => {
-      setIsCalling(false);
-
-      const callType = (payload.callType as "video" | "voice") || callingType;
-      const rate =
-        callType === "video"
-          ? callingCompanion?.priceVideo || 0
-          : callingCompanion?.priceVoice || 0;
-
-      setActiveCall({
-        sessionId: payload.sessionId,
-        channelName: payload.channelName,
-        token: payload.token,
-        uid: payload.uid,
-        appId: payload.appId,
-        callType,
-        remoteName: callingCompanion?.name || "Companion",
-        remoteAvatar: callingCompanion?.avatar,
-        ratePerMinute: rate,
-      });
-
-      // Join Agora channel
-      await agora.joinChannel(
-        payload.appId,
-        payload.channelName,
-        payload.token,
-        payload.uid,
-        callType,
-      );
-    };
-
-    // Call declined
-    const handleCallDeclined = () => {
-      setIsCalling(false);
-      setCallingCompanion(null);
-      setCallingSessionId(null);
-      toast({
-        title: "Call Declined",
-        description: "The companion declined your call.",
-        variant: "destructive",
-      });
-    };
-
-    // Call ended
-    const handleCallEnded = async () => {
-      await agora.leaveChannel();
-      setActiveCall(null);
-      setCallingCompanion(null);
-      setCallingSessionId(null);
-      api.wallet.getSummary().then(setWalletSummary).catch(console.error);
-      toast({ title: "Call Ended", description: "The call has ended." });
-    };
-
-    // Call timeout
-    const handleCallTimeout = () => {
-      setIsCalling(false);
-      setCallingCompanion(null);
-      setCallingSessionId(null);
-      toast({
-        title: "No Answer",
-        description: "The companion did not answer. Please try again later.",
-        variant: "destructive",
-      });
-    };
-
-    // Billing warning
-    const handleBillingWarning = (payload: {
-      remainingBalance: number;
-      estimatedMinutesLeft: number;
-    }) => {
-      toast({
-        title: "⚠️ Low Balance",
-        description: `Your balance is running low. ~${payload.estimatedMinutesLeft} minute(s) remaining.`,
-        variant: "destructive",
-      });
-    };
-
-    // Billing end
-    const handleBillingEnd = async () => {
-      await agora.leaveChannel();
-      setActiveCall(null);
-      toast({
-        title: "Call Ended",
-        description: "Your balance has been exhausted. The call has ended.",
-        variant: "destructive",
-      });
-      api.wallet.getSummary().then(setWalletSummary).catch(console.error);
-    };
-
-    wsClient.on("presence", handlePresence);
-    wsClient.on("call", handleIncomingCall);
-    wsClient.on("callAccepted", handleCallAccepted);
-    wsClient.on("callDeclined", handleCallDeclined);
-    wsClient.on("callEnded", handleCallEnded);
-    wsClient.on("callTimeout", handleCallTimeout);
-    wsClient.on("callBillingWarning", handleBillingWarning);
-    wsClient.on("callBillingEnd", handleBillingEnd);
+    });
 
     return () => {
-      wsClient.off("presence", handlePresence);
-      wsClient.off("call", handleIncomingCall);
-      wsClient.off("callAccepted", handleCallAccepted);
-      wsClient.off("callDeclined", handleCallDeclined);
-      wsClient.off("callEnded", handleCallEnded);
-      wsClient.off("callTimeout", handleCallTimeout);
-      wsClient.off("callBillingWarning", handleBillingWarning);
-      wsClient.off("callBillingEnd", handleBillingEnd);
+      // Unsubscribe from all presence updates
+      companions.forEach((companion) => {
+        if (companion.id !== session.user?.id) {
+          signaling.unsubscribeFromUserPresence(companion.id);
+        }
+      });
     };
-  }, [session, callingCompanion, callingType, agora, toast, fetchCompanions]);
+  }, [session, companions, signaling]);
 
   // ─── Call actions ───────────────────────────────────────────
 
@@ -343,8 +298,18 @@ export default function Dashboard() {
         setCallingType(callType);
         setIsCalling(true);
 
+        // Create session through API
         const result = await api.sessions.create(companion.id, callType);
         setCallingSessionId(result.data.sessionId);
+
+        // Send call invitation via Agora Signaling
+        await signaling.sendCallInvitation(companion.id, {
+          callerName: session.user.name || session.user.email || "User",
+          callerAvatar: session.user.image || undefined,
+          channelName: result.data.channelName,
+          callType: callType,
+          ratePerMinute: rate,
+        });
       } catch (err: unknown) {
         setIsCalling(false);
         setCallingCompanion(null);
@@ -352,12 +317,15 @@ export default function Dashboard() {
         toast({ title: "Call Failed", description: message, variant: "destructive" });
       }
     },
-    [session, walletSummary, toast],
+    [session, walletSummary, toast, signaling],
   );
 
   const cancelCall = useCallback(async () => {
-    if (callingSessionId) {
+    if (callingSessionId && callingCompanion) {
       try {
+        // Cancel via Agora Signaling
+        await signaling.cancelCall(callingCompanion.id, callingSessionId);
+        // Also end via API for cleanup
         await api.sessions.end(callingSessionId);
       } catch {
         // ignore
@@ -366,11 +334,15 @@ export default function Dashboard() {
     setIsCalling(false);
     setCallingCompanion(null);
     setCallingSessionId(null);
-  }, [callingSessionId]);
+  }, [callingSessionId, callingCompanion, signaling]);
 
   const handleAcceptIncoming = useCallback(async () => {
     if (!incomingCall) return;
     try {
+      // Accept via Agora Signaling
+      await signaling.acceptCall(incomingCall.callerId, incomingCall.sessionId);
+      
+      // Accept via API to get session details
       const result = await api.sessions.accept(incomingCall.sessionId);
       setIncomingCall(null);
 
@@ -394,17 +366,20 @@ export default function Dashboard() {
       toast({ title: "Error", description: message, variant: "destructive" });
       setIncomingCall(null);
     }
-  }, [incomingCall, agora, toast]);
+  }, [incomingCall, agora, toast, signaling]);
 
   const handleDeclineIncoming = useCallback(async () => {
     if (!incomingCall) return;
     try {
+      // Decline via Agora Signaling
+      await signaling.declineCall(incomingCall.callerId, incomingCall.sessionId);
+      // Also decline via API for cleanup
       await api.sessions.decline(incomingCall.sessionId);
     } catch {
       // ignore
     }
     setIncomingCall(null);
-  }, [incomingCall]);
+  }, [incomingCall, signaling]);
 
   const handleEndCall = useCallback(async () => {
     if (activeCall) {
