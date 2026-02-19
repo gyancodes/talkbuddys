@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { eq, and, like, desc, sql } from "drizzle-orm";
+import { eq, and, sql, or } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { db } from "../lib/db.js";
 import { profile, user } from "../db/schema.js";
 
@@ -11,13 +12,7 @@ router.get("/", async (req, res) => {
   try {
     const { gender, language, minPrice, maxPrice, isOnline } = req.query;
 
-    const conditions = [];
-
-    // Basic filters
-    // Note: This assumes `profile` is for companions.
-    // Ideally we filter by user.role = 'companion' but profile is 1:1.
-    // We can join or just filter profiles that have companion-like fields set.
-    // Or relying on the fact that only companions have profiles populated with prices.
+    const conditions: SQL[] = [];
 
     if (gender) {
       conditions.push(eq(profile.gender, String(gender)));
@@ -42,11 +37,17 @@ router.get("/", async (req, res) => {
       conditions.push(sql`${profile.priceVoice} <= ${Number(maxPrice)}`);
     }
 
-    // Only approved/verified companions?
-    // conditions.push(eq(profile.verificationStatus, "approved"));
-
-    // Only show companions (users with role 'companion')
-    conditions.push(eq(user.role, "companion"));
+    // Show companions: users with companion role, OR any user who has set prices,
+    // OR any online user with a profile (for newly registered companions)
+    // This ensures companions are visible even before they set up pricing
+    conditions.push(
+      or(
+        eq(user.role, "companion"),
+        sql`${profile.priceVoice} > 0`,
+        sql`${profile.priceVideo} > 0`,
+        eq(profile.isOnline, true),
+      )!,
+    );
 
     const companions = await db
       .select({
@@ -57,7 +58,6 @@ router.get("/", async (req, res) => {
         bio: profile.bio,
         priceVoice: profile.priceVoice,
         priceVideo: profile.priceVideo,
-        priceChat: profile.priceChat,
         rating: profile.rating,
         reviewCount: profile.reviewCount,
         isOnline: profile.isOnline,
@@ -67,7 +67,7 @@ router.get("/", async (req, res) => {
       })
       .from(profile)
       .innerJoin(user, eq(profile.userId, user.id))
-      .where(and(...conditions))
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
       .limit(50);
 
     res.json(companions);
@@ -87,6 +87,7 @@ router.get("/:id", async (req, res) => {
         id: user.id,
         name: user.name,
         image: user.image,
+        avatar: profile.avatar,
         bio: profile.bio,
         gender: profile.gender,
         languages: profile.languages,
@@ -98,10 +99,11 @@ router.get("/:id", async (req, res) => {
         isOnline: profile.isOnline,
         lastSeen: profile.lastSeen,
         tags: profile.tags,
+        verified: profile.verified,
       })
       .from(profile)
       .innerJoin(user, eq(profile.userId, user.id))
-      .where(eq(user.id, id)) // or profile.userId
+      .where(eq(user.id, id))
       .limit(1);
 
     if (!companion || companion.length === 0) {

@@ -1,14 +1,15 @@
-import { RtcTokenBuilder, RtcRole } from "agora-token";
+import agoraToken from "agora-token";
+const { RtcTokenBuilder, RtcRole } = agoraToken;
 import { randomUUID } from "crypto";
 import { config } from "../config/index.js";
 import { logger } from "../lib/logger.js";
 
 /**
  * Agora Token Service
- * 
+ *
  * Generates RTC tokens for Agora Video SDK following the official documentation:
  * https://docs.agora.io/en/video-calling/get-started/get-started-sdk?platform=web
- * 
+ *
  * Token generation is done server-side for security. The App Certificate
  * must never be exposed to the client.
  */
@@ -30,7 +31,7 @@ export class AgoraTokenService {
     let hash = 0;
     for (let i = 0; i < userId.length; i++) {
       const char = userId.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
+      hash = (hash << 5) - hash + char;
       hash = hash & hash; // Convert to 32-bit integer
     }
     // Ensure positive and within uint32 range (1 to 2^31-1)
@@ -39,7 +40,7 @@ export class AgoraTokenService {
 
   /**
    * Generates an RTC token for a user to join a specific Agora channel.
-   * 
+   *
    * Following Agora docs: RtcTokenBuilder.buildTokenWithUid()
    * - appId: Agora App ID
    * - appCertificate: Agora App Certificate (server-side only)

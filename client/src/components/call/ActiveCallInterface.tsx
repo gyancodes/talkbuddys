@@ -52,10 +52,8 @@ interface ActiveCallInterfaceProps {
 export function ActiveCallInterface({
   isActive,
   callType,
-  sessionId,
   remoteName,
   remoteAvatar,
-  localAudioTrack,
   localVideoTrack,
   remoteUsers,
   isAudioMuted,

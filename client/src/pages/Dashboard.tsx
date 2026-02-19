@@ -131,9 +131,11 @@ export default function Dashboard() {
   const fetchCompanions = useCallback(async () => {
     try {
       setIsLoadingCompanions(true);
-      const data = await api.companions.search({ isOnline: true });
-      const companionList: Companion[] = (data.companions || data || []).map(
-        (c: Record<string, unknown>) => ({
+      // Fetch all companions (both online and offline) so offline ones show grayed out
+      const data = await api.companions.search({});
+      const rawList = data.companions || data || [];
+      const companionList: Companion[] = rawList
+        .map((c: Record<string, unknown>) => ({
           id: c.id as string,
           name: c.name as string,
           avatar: (c.avatar || c.image) as string | undefined,
@@ -142,20 +144,21 @@ export default function Dashboard() {
           languages: c.languages as string[] | undefined,
           priceVoice: c.priceVoice as number | undefined,
           priceVideo: c.priceVideo as number | undefined,
-          priceChat: 0,
+          priceChat: (c.priceChat as number) || 0,
           rating: c.rating as number | undefined,
           reviewCount: c.reviewCount as number | undefined,
           isOnline: c.isOnline as boolean | undefined,
           verified: c.verified as boolean | undefined,
-        }),
-      );
+        }))
+        // Exclude the current user from the companion list
+        .filter((c: Companion) => c.id !== session?.user?.id);
       setCompanions(companionList);
     } catch (err) {
       console.error("Failed to fetch companions:", err);
     } finally {
       setIsLoadingCompanions(false);
     }
-  }, []);
+  }, [session]);
 
   useEffect(() => {
     if (session?.user) {

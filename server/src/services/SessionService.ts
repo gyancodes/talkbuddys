@@ -147,10 +147,6 @@ export class SessionService {
           endTime,
           duration,
           cost,
-          perMinuteRate: existing.callType === "video"
-            ? calleeProfile?.priceVideo || 0
-            : calleeProfile?.priceVoice || 0,
-          totalAmount: cost,
         })
         .where(
           and(
