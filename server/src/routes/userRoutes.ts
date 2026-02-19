@@ -98,6 +98,39 @@ router.put(
   },
 );
 
+// ─── UPDATE USER STATUS ────────────────────────────────────────
+router.put(
+  "/me/status",
+  authMiddleware,
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const { isOnline } = req.body;
+
+      if (typeof isOnline !== "boolean") {
+        res
+          .status(400)
+          .json({ success: false, error: "isOnline must be a boolean" });
+        return;
+      }
+
+      await UserService.updateUserStatus(user.id, isOnline);
+      // Also update PresenceService if we want real-time sync (Redis)
+      await PresenceService.setUserPresence(
+        user.id,
+        isOnline ? "online" : "offline",
+      );
+
+      res.json({ success: true, isOnline });
+    } catch (error) {
+      logger.error({ error }, "Update status error");
+      res
+        .status(500)
+        .json({ success: false, error: "Failed to update status" });
+    }
+  },
+);
+
 // ─── GET ONLINE USERS ──────────────────────────────────────────
 router.get("/", authMiddleware, async (req: Request, res: Response) => {
   try {

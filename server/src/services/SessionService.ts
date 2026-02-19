@@ -147,6 +147,10 @@ export class SessionService {
           endTime,
           duration,
           cost,
+          perMinuteRate: existing.callType === "video"
+            ? calleeProfile?.priceVideo || 0
+            : calleeProfile?.priceVoice || 0,
+          totalAmount: cost,
         })
         .where(
           and(
@@ -207,13 +211,13 @@ export class SessionService {
   }
 
   /**
-   * Sets the room ID on a session.
+   * Sets the room ID (Agora channel name) on a session.
    */
   static async setRoomId(sessionId: string, roomId: string): Promise<void> {
     try {
       await db
         .update(callSession)
-        .set({ roomId })
+        .set({ roomId, channelName: roomId })
         .where(eq(callSession.id, sessionId));
     } catch (error) {
       logger.error({ error, sessionId, roomId }, "Failed to set room ID");

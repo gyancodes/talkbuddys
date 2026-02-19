@@ -17,7 +17,7 @@ import sessionRoutes from "./routes/sessionRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import transactionRoutes from "./routes/transaction.routes.js";
 import companionRoutes from "./routes/companion.routes.js";
-import adminRoutes from "./routes/admin.routes.js";
+import adminRoutes from "./routes/admin/index.js";
 import { requestIdMiddleware } from "./middleware/requestId.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import pinoHttp from "pino-http";
@@ -217,6 +217,32 @@ const startServer = async () => {
                   payload: { timestamp: Date.now() },
                 }),
               );
+              break;
+
+            case "status_update":
+              if (
+                message.payload &&
+                typeof message.payload.isOnline === "boolean"
+              ) {
+                const newState = message.payload.isOnline
+                  ? "online"
+                  : "offline";
+                await PresenceService.setUserPresence(userId!, newState);
+
+                // Broadcast presence change to all connected users
+                await PresenceService.broadcastPresenceUpdate(userId!, newState);
+
+                // Acknowledge update
+                ws.send(
+                  JSON.stringify({
+                    type: "status_updated",
+                    payload: {
+                      isOnline: message.payload.isOnline,
+                      timestamp: Date.now(),
+                    },
+                  }),
+                );
+              }
               break;
 
             default:

@@ -1,34 +1,64 @@
-import { useState, useEffect } from "react";
-import { useNavigate, Link } from "@tanstack/react-router";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Heart,
   Search,
-  Phone,
   Wallet,
   User,
   LogOut,
-  Star,
   Plus,
-  Settings,
   Bell,
-  CreditCard,
-  ShieldCheck,
   Moon,
   Sun,
-  Clock,
-  Video,
   Loader2,
+  Filter,
+  X,
+  ShieldCheck,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSession, signOut } from "@/lib/auth";
-
-import { api, type WalletSummary } from "@/lib/api";
+import { api } from "@/lib/api";
+import type { WalletSummary } from "@/lib/api";
+import { wsClient } from "@/lib/socket";
+import { useAgora } from "@/hooks/useAgora";
+import {
+  CompanionCard,
+  IncomingCallModal,
+  ActiveCallInterface,
+  CallingModal,
+} from "@/components/call";
+import type { Companion } from "@/components/call";
 import { TransactionHistory } from "@/components/TransactionHistory";
+
+// ─── Types ──────────────────────────────────────────────────────
+
+interface IncomingCall {
+  sessionId: string;
+  callerId: string;
+  callerName: string;
+  callerAvatar?: string;
+  callType: "video" | "voice";
+}
+
+interface ActiveCallInfo {
+  sessionId: string;
+  channelName: string;
+  token: string;
+  uid: number;
+  appId: string;
+  callType: "video" | "voice";
+  remoteName: string;
+  remoteAvatar?: string;
+  ratePerMinute: number;
+}
+
+type SortOption = "price_low" | "price_high" | "rating" | "recent";
+
+// ─── Loading Spinner ────────────────────────────────────────────
 
 const LoadingSpinner = () => (
   <div className="flex justify-center items-center h-40">
@@ -36,36 +66,48 @@ const LoadingSpinner = () => (
   </div>
 );
 
+// ─── Main Dashboard ─────────────────────────────────────────────
+
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState<"browse" | "profile" | "wallet">(
-    "browse",
-  );
+  const [activeTab, setActiveTab] = useState<"browse" | "profile" | "wallet">("browse");
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isDarkMode, setIsDarkMode] = useState(false);
 
-  // Real session from better-auth
+  // Auth
   const { data: session, isPending: isSessionLoading } = useSession();
 
-  // Wallet summary from the new wallet system
+  // Wallet
   const [walletSummary, setWalletSummary] = useState<WalletSummary | null>(null);
 
-  useEffect(() => {
-    if (session?.user) {
-      api.wallet
-        .getSummary()
-        .then((data) => setWalletSummary(data))
-        .catch(console.error);
-    }
-  }, [session]);
+  // Companions
+  const [companions, setCompanions] = useState<Companion[]>([]);
+  const [isLoadingCompanions, setIsLoadingCompanions] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("");
+  const [selectedLanguage, setSelectedLanguage] = useState<string>("");
+  const [sortBy, setSortBy] = useState<SortOption>("rating");
+  const [showFilters, setShowFilters] = useState(false);
 
-  // Redirect to login if not authenticated
+  // Call state
+  const [isCalling, setIsCalling] = useState(false);
+  const [callingCompanion, setCallingCompanion] = useState<Companion | null>(null);
+  const [callingType, setCallingType] = useState<"video" | "voice">("video");
+  const [callingSessionId, setCallingSessionId] = useState<string | null>(null);
+  const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
+  const [activeCall, setActiveCall] = useState<ActiveCallInfo | null>(null);
+
+  // Agora
+  const agora = useAgora();
+
+  // ─── Auth redirect ──────────────────────────────────────────
   useEffect(() => {
     if (!isSessionLoading && !session?.user) {
       navigate({ to: "/login" });
     }
   }, [session, isSessionLoading, navigate]);
 
+  // ─── Dark mode ──────────────────────────────────────────────
   useEffect(() => {
     if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
       setIsDarkMode(true);
@@ -75,369 +117,750 @@ export default function Dashboard() {
 
   const toggleDarkMode = () => {
     setIsDarkMode(!isDarkMode);
-    if (!isDarkMode) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
+    document.documentElement.classList.toggle("dark");
+  };
+
+  // ─── Fetch wallet ───────────────────────────────────────────
+  useEffect(() => {
+    if (session?.user) {
+      api.wallet.getSummary().then(setWalletSummary).catch(console.error);
     }
-  };
+  }, [session]);
 
-  const handleLogout = async () => {
-    await signOut();
-    toast({ title: "Logged out", description: "See you next time!" });
-    navigate({ to: "/" });
-  };
+  // ─── Fetch companions ───────────────────────────────────────
+  const fetchCompanions = useCallback(async () => {
+    try {
+      setIsLoadingCompanions(true);
+      const data = await api.companions.search({ isOnline: true });
+      const companionList: Companion[] = (data.companions || data || []).map(
+        (c: Record<string, unknown>) => ({
+          id: c.id as string,
+          name: c.name as string,
+          avatar: (c.avatar || c.image) as string | undefined,
+          bio: c.bio as string | undefined,
+          tags: c.tags as string[] | undefined,
+          languages: c.languages as string[] | undefined,
+          priceVoice: c.priceVoice as number | undefined,
+          priceVideo: c.priceVideo as number | undefined,
+          priceChat: 0,
+          rating: c.rating as number | undefined,
+          reviewCount: c.reviewCount as number | undefined,
+          isOnline: c.isOnline as boolean | undefined,
+          verified: c.verified as boolean | undefined,
+        }),
+      );
+      setCompanions(companionList);
+    } catch (err) {
+      console.error("Failed to fetch companions:", err);
+    } finally {
+      setIsLoadingCompanions(false);
+    }
+  }, []);
 
-  // Show loading state while checking session
+  useEffect(() => {
+    if (session?.user) {
+      fetchCompanions();
+    }
+  }, [session, fetchCompanions]);
+
+  // ─── WebSocket listeners ────────────────────────────────────
+  useEffect(() => {
+    if (!session?.user) return;
+
+    wsClient.connect();
+
+    // Presence updates — update companion online status
+    const handlePresence = (payload: { userId: string; state: string }) => {
+      setCompanions((prev) =>
+        prev.map((c) =>
+          c.id === payload.userId
+            ? { ...c, isOnline: payload.state !== "offline" }
+            : c,
+        ),
+      );
+      if (payload.state === "online") {
+        fetchCompanions();
+      }
+    };
+
+    // Incoming call
+    const handleIncomingCall = (payload: {
+      sessionId: string;
+      callerId: string;
+      callerName?: string;
+      callerAvatar?: string;
+      callType?: string;
+    }) => {
+      setIncomingCall({
+        sessionId: payload.sessionId,
+        callerId: payload.callerId,
+        callerName: payload.callerName || "Unknown",
+        callerAvatar: payload.callerAvatar,
+        callType: (payload.callType as "video" | "voice") || "voice",
+      });
+    };
+
+    // Call accepted — join Agora channel
+    const handleCallAccepted = async (payload: {
+      sessionId: string;
+      channelName: string;
+      token: string;
+      uid: number;
+      appId: string;
+      callType?: string;
+    }) => {
+      setIsCalling(false);
+
+      const callType = (payload.callType as "video" | "voice") || callingType;
+      const rate =
+        callType === "video"
+          ? callingCompanion?.priceVideo || 0
+          : callingCompanion?.priceVoice || 0;
+
+      setActiveCall({
+        sessionId: payload.sessionId,
+        channelName: payload.channelName,
+        token: payload.token,
+        uid: payload.uid,
+        appId: payload.appId,
+        callType,
+        remoteName: callingCompanion?.name || "Companion",
+        remoteAvatar: callingCompanion?.avatar,
+        ratePerMinute: rate,
+      });
+
+      // Join Agora channel
+      await agora.joinChannel(
+        payload.appId,
+        payload.channelName,
+        payload.token,
+        payload.uid,
+        callType,
+      );
+    };
+
+    // Call declined
+    const handleCallDeclined = () => {
+      setIsCalling(false);
+      setCallingCompanion(null);
+      setCallingSessionId(null);
+      toast({
+        title: "Call Declined",
+        description: "The companion declined your call.",
+        variant: "destructive",
+      });
+    };
+
+    // Call ended
+    const handleCallEnded = async () => {
+      await agora.leaveChannel();
+      setActiveCall(null);
+      setCallingCompanion(null);
+      setCallingSessionId(null);
+      api.wallet.getSummary().then(setWalletSummary).catch(console.error);
+      toast({ title: "Call Ended", description: "The call has ended." });
+    };
+
+    // Call timeout
+    const handleCallTimeout = () => {
+      setIsCalling(false);
+      setCallingCompanion(null);
+      setCallingSessionId(null);
+      toast({
+        title: "No Answer",
+        description: "The companion did not answer. Please try again later.",
+        variant: "destructive",
+      });
+    };
+
+    // Billing warning
+    const handleBillingWarning = (payload: {
+      remainingBalance: number;
+      estimatedMinutesLeft: number;
+    }) => {
+      toast({
+        title: "⚠️ Low Balance",
+        description: `Your balance is running low. ~${payload.estimatedMinutesLeft} minute(s) remaining.`,
+        variant: "destructive",
+      });
+    };
+
+    // Billing end
+    const handleBillingEnd = async () => {
+      await agora.leaveChannel();
+      setActiveCall(null);
+      toast({
+        title: "Call Ended",
+        description: "Your balance has been exhausted. The call has ended.",
+        variant: "destructive",
+      });
+      api.wallet.getSummary().then(setWalletSummary).catch(console.error);
+    };
+
+    wsClient.on("presence", handlePresence);
+    wsClient.on("call", handleIncomingCall);
+    wsClient.on("callAccepted", handleCallAccepted);
+    wsClient.on("callDeclined", handleCallDeclined);
+    wsClient.on("callEnded", handleCallEnded);
+    wsClient.on("callTimeout", handleCallTimeout);
+    wsClient.on("callBillingWarning", handleBillingWarning);
+    wsClient.on("callBillingEnd", handleBillingEnd);
+
+    return () => {
+      wsClient.off("presence", handlePresence);
+      wsClient.off("call", handleIncomingCall);
+      wsClient.off("callAccepted", handleCallAccepted);
+      wsClient.off("callDeclined", handleCallDeclined);
+      wsClient.off("callEnded", handleCallEnded);
+      wsClient.off("callTimeout", handleCallTimeout);
+      wsClient.off("callBillingWarning", handleBillingWarning);
+      wsClient.off("callBillingEnd", handleBillingEnd);
+    };
+  }, [session, callingCompanion, callingType, agora, toast, fetchCompanions]);
+
+  // ─── Call actions ───────────────────────────────────────────
+
+  const initiateCall = useCallback(
+    async (companion: Companion, callType: "video" | "voice") => {
+      if (!session?.user) return;
+
+      const rate = callType === "video" ? companion.priceVideo || 0 : companion.priceVoice || 0;
+      if (walletSummary && walletSummary.balance < rate) {
+        toast({
+          title: "Insufficient Balance",
+          description: "Please recharge your wallet to make a call.",
+          variant: "destructive",
+        });
+        setActiveTab("wallet");
+        return;
+      }
+
+      try {
+        setCallingCompanion(companion);
+        setCallingType(callType);
+        setIsCalling(true);
+
+        const result = await api.sessions.create(companion.id, callType);
+        setCallingSessionId(result.data.sessionId);
+      } catch (err: unknown) {
+        setIsCalling(false);
+        setCallingCompanion(null);
+        const message = err instanceof Error ? err.message : "Failed to initiate call";
+        toast({ title: "Call Failed", description: message, variant: "destructive" });
+      }
+    },
+    [session, walletSummary, toast],
+  );
+
+  const cancelCall = useCallback(async () => {
+    if (callingSessionId) {
+      try {
+        await api.sessions.end(callingSessionId);
+      } catch {
+        // ignore
+      }
+    }
+    setIsCalling(false);
+    setCallingCompanion(null);
+    setCallingSessionId(null);
+  }, [callingSessionId]);
+
+  const handleAcceptIncoming = useCallback(async () => {
+    if (!incomingCall) return;
+    try {
+      const result = await api.sessions.accept(incomingCall.sessionId);
+      setIncomingCall(null);
+
+      // Join Agora channel with the returned data
+      const { channelName, token, uid, appId, callType } = result.data;
+      setActiveCall({
+        sessionId: incomingCall.sessionId,
+        channelName,
+        token,
+        uid,
+        appId,
+        callType: callType || incomingCall.callType,
+        remoteName: incomingCall.callerName,
+        remoteAvatar: incomingCall.callerAvatar,
+        ratePerMinute: 0, // Companion doesn't pay
+      });
+
+      await agora.joinChannel(appId, channelName, token, uid, callType || incomingCall.callType);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to accept call";
+      toast({ title: "Error", description: message, variant: "destructive" });
+      setIncomingCall(null);
+    }
+  }, [incomingCall, agora, toast]);
+
+  const handleDeclineIncoming = useCallback(async () => {
+    if (!incomingCall) return;
+    try {
+      await api.sessions.decline(incomingCall.sessionId);
+    } catch {
+      // ignore
+    }
+    setIncomingCall(null);
+  }, [incomingCall]);
+
+  const handleEndCall = useCallback(async () => {
+    if (activeCall) {
+      try {
+        await api.sessions.end(activeCall.sessionId);
+      } catch {
+        // ignore
+      }
+    }
+    await agora.leaveChannel();
+    setActiveCall(null);
+    setCallingCompanion(null);
+    setCallingSessionId(null);
+    api.wallet.getSummary().then(setWalletSummary).catch(console.error);
+  }, [activeCall, agora]);
+
+  const handleLowBalance = useCallback(
+    (remainingMinutes: number) => {
+      toast({
+        title: "⚠️ Low Balance",
+        description: `~${remainingMinutes} minute(s) of call time remaining.`,
+        variant: "destructive",
+      });
+    },
+    [toast],
+  );
+
+  const handleBalanceExhausted = useCallback(async () => {
+    if (activeCall) {
+      try {
+        await api.sessions.end(activeCall.sessionId);
+      } catch {
+        // ignore
+      }
+    }
+    await agora.leaveChannel();
+    setActiveCall(null);
+    toast({
+      title: "Call Ended",
+      description: "Your balance has been exhausted.",
+      variant: "destructive",
+    });
+    api.wallet.getSummary().then(setWalletSummary).catch(console.error);
+  }, [activeCall, agora, toast]);
+
+  // ─── Filtering & Sorting ────────────────────────────────────
+
+  const allCategories = useMemo(() => {
+    const cats = new Set<string>();
+    companions.forEach((c) => c.tags?.forEach((t) => cats.add(t)));
+    return Array.from(cats).sort();
+  }, [companions]);
+
+  const allLanguages = useMemo(() => {
+    const langs = new Set<string>();
+    companions.forEach((c) => c.languages?.forEach((l) => langs.add(l)));
+    return Array.from(langs).sort();
+  }, [companions]);
+
+  const filteredCompanions = useMemo(() => {
+    let result = [...companions];
+
+    // Search
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.bio?.toLowerCase().includes(q) ||
+          c.tags?.some((t) => t.toLowerCase().includes(q)),
+      );
+    }
+
+    // Category filter
+    if (selectedCategory) {
+      result = result.filter((c) => c.tags?.includes(selectedCategory));
+    }
+
+    // Language filter
+    if (selectedLanguage) {
+      result = result.filter((c) => c.languages?.includes(selectedLanguage));
+    }
+
+    // Sort
+    switch (sortBy) {
+      case "price_low":
+        result.sort((a, b) => (a.priceVoice || 0) - (b.priceVoice || 0));
+        break;
+      case "price_high":
+        result.sort((a, b) => (b.priceVoice || 0) - (a.priceVoice || 0));
+        break;
+      case "rating":
+        result.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+        break;
+      case "recent":
+        // Online first, then by name
+        result.sort((a, b) => {
+          if (a.isOnline && !b.isOnline) return -1;
+          if (!a.isOnline && b.isOnline) return 1;
+          return 0;
+        });
+        break;
+    }
+
+    return result;
+  }, [companions, searchQuery, selectedCategory, selectedLanguage, sortBy]);
+
+  // ─── Loading state ──────────────────────────────────────────
+
   if (isSessionLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-slate-950 dark:to-slate-900">
+      <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
 
-  if (!session?.user) {
-    return null;
-  }
+  if (!session?.user) return null;
 
-  const currentUser = {
+  const userData = {
     name: session.user.name || "User",
     email: session.user.email || "",
-    balance: walletSummary?.balance ?? 0,
-    totalCredited: walletSummary?.totalCredited ?? 0,
-    totalDebited: walletSummary?.totalDebited ?? 0,
-    lastTransactionAt: walletSummary?.lastTransactionAt ?? null,
-    bio: "Bio here", // TODO: fetch profile
-    avatar: session.user.image || "https://github.com/shadcn.png",
+    balance: walletSummary?.balance || 0,
+    totalCredited: walletSummary?.totalCredited || 0,
+    totalDebited: walletSummary?.totalDebited || 0,
+    lastTransactionAt: walletSummary?.lastTransactionAt || null,
+    bio: "",
+    avatar: session.user.image || `https://i.pravatar.cc/150?u=${session.user.id}`,
     totalCalls: 0,
     totalHours: 0,
-    memberSince: "Jan 2024",
-    id: session.user.id,
+    memberSince: "",
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-slate-950 dark:to-slate-900 flex flex-col font-sans text-slate-900 dark:text-slate-50 transition-colors duration-300 overflow-x-hidden">
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-2xl border-b border-gray-200 dark:border-slate-800 px-4 md:px-8 py-4 flex items-center justify-between shadow-sm">
-        <Link to="/" className="flex items-center gap-3 group">
-          <div className="w-12 h-12 bg-gradient-to-br from-primary to-purple-600 rounded-2xl flex items-center justify-center text-white shadow-xl shadow-primary/30 transition-transform group-hover:scale-105 active:scale-95">
-            <Heart className="w-6 h-6 fill-current" />
-          </div>
-          <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white hidden md:block">
-            RealTalk
-          </span>
-        </Link>
+    <>
+      {/* Active Call Interface (fullscreen overlay) */}
+      <ActiveCallInterface
+        isActive={!!activeCall}
+        callType={activeCall?.callType || "video"}
+        sessionId={activeCall?.sessionId || ""}
+        remoteName={activeCall?.remoteName || ""}
+        remoteAvatar={activeCall?.remoteAvatar}
+        localAudioTrack={agora.localAudioTrack}
+        localVideoTrack={agora.localVideoTrack}
+        remoteUsers={agora.remoteUsers}
+        isAudioMuted={agora.isAudioMuted}
+        isVideoMuted={agora.isVideoMuted}
+        connectionState={agora.connectionState}
+        ratePerMinute={activeCall?.ratePerMinute || 0}
+        walletBalance={walletSummary?.balance || 0}
+        onToggleAudio={agora.toggleAudio}
+        onToggleVideo={agora.toggleVideo}
+        onSwitchCamera={agora.switchCamera}
+        onEndCall={handleEndCall}
+        onLowBalance={handleLowBalance}
+        onBalanceExhausted={handleBalanceExhausted}
+      />
 
-        {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center p-2 bg-gray-100/80 dark:bg-slate-800/50 rounded-2xl border border-gray-200/50 dark:border-slate-700/50 shadow-inner">
-          <NavButton
-            active={activeTab === "browse"}
-            onClick={() => setActiveTab("browse")}
-            icon={Search}
-            label="Browse"
-          />
-          <NavButton
-            active={activeTab === "wallet"}
-            onClick={() => setActiveTab("wallet")}
-            icon={Wallet}
-            label="Wallet"
-          />
-          <NavButton
-            active={activeTab === "profile"}
-            onClick={() => setActiveTab("profile")}
-            icon={User}
-            label="Profile"
-          />
+      {/* Calling Modal (ringing state) */}
+      <CallingModal
+        isOpen={isCalling}
+        companionName={callingCompanion?.name || ""}
+        companionAvatar={callingCompanion?.avatar}
+        callType={callingType}
+        onCancel={cancelCall}
+      />
+
+      {/* Incoming Call Modal */}
+      <IncomingCallModal
+        isOpen={!!incomingCall}
+        callerName={incomingCall?.callerName || ""}
+        callerAvatar={incomingCall?.callerAvatar}
+        callType={incomingCall?.callType || "voice"}
+        onAccept={handleAcceptIncoming}
+        onDecline={handleDeclineIncoming}
+      />
+
+      {/* Main Dashboard Layout */}
+      <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
+        {/* Top Navigation */}
+        <nav className="sticky top-0 z-40 bg-white/80 dark:bg-[#0a0a0a]/80 backdrop-blur-xl border-b border-gray-100 dark:border-white/5">
+          <div className="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <h1 className="text-xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                TalkBuddys
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Wallet balance badge */}
+              <button
+                onClick={() => setActiveTab("wallet")}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 text-sm font-semibold border border-green-200 dark:border-green-800"
+              >
+                <Wallet className="w-4 h-4" />
+                ₹{walletSummary?.balance || 0}
+              </button>
+
+              <button
+                onClick={toggleDarkMode}
+                className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5"
+              >
+                {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </button>
+
+              <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5 relative">
+                <Bell className="w-5 h-5" />
+              </button>
+
+              <button
+                onClick={() => {
+                  signOut();
+                  navigate({ to: "/login" });
+                }}
+                className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5 text-red-500"
+              >
+                <LogOut className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
         </nav>
 
-        <div className="flex items-center gap-3 md:gap-5">
-          <button
-            onClick={toggleDarkMode}
-            className="w-11 h-11 rounded-xl bg-transparent flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition-all"
-          >
-            {isDarkMode ? (
-              <Sun className="w-6 h-6" />
-            ) : (
-              <Moon className="w-6 h-6" />
-            )}
-          </button>
-
-          <div className="hidden md:flex flex-col items-end mr-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-              Credits
-            </span>
-            <span className="font-bold text-lg text-slate-900 dark:text-white">
-              {currentUser.balance.toLocaleString("en-IN")}
-            </span>
+        {/* Tab Navigation */}
+        <div className="max-w-7xl mx-auto px-4 md:px-8 pt-4">
+          <div className="flex gap-1 bg-gray-100 dark:bg-white/5 p-1 rounded-2xl w-fit">
+            {(["browse", "profile", "wallet"] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={cn(
+                  "px-5 py-2.5 rounded-xl text-sm font-semibold transition-all capitalize",
+                  activeTab === tab
+                    ? "bg-white dark:bg-white/10 shadow-sm text-slate-900 dark:text-white"
+                    : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300",
+                )}
+              >
+                {tab === "browse" && <Search className="w-4 h-4 inline mr-1.5" />}
+                {tab === "profile" && <User className="w-4 h-4 inline mr-1.5" />}
+                {tab === "wallet" && <Wallet className="w-4 h-4 inline mr-1.5" />}
+                {tab}
+              </button>
+            ))}
           </div>
-
-          <button className="relative w-11 h-11 rounded-xl bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white active:scale-95 transition-all shadow-sm">
-            <Bell className="w-5 h-5" />
-            <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-primary rounded-full border-2 border-white dark:border-slate-800"></span>
-          </button>
-          <button
-            onClick={handleLogout}
-            className="hidden md:flex w-11 h-11 rounded-xl bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 items-center justify-center text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:border-red-100 dark:hover:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
-          >
-            <LogOut className="w-5 h-5" />
-          </button>
         </div>
-      </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 container mx-auto px-4 md:px-8 py-8 md:py-12 max-w-6xl mb-24 md:mb-0">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3 }}
-          >
-            {activeTab === "browse" && <BrowseTab />}
-            {activeTab === "wallet" && <WalletTab user={currentUser} />}
-            {activeTab === "profile" && <ProfileTab user={currentUser} />}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-
-      {/* Mobile Navigation (Floating Dock) */}
-      <div className="md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-auto">
-        <nav className="bg-[#121212]/90 dark:bg-[#121212]/90 backdrop-blur-2xl border border-white/10 px-6 py-3 rounded-full shadow-2xl shadow-black/50 flex items-center gap-6 ring-1 ring-white/5">
-          <MobileNavButton
-            active={activeTab === "browse"}
-            onClick={() => setActiveTab("browse")}
-            icon={Search}
-          />
-          <MobileNavButton
-            active={activeTab === "wallet"}
-            onClick={() => setActiveTab("wallet")}
-            icon={Wallet}
-          />
-          <MobileNavButton
-            active={activeTab === "profile"}
-            onClick={() => setActiveTab("profile")}
-            icon={User}
-          />
-          <div className="w-px h-6 bg-white/10"></div>
-          <button
-            onClick={handleLogout}
-            className="flex items-center justify-center w-10 h-10 text-gray-500 hover:text-white transition-colors rounded-full active:bg-white/10"
-          >
-            <LogOut className="w-5 h-5 strokeWidth={2}" />
-          </button>
-        </nav>
-      </div>
-    </div>
-  );
-}
-
-// --- Sub Components ---
-
-function NavButton({ active, onClick, icon: Icon, label }: any) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-300 relative",
-        active
-          ? "text-slate-900 dark:text-white"
-          : "text-gray-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white",
-      )}
-    >
-      {active && (
-        <motion.div
-          layoutId="desktop-nav"
-          className="absolute inset-0 bg-white dark:bg-slate-700 rounded-xl shadow-sm"
-          transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-        />
-      )}
-      <span className="relative z-10 flex items-center gap-2">
-        <Icon
-          className={cn("w-4 h-4", active ? "text-primary" : "currentColor")}
-        />
-        {label}
-      </span>
-    </button>
-  );
-}
-
-function MobileNavButton({ active, onClick, icon: Icon }: any) {
-  return (
-    <button
-      onClick={onClick}
-      className="relative flex items-center justify-center w-12 h-12"
-    >
-      {active && (
-        <motion.div
-          layoutId="mobile-nav"
-          className="absolute inset-0 bg-primary rounded-full shadow-[0_0_15px_rgba(255,0,128,0.5)] z-0"
-          transition={{ type: "spring", bounce: 0.25, duration: 0.5 }}
-        />
-      )}
-      <div className="relative z-10 flex items-center justify-center">
-        <Icon
-          className={cn(
-            "w-6 h-6 transition-all duration-300",
-            active ? "text-white scale-105" : "text-gray-400",
+        {/* Tab Content */}
+        <div className="max-w-7xl mx-auto px-4 md:px-8 py-6">
+          {activeTab === "browse" && (
+            <BrowseTab
+              companions={filteredCompanions}
+              isLoading={isLoadingCompanions}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              selectedCategory={selectedCategory}
+              onCategoryChange={setSelectedCategory}
+              selectedLanguage={selectedLanguage}
+              onLanguageChange={setSelectedLanguage}
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              showFilters={showFilters}
+              onToggleFilters={() => setShowFilters(!showFilters)}
+              allCategories={allCategories}
+              allLanguages={allLanguages}
+              onVideoCall={(c) => initiateCall(c, "video")}
+              onVoiceCall={(c) => initiateCall(c, "voice")}
+            />
           )}
-          strokeWidth={active ? 2.5 : 2}
-        />
+          {activeTab === "wallet" && <WalletTab user={userData} />}
+          {activeTab === "profile" && <ProfileTab user={userData} />}
+        </div>
       </div>
-    </button>
+    </>
   );
 }
 
-function BrowseTab() {
-  const [companions, setCompanions] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+// ─── Browse Tab ─────────────────────────────────────────────────
 
-  useEffect(() => {
-    const fetchCompanions = async () => {
-      try {
-        setLoading(true);
-        // Pass search as filter if needed, backend currently doesn't search by name but supports gender/lang
-        const data = await api.companions.search({});
-        setCompanions(data);
-      } catch (error) {
-        console.error("Failed to fetch companions", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchCompanions();
-  }, []);
+interface BrowseTabProps {
+  companions: Companion[];
+  isLoading: boolean;
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  selectedCategory: string;
+  onCategoryChange: (c: string) => void;
+  selectedLanguage: string;
+  onLanguageChange: (l: string) => void;
+  sortBy: SortOption;
+  onSortChange: (s: SortOption) => void;
+  showFilters: boolean;
+  onToggleFilters: () => void;
+  allCategories: string[];
+  allLanguages: string[];
+  onVideoCall: (c: Companion) => void;
+  onVoiceCall: (c: Companion) => void;
+}
 
+function BrowseTab({
+  companions,
+  isLoading,
+  searchQuery,
+  onSearchChange,
+  selectedCategory,
+  onCategoryChange,
+  selectedLanguage,
+  onLanguageChange,
+  sortBy,
+  onSortChange,
+  showFilters,
+  onToggleFilters,
+  allCategories,
+  allLanguages,
+  onVideoCall,
+  onVoiceCall,
+}: BrowseTabProps) {
   return (
-    <div className="space-y-8 md:space-y-12">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-8">
-        <div>
-          <motion.h1
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="text-4xl md:text-6xl font-bold text-slate-900 dark:text-white tracking-tight mb-4"
-          >
-            Find your person
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
-            className="text-gray-500 dark:text-gray-400 text-lg md:text-xl max-w-2xl"
-          >
-            Connect with verified companions instantly. Find someone who shares
-            your interests and start a meaningful conversation.
-          </motion.p>
-        </div>
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.2 }}
-          className="w-full md:w-auto relative"
-        >
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full md:w-96 pl-12 h-16 rounded-2xl border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm focus-visible:ring-primary/30 focus-visible:border-primary transition-all text-base"
-            placeholder="Search by interest, name, or tag..."
-          />
-        </motion.div>
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">
+          Browse Companions
+        </h2>
+        <p className="text-gray-500 dark:text-gray-400 mt-1">
+          {companions.length} companion{companions.length !== 1 ? "s" : ""} available
+        </p>
       </div>
 
-      {loading ? (
+      {/* Search & Filter Bar */}
+      <div className="flex flex-col md:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search by name, bio, or tags..."
+            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => onSearchChange("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2"
+            >
+              <X className="w-4 h-4 text-gray-400" />
+            </button>
+          )}
+        </div>
+
+        <button
+          onClick={onToggleFilters}
+          className={cn(
+            "flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-semibold transition-all",
+            showFilters
+              ? "bg-purple-50 border-purple-200 text-purple-700 dark:bg-purple-900/20 dark:border-purple-800 dark:text-purple-400"
+              : "border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5",
+          )}
+        >
+          <Filter className="w-4 h-4" />
+          Filters
+        </button>
+
+        {/* Sort dropdown */}
+        <select
+          value={sortBy}
+          onChange={(e) => onSortChange(e.target.value as SortOption)}
+          className="px-4 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500"
+        >
+          <option value="rating">Highest Rated</option>
+          <option value="price_low">Price: Low to High</option>
+          <option value="price_high">Price: High to Low</option>
+          <option value="recent">Recently Online</option>
+        </select>
+      </div>
+
+      {/* Filter Panel */}
+      <AnimatePresence>
+        {showFilters && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-wrap gap-3 p-4 bg-white dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/10">
+              {/* Category filter */}
+              <div>
+                <label className="text-xs font-semibold text-gray-500 mb-1 block">Category</label>
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => onCategoryChange(e.target.value)}
+                  className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm"
+                >
+                  <option value="">All Categories</option>
+                  {allCategories.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Language filter */}
+              <div>
+                <label className="text-xs font-semibold text-gray-500 mb-1 block">Language</label>
+                <select
+                  value={selectedLanguage}
+                  onChange={(e) => onLanguageChange(e.target.value)}
+                  className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm"
+                >
+                  <option value="">All Languages</option>
+                  {allLanguages.map((lang) => (
+                    <option key={lang} value={lang}>{lang}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Clear filters */}
+              {(selectedCategory || selectedLanguage) && (
+                <button
+                  onClick={() => {
+                    onCategoryChange("");
+                    onLanguageChange("");
+                  }}
+                  className="self-end px-3 py-2 text-sm text-red-500 hover:text-red-600 font-semibold"
+                >
+                  Clear Filters
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Companion Grid */}
+      {isLoading ? (
         <LoadingSpinner />
+      ) : companions.length === 0 ? (
+        <div className="text-center py-20">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center">
+            <Search className="w-8 h-8 text-gray-400" />
+          </div>
+          <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300">
+            No companions found
+          </h3>
+          <p className="text-gray-500 mt-1">
+            Try adjusting your filters or check back later.
+          </p>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10 pb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
           {companions.map((companion, i) => (
             <motion.div
               key={companion.id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
-              className="group"
+              transition={{ delay: i * 0.05 }}
             >
-              <div className="bg-white dark:bg-[#111] rounded-3xl p-6 border border-gray-100 dark:border-white/5 shadow-sm hover:shadow-xl hover:border-gray-200 dark:hover:border-white/10 transition-all duration-300">
-                <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 dark:bg-slate-800 mb-6">
-                  <img
-                    src={
-                      companion.image ||
-                      `https://i.pravatar.cc/300?u=${companion.id}`
-                    }
-                    alt={companion.name}
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
-
-                  <div className="absolute top-4 right-4 flex gap-2">
-                    <div className="bg-white/90 dark:bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm text-slate-900 dark:text-white border border-white/20">
-                      <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400" />{" "}
-                      {companion.rating || 5.0}
-                    </div>
-                  </div>
-
-                  <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
-                    {companion.isOnline ? (
-                      <span className="bg-green-500/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/10">
-                        <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>{" "}
-                        Online
-                      </span>
-                    ) : (
-                      <span className="bg-black/60 backdrop-blur-md text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/10">
-                        Offline
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="px-2 pb-2">
-                  <div className="flex justify-between items-start mb-4">
-                    <div>
-                      <h3 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                        {companion.name}
-                        {/* Age not in updated schema explicitly but in DOB. keeping simple. */}
-                      </h3>
-                      <div className="flex flex-wrap gap-2 mt-3">
-                        {companion.tags?.map((tag: string) => (
-                          <span
-                            key={tag}
-                            className="text-xs font-semibold text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-white/5 px-3 py-1.5 rounded-full"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed mb-8 line-clamp-2">
-                    {companion.bio}
-                  </p>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <button className="flex flex-col items-center justify-center h-16 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold transition-all active:scale-[0.98]">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <Phone className="w-4 h-4" />
-                        <span>Voice</span>
-                      </div>
-                      <span className="text-xs text-indigo-100 font-medium">
-                        ₹{companion.priceVoice || 0}/min
-                      </span>
-                    </button>
-                    <button className="flex flex-col items-center justify-center h-16 rounded-2xl bg-primary hover:bg-primary/90 text-white font-bold transition-all active:scale-[0.98]">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <Video className="w-4 h-4" />
-                        <span>Video</span>
-                      </div>
-                      <span className="text-xs text-white/80 font-medium">
-                        ₹{companion.priceVideo || 0}/min
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <CompanionCard
+                companion={companion}
+                onVideoCall={onVideoCall}
+                onVoiceCall={onVoiceCall}
+              />
             </motion.div>
           ))}
         </div>
@@ -445,6 +868,8 @@ function BrowseTab() {
     </div>
   );
 }
+
+// ─── Wallet Tab ─────────────────────────────────────────────────
 
 interface UserData {
   name: string;
@@ -474,13 +899,9 @@ function WalletTab({ user }: { user: UserData }) {
         description: `Creating order for ₹${amount}...`,
       });
 
-      // Step 1: Create order
       const order = await api.wallet.createOrder(Number(amount));
-
-      // Step 2: Simulate payment (mock gateway)
       await new Promise((resolve) => setTimeout(resolve, 800));
 
-      // Step 3: Verify payment
       const mockPaymentId = `pay_mock_${Date.now()}`;
       const result = await api.wallet.verifyPayment(
         order.orderId,
@@ -493,7 +914,7 @@ function WalletTab({ user }: { user: UserData }) {
         description: `+${result.credits} credits added. New balance: ${result.newBalance}`,
       });
       window.location.reload();
-    } catch (_error) {
+    } catch {
       toast({
         title: "Error",
         description: "Payment failed. Please try again.",
@@ -506,286 +927,164 @@ function WalletTab({ user }: { user: UserData }) {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 md:space-y-12">
+    <div className="max-w-4xl mx-auto space-y-8">
       <div>
-        <motion.h1
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight mb-4"
-        >
+        <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">
           Wallet
-        </motion.h1>
-        <motion.p
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="text-gray-500 dark:text-gray-400 text-lg md:text-xl"
-        >
+        </h2>
+        <p className="text-gray-500 dark:text-gray-400 mt-1">
           Manage your credits and view transaction history.
-        </motion.p>
+        </p>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-8 md:gap-12">
-        {/* Left Column: Balance Card & Stats */}
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.2 }}
-          className="space-y-6"
-        >
-          {/* Balance Card */}
-          <div className="relative group perspective-1000">
-            <div className="relative bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-800 dark:to-slate-900 text-white p-8 md:p-10 rounded-3xl shadow-2xl shadow-primary/20 overflow-hidden">
-              <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary rounded-full blur-[80px] opacity-40 animate-pulse"></div>
-              <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-purple-600 rounded-full blur-[80px] opacity-30 animate-pulse delay-1000"></div>
+      <div className="grid md:grid-cols-2 gap-8">
+        {/* Balance Card */}
+        <div className="relative bg-gradient-to-br from-slate-900 to-slate-800 text-white p-8 rounded-3xl shadow-2xl overflow-hidden">
+          <div className="absolute -top-24 -right-24 w-64 h-64 bg-purple-500 rounded-full blur-[80px] opacity-40" />
+          <div className="relative z-10">
+            <div className="flex items-center gap-2 mb-8">
+              <Wallet className="w-6 h-6" />
+              <span className="text-sm font-semibold text-gray-300">Available Balance</span>
+            </div>
+            <div className="text-5xl font-bold mb-2">
+              {user.balance.toLocaleString("en-IN")}
+            </div>
+            <div className="text-sm text-gray-400">credits</div>
 
-              <div className="relative z-10 flex flex-col h-full justify-between min-h-[240px]">
-                <div className="flex justify-between items-start">
-                  <div className="p-4 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10">
-                    <Wallet className="w-7 h-7 text-white" />
-                  </div>
-                  <div className="flex items-center gap-2 text-xs font-bold bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-primary-foreground">
-                    <div className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></div>
-                    Active
-                  </div>
+            <div className="mt-8 grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <div className="text-gray-400">Total Added</div>
+                <div className="text-green-400 font-bold text-lg">
+                  +{user.totalCredited.toLocaleString("en-IN")}
                 </div>
-
-                <div className="mt-10">
-                  <span className="block text-sm font-medium text-gray-300 mb-2">
-                    Available Balance
-                  </span>
-                  <span className="block text-6xl font-bold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400">
-                    {user.balance.toLocaleString("en-IN")}
-                  </span>
-                  <span className="text-sm text-gray-400 mt-1">credits</span>
-                </div>
-
-                <div className="mt-10 flex justify-between items-center text-sm text-gray-400">
-                  <span>
-                    Last activity:{" "}
-                    {user.lastTransactionAt
-                      ? new Date(user.lastTransactionAt).toLocaleDateString(
-                          "en-IN",
-                          { day: "numeric", month: "short" },
-                        )
-                      : "No activity yet"}
-                  </span>
-                  <CreditCard className="w-5 h-5 opacity-70" />
+              </div>
+              <div>
+                <div className="text-gray-400">Total Spent</div>
+                <div className="text-red-400 font-bold text-lg">
+                  -{user.totalDebited.toLocaleString("en-IN")}
                 </div>
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Wallet Stats Grid */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm flex flex-col justify-center gap-2">
-              <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">
-                <Plus className="w-4 h-4 text-green-500" /> Total Added
-              </div>
-              <span className="text-3xl font-bold text-green-600">
-                {user.totalCredited.toLocaleString("en-IN")}
-              </span>
-            </div>
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm flex flex-col justify-center gap-2">
-              <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">
-                <Phone className="w-4 h-4 text-red-500" /> Total Spent
-              </div>
-              <span className="text-3xl font-bold text-red-500">
-                {user.totalDebited.toLocaleString("en-IN")}
-              </span>
-            </div>
-          </div>
-        </motion.div>
+        {/* Add Credits */}
+        <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-gray-100 dark:border-slate-800">
+          <h3 className="text-xl font-bold mb-6">Add Credits</h3>
 
-        {/* Right Column: Add Credits */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.3 }}
-          className="bg-white dark:bg-slate-900 p-8 md:p-10 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm h-fit"
-        >
-          <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-8 flex items-center gap-2">
-            Add Credits
-          </h3>
-
-          <div className="grid grid-cols-3 gap-4 mb-8">
+          <div className="grid grid-cols-3 gap-3 mb-6">
             {[100, 500, 1000].map((val) => (
               <button
                 key={val}
                 onClick={() => setAmount(val.toString())}
                 disabled={loading}
-                className="py-4 rounded-2xl border border-gray-200 dark:border-slate-700 font-bold text-gray-600 dark:text-gray-400 hover:border-primary hover:text-primary dark:hover:text-primary hover:bg-primary/5 transition-all focus:ring-2 focus:ring-primary focus:ring-offset-2 active:scale-95 disabled:opacity-50"
+                className="py-3 rounded-xl border border-gray-200 dark:border-slate-700 font-bold hover:border-purple-500 hover:text-purple-600 transition-all"
               >
                 ₹{val}
               </button>
             ))}
           </div>
 
-          <div className="space-y-6">
-            <div className="space-y-3">
-              <Label
-                htmlFor="custom-amount"
-                className="font-semibold text-gray-700 dark:text-gray-300 ml-1 text-lg"
-              >
-                Custom Amount
-              </Label>
-              <div className="relative group">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-xl text-gray-400 group-focus-within:text-primary transition-colors">
-                  ₹
-                </span>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="custom-amount" className="font-semibold">Custom Amount</Label>
+              <div className="relative mt-1">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-gray-400">₹</span>
                 <Input
                   id="custom-amount"
                   type="number"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   disabled={loading}
-                  className="pl-10 h-16 text-xl font-bold rounded-2xl border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 transition-all shadow-none"
+                  className="pl-8 h-12 rounded-xl"
                   placeholder="0"
                 />
               </div>
-              <p className="text-xs text-muted-foreground ml-1">
-                1 INR = 1 Credit · Min ₹50 · Max ₹50,000
-              </p>
+              <p className="text-xs text-gray-400 mt-1">1 INR = 1 Credit · Min ₹50 · Max ₹50,000</p>
             </div>
 
             <button
               onClick={handleAddMoney}
               disabled={loading || !amount || Number(amount) <= 0}
-              className="w-full h-16 rounded-2xl bg-primary text-white font-bold text-xl hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full h-12 rounded-xl bg-purple-600 text-white font-bold hover:bg-purple-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              {loading ? (
-                <Loader2 className="w-6 h-6 animate-spin" />
-              ) : (
-                <Plus className="w-6 h-6" />
-              )}
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
               {loading ? "Processing..." : "Add Credits"}
             </button>
 
-            <div className="flex items-center justify-center gap-2 text-sm text-gray-400">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Secure payment processing</span>
+            <div className="flex items-center justify-center gap-2 text-xs text-gray-400">
+              <ShieldCheck className="w-3 h-3" />
+              Secure payment processing
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
 
       {/* Transaction History */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm"
-      >
+      <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-gray-100 dark:border-slate-800">
         <TransactionHistory pageSize={10} showFilters={true} />
-      </motion.div>
+      </div>
     </div>
   );
 }
+
+// ─── Profile Tab ────────────────────────────────────────────────
 
 function ProfileTab({ user }: { user: UserData }) {
   const [bio, setBio] = useState(user.bio);
   const { toast } = useToast();
 
   const handleSave = () => {
-    toast({
-      title: "Profile Updated",
-      description: "Your changes have been saved.",
-    });
+    toast({ title: "Profile Updated", description: "Your changes have been saved." });
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 md:space-y-12">
+    <div className="max-w-4xl mx-auto space-y-8">
       <div>
-        <motion.h1
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-4xl md:text-5xl font-bold text-slate-900 dark:text-white tracking-tight mb-4"
-        >
+        <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">
           Profile
-        </motion.h1>
-        <motion.p
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="text-gray-500 dark:text-gray-400 text-lg md:text-xl"
-        >
-          Manage your personal information and preferences.
-        </motion.p>
+        </h2>
+        <p className="text-gray-500 dark:text-gray-400 mt-1">
+          Manage your personal information.
+        </p>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 md:p-10 border border-gray-100 dark:border-slate-800 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-gray-100 dark:border-slate-800">
         <div className="flex flex-col md:flex-row gap-8">
           <div className="flex-shrink-0">
-            <div className="relative">
-              <div className="w-32 h-32 rounded-2xl overflow-hidden border-4 border-gray-100 dark:border-slate-800 shadow-sm">
-                <img
-                  src={user.avatar}
-                  alt={user.name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <button className="absolute bottom-2 right-2 w-10 h-10 bg-primary rounded-full flex items-center justify-center text-white shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all">
-                <Plus className="w-5 h-5" />
-              </button>
+            <div className="w-32 h-32 rounded-2xl overflow-hidden border-4 border-gray-100 dark:border-slate-800">
+              <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
             </div>
           </div>
 
           <div className="flex-1 space-y-6">
             <div className="space-y-2">
-              <Label
-                htmlFor="name"
-                className="font-semibold text-gray-700 dark:text-gray-300 text-lg"
-              >
-                Full Name
-              </Label>
-              <Input
-                id="name"
-                value={user.name}
-                readOnly
-                className="h-14 text-lg rounded-2xl border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
-              />
+              <Label htmlFor="name" className="font-semibold">Full Name</Label>
+              <Input id="name" value={user.name} readOnly className="h-12 rounded-xl bg-gray-50 dark:bg-slate-800" />
             </div>
 
             <div className="space-y-2">
-              <Label
-                htmlFor="email"
-                className="font-semibold text-gray-700 dark:text-gray-300 text-lg"
-              >
-                Email Address
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                value={user.email}
-                readOnly
-                className="h-14 text-lg rounded-2xl border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
-              />
+              <Label htmlFor="email" className="font-semibold">Email</Label>
+              <Input id="email" type="email" value={user.email} readOnly className="h-12 rounded-xl bg-gray-50 dark:bg-slate-800" />
             </div>
 
             <div className="space-y-2">
-              <Label
-                htmlFor="bio"
-                className="font-semibold text-gray-700 dark:text-gray-300 text-lg"
-              >
-                Bio
-              </Label>
+              <Label htmlFor="bio" className="font-semibold">Bio</Label>
               <Textarea
                 id="bio"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Tell us a little about yourself..."
-                className="min-h-[120px] text-lg rounded-2xl border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
+                placeholder="Tell us about yourself..."
+                className="min-h-[120px] rounded-xl bg-gray-50 dark:bg-slate-800"
               />
             </div>
 
-            <div className="pt-4">
-              <button
-                onClick={handleSave}
-                className="w-full md:w-auto h-14 px-8 rounded-2xl bg-primary text-white font-bold text-lg hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all hover:scale-[1.01] active:scale-[0.99]"
-              >
-                Save Changes
-              </button>
-            </div>
+            <button
+              onClick={handleSave}
+              className="h-12 px-8 rounded-xl bg-purple-600 text-white font-bold hover:bg-purple-700 transition-all"
+            >
+              Save Changes
+            </button>
           </div>
         </div>
       </div>

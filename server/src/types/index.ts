@@ -67,6 +67,22 @@ export interface CallTokens {
   calleeToken: string;
 }
 
+// --- Agora Types ---
+
+export interface AgoraCallTokens {
+  channelName: string;
+  callerUid: number;
+  calleeUid: number;
+  callerToken: string;
+  calleeToken: string;
+  appId: string;
+}
+
+export interface AgoraTokenRefreshRequest {
+  channelName: string;
+  uid: number;
+}
+
 // --- Presence Types ---
 
 export type PresenceState = "online" | "busy" | "offline";
@@ -79,6 +95,8 @@ export type WebSocketMessageType =
   | "callDeclined"
   | "callEnded"
   | "callTimeout"
+  | "callBillingWarning"
+  | "callBillingEnd"
   | "presence"
   | "error"
   | "ping"
@@ -87,14 +105,21 @@ export type WebSocketMessageType =
 export interface WebSocketCallPayload {
   sessionId: string;
   callerId: string;
+  callerName?: string;
+  callerAvatar?: string;
   callType?: CallType;
   timestamp: number;
 }
 
 export interface WebSocketCallAcceptedPayload {
   sessionId: string;
-  roomId: string;
+  channelName: string;
   token: string;
+  uid: number;
+  appId: string;
+  callType?: CallType;
+  // Legacy field kept for backward compat
+  roomId?: string;
   timestamp: number;
 }
 

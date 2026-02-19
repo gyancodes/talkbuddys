@@ -45,23 +45,30 @@ router.get("/", async (req, res) => {
     // Only approved/verified companions?
     // conditions.push(eq(profile.verificationStatus, "approved"));
 
+    // Only show companions (users with role 'companion')
+    conditions.push(eq(user.role, "companion"));
+
     const companions = await db
       .select({
         id: user.id,
         name: user.name,
         image: user.image,
+        avatar: profile.avatar,
         bio: profile.bio,
         priceVoice: profile.priceVoice,
         priceVideo: profile.priceVideo,
+        priceChat: profile.priceChat,
         rating: profile.rating,
+        reviewCount: profile.reviewCount,
         isOnline: profile.isOnline,
+        verified: profile.verified,
         languages: profile.languages,
         tags: profile.tags,
       })
       .from(profile)
       .innerJoin(user, eq(profile.userId, user.id))
       .where(and(...conditions))
-      .limit(20);
+      .limit(50);
 
     res.json(companions);
   } catch (error) {

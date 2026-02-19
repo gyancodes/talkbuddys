@@ -5,6 +5,7 @@ export interface AuthenticatedUser {
   name: string;
   email: string;
   image?: string | null;
+  role?: "user" | "companion" | "admin";
 }
 
 export interface AuthenticatedSession {

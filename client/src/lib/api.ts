@@ -47,6 +47,8 @@ export interface PaginatedTransactions {
 
 // ─── API Client ─────────────────────────────────────────────────
 
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+
 export const api = {
   wallet: {
     getBalance: async (): Promise<{
@@ -107,9 +109,7 @@ export const api = {
       if (filters?.to) params.append("to", filters.to);
       if (filters?.sort) params.append("sort", filters.sort);
       const qs = params.toString();
-      const res = await fetch(
-        `/api/wallet/transactions${qs ? `?${qs}` : ""}`,
-      );
+      const res = await fetch(`/api/wallet/transactions${qs ? `?${qs}` : ""}`);
       if (!res.ok) throw new Error("Failed to fetch transactions");
       return res.json();
     },
@@ -125,15 +125,94 @@ export const api = {
       return res.json();
     },
   },
+  sessions: {
+    create: async (calleeId: string, callType: "video" | "voice") => {
+      const res = await fetch(`${API_BASE}/api/sessions/create`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ calleeId, callType }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.message || "Failed to create session");
+      }
+      return res.json();
+    },
+    accept: async (sessionId: string) => {
+      const res = await fetch(`${API_BASE}/api/sessions/accept`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ sessionId }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.message || "Failed to accept session");
+      }
+      return res.json();
+    },
+    decline: async (sessionId: string) => {
+      const res = await fetch(`${API_BASE}/api/sessions/decline`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ sessionId }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.message || "Failed to decline session");
+      }
+      return res.json();
+    },
+    end: async (sessionId: string) => {
+      const res = await fetch(`${API_BASE}/api/sessions/end`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ sessionId }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.message || "Failed to end session");
+      }
+      return res.json();
+    },
+    refreshToken: async (channelName: string, uid: number) => {
+      const res = await fetch(`${API_BASE}/api/sessions/refresh-token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ channelName, uid }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.message || "Failed to refresh token");
+      }
+      return res.json();
+    },
+    getActive: async () => {
+      const res = await fetch(`${API_BASE}/api/sessions/active`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to get active session");
+      return res.json();
+    },
+    getById: async (sessionId: string) => {
+      const res = await fetch(`${API_BASE}/api/sessions/${sessionId}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to get session");
+      return res.json();
+    },
+  },
   companions: {
     search: async (filters: Record<string, string | number | boolean>) => {
       const params = new URLSearchParams();
       if (filters.gender) params.append("gender", String(filters.gender));
       if (filters.language) params.append("language", String(filters.language));
-      if (filters.minPrice)
-        params.append("minPrice", String(filters.minPrice));
-      if (filters.maxPrice)
-        params.append("maxPrice", String(filters.maxPrice));
+      if (filters.minPrice) params.append("minPrice", String(filters.minPrice));
+      if (filters.maxPrice) params.append("maxPrice", String(filters.maxPrice));
       if (filters.isOnline) params.append("isOnline", "true");
 
       const res = await fetch(`/api/companions?${params.toString()}`);
@@ -148,12 +227,23 @@ export const api = {
   },
   user: {
     updateProfile: async (data: Record<string, unknown>) => {
-      const res = await fetch("/api/users/me/profile", {
+      const res = await fetch(`${API_BASE}/api/users/me/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error("Failed to update profile");
+      return res.json();
+    },
+    updateStatus: async (isOnline: boolean) => {
+      const res = await fetch(`${API_BASE}/api/users/me/status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ isOnline }),
+      });
+      if (!res.ok) throw new Error("Failed to update status");
       return res.json();
     },
   },
@@ -187,7 +277,9 @@ export const api = {
         return res.json();
       },
       unban: async (id: string) => {
-        const res = await fetch(`/api/admin/users/${id}/unban`, { method: "POST" });
+        const res = await fetch(`/api/admin/users/${id}/unban`, {
+          method: "POST",
+        });
         if (!res.ok) throw new Error("Failed to unban user");
         return res.json();
       },
@@ -221,8 +313,10 @@ export const api = {
       list: async (filters?: Record<string, any>) => {
         const params = new URLSearchParams();
         if (filters?.search) params.append("search", filters.search);
-        if (filters?.verificationStatus) params.append("verificationStatus", filters.verificationStatus);
-        if (filters?.minRating) params.append("minRating", String(filters.minRating));
+        if (filters?.verificationStatus)
+          params.append("verificationStatus", filters.verificationStatus);
+        if (filters?.minRating)
+          params.append("minRating", String(filters.minRating));
         if (filters?.limit) params.append("limit", String(filters.limit));
         if (filters?.offset) params.append("offset", String(filters.offset));
         const qs = params.toString();
@@ -260,7 +354,9 @@ export const api = {
         if (filters?.limit) params.append("limit", String(filters.limit));
         if (filters?.offset) params.append("offset", String(filters.offset));
         const qs = params.toString();
-        const res = await fetch(`/api/admin/revenue/transactions${qs ? `?${qs}` : ""}`);
+        const res = await fetch(
+          `/api/admin/revenue/transactions${qs ? `?${qs}` : ""}`,
+        );
         if (!res.ok) throw new Error("Failed to fetch transactions");
         return res.json();
       },
@@ -279,7 +375,9 @@ export const api = {
         return res.json();
       },
       process: async (id: string) => {
-        const res = await fetch(`/api/admin/payouts/${id}/process`, { method: "POST" });
+        const res = await fetch(`/api/admin/payouts/${id}/process`, {
+          method: "POST",
+        });
         if (!res.ok) throw new Error("Failed to process payout");
         return res.json();
       },
@@ -292,16 +390,25 @@ export const api = {
         if (limit) params.append("limit", String(limit));
         if (offset) params.append("offset", String(offset));
         const qs = params.toString();
-        const res = await fetch(`/api/admin/verification/pending${qs ? `?${qs}` : ""}`);
+        const res = await fetch(
+          `/api/admin/verification/pending${qs ? `?${qs}` : ""}`,
+        );
         if (!res.ok) throw new Error("Failed to fetch pending verifications");
         return res.json();
       },
-      reviewDocument: async (docId: string, status: "approved" | "rejected", notes?: string) => {
-        const res = await fetch(`/api/admin/verification/documents/${docId}/review`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status, notes }),
-        });
+      reviewDocument: async (
+        docId: string,
+        status: "approved" | "rejected",
+        notes?: string,
+      ) => {
+        const res = await fetch(
+          `/api/admin/verification/documents/${docId}/review`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status, notes }),
+          },
+        );
         if (!res.ok) throw new Error("Failed to review document");
         return res.json();
       },
@@ -324,7 +431,9 @@ export const api = {
         if (period) params.append("period", period);
         if (days) params.append("days", String(days));
         const qs = params.toString();
-        const res = await fetch(`/api/admin/analytics/user-growth${qs ? `?${qs}` : ""}`);
+        const res = await fetch(
+          `/api/admin/analytics/user-growth${qs ? `?${qs}` : ""}`,
+        );
         if (!res.ok) throw new Error("Failed to fetch user growth");
         return res.json();
       },
@@ -350,7 +459,9 @@ export const api = {
         if (metric) params.append("metric", metric);
         if (limit) params.append("limit", String(limit));
         const qs = params.toString();
-        const res = await fetch(`/api/admin/analytics/leaderboard${qs ? `?${qs}` : ""}`);
+        const res = await fetch(
+          `/api/admin/analytics/leaderboard${qs ? `?${qs}` : ""}`,
+        );
         if (!res.ok) throw new Error("Failed to fetch leaderboard");
         return res.json();
       },
@@ -432,7 +543,9 @@ export const api = {
         if (from) params.append("from", from);
         if (to) params.append("to", to);
         const qs = params.toString();
-        const res = await fetch(`/api/admin/export/transactions${qs ? `?${qs}` : ""}`);
+        const res = await fetch(
+          `/api/admin/export/transactions${qs ? `?${qs}` : ""}`,
+        );
         if (!res.ok) throw new Error("Failed to export transactions");
         return res.blob();
       },

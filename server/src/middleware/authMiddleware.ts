@@ -34,6 +34,7 @@ export const authMiddleware = async (
       name: session.user.name,
       email: session.user.email,
       image: session.user.image,
+      role: (session.user as any).role || "user",
     };
 
     (req as any).authSession = {

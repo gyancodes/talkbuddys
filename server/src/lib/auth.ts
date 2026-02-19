@@ -29,6 +29,7 @@ export const auth = betterAuth({
         type: "string",
         required: false,
         defaultValue: "user",
+        input: true, // Allow role to be set during signup
       },
     },
   },
@@ -38,6 +39,66 @@ export const auth = betterAuth({
     cookieCache: {
       enabled: true,
       maxAge: 5 * 60, // 5 minutes
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          // Auto-create profile for companion accounts with verified status
+          const userRole = (user as any).role;
+          if (userRole === "companion") {
+            try {
+              await db
+                .insert(schema.profile)
+                .values({
+                  userId: user.id,
+                  verified: true,
+                  verificationStatus: "approved",
+                  presenceState: "offline",
+                  isOnline: false,
+                })
+                .onConflictDoUpdate({
+                  target: schema.profile.userId,
+                  set: {
+                    verified: true,
+                    verificationStatus: "approved",
+                    updatedAt: new Date(),
+                  },
+                });
+              logger.info(
+                { userId: user.id },
+                "Auto-created verified profile for companion",
+              );
+            } catch (error) {
+              logger.error(
+                { error, userId: user.id },
+                "Failed to auto-create companion profile",
+              );
+            }
+          } else {
+            // Create a basic profile for regular users too
+            try {
+              await db
+                .insert(schema.profile)
+                .values({
+                  userId: user.id,
+                  presenceState: "offline",
+                  isOnline: false,
+                })
+                .onConflictDoUpdate({
+                  target: schema.profile.userId,
+                  set: { updatedAt: new Date() },
+                });
+            } catch (error) {
+              logger.error(
+                { error, userId: user.id },
+                "Failed to auto-create user profile",
+              );
+            }
+          }
+        },
+      },
     },
   },
   logger: {

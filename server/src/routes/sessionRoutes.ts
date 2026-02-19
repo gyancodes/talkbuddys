@@ -5,6 +5,7 @@ import { SessionService } from "../services/SessionService.js";
 import { UserService } from "../services/UserService.js";
 import { PresenceService } from "../services/PresenceService.js";
 import { TokenService } from "../services/TokenService.js";
+import { AgoraTokenService } from "../services/AgoraTokenService.js";
 import { logger, logAudit, logSecurity } from "../lib/logger.js";
 import { AuthenticatedRequest } from "../types/express.js";
 import {
@@ -111,12 +112,17 @@ router.post(
         callType,
       });
 
-      // Notify callee of incoming call
+      // Get caller details for the incoming call notification
+      const caller = await UserService.getUserById(callerId);
+
+      // Notify callee of incoming call with caller details
       await PresenceService.notifyIncomingCall(
         session.id,
         callerId,
         calleeId,
         callType,
+        caller?.name,
+        caller?.avatar,
       );
 
       res.json({
@@ -185,36 +191,51 @@ router.post(
         return;
       }
 
-      // Generate media tokens for both parties
-      const { roomId, callerToken, calleeToken } =
-        TokenService.generateCallTokens(session.callerId, session.calleeId);
+      // Generate Agora channel and tokens for both parties
+      const {
+        channelName,
+        callerUid,
+        calleeUid,
+        callerToken,
+        calleeToken,
+        appId,
+      } = AgoraTokenService.generateCallTokens(session.callerId, session.calleeId);
 
-      // Update session with room ID
-      await SessionService.setRoomId(sessionId, roomId);
+      // Update session with channel name (stored as roomId for backward compat)
+      await SessionService.setRoomId(sessionId, channelName);
 
       // Atomically accept session
       const acceptedSession = await SessionService.acceptSession(sessionId);
 
-      logger.info({ sessionId, roomId }, "Session accepted");
+      logger.info({ sessionId, channelName }, "Session accepted with Agora channel");
 
-      // Notify both users with their respective tokens
+      // Notify both users with their respective Agora tokens
       await PresenceService.notifyCallAccepted(
         sessionId,
         session.callerId,
         session.calleeId,
-        roomId,
+        channelName,
         callerToken,
         calleeToken,
+        callerUid,
+        calleeUid,
+        appId,
+        session.callType as any,
       );
 
-      // Return the callee's token in the HTTP response
+      // Return the callee's Agora details in the HTTP response
       res.json({
         success: true,
         data: {
           sessionId: acceptedSession.id,
           state: acceptedSession.state,
-          roomId,
+          channelName,
           token: calleeToken,
+          uid: calleeUid,
+          appId,
+          callType: session.callType,
+          // Legacy field
+          roomId: channelName,
         },
       });
     } catch (error) {
@@ -361,6 +382,63 @@ router.post(
         error: {
           code: "INTERNAL_ERROR",
           message: "Failed to end session",
+        },
+      });
+    }
+  },
+);
+
+// ─── REFRESH AGORA TOKEN ────────────────────────────────────────
+router.post(
+  "/refresh-token",
+  authMiddleware,
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const { channelName, uid } = req.body;
+
+      if (!channelName || !uid) {
+        res.status(400).json({
+          success: false,
+          error: {
+            code: "BAD_REQUEST",
+            message: "channelName and uid are required",
+          },
+        });
+        return;
+      }
+
+      // Verify user is in an active session with this channel
+      const activeSession = await SessionService.getActiveSessionForUser(user.id);
+      if (!activeSession || activeSession.roomId !== channelName) {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "Not authorized to refresh token for this channel",
+          },
+        });
+        return;
+      }
+
+      const token = AgoraTokenService.refreshToken(channelName, uid);
+
+      logger.info(
+        { userId: user.id, channelName, uid },
+        "Agora token refreshed",
+      );
+
+      res.json({
+        success: true,
+        data: { token },
+      });
+    } catch (error) {
+      logger.error({ error }, "Token refresh error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to refresh token",
         },
       });
     }

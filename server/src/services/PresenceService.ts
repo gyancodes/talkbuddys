@@ -3,6 +3,7 @@ import { redisClient } from "../lib/redis.js";
 import { UserService } from "./UserService.js";
 import { logger } from "../lib/logger.js";
 import { PresenceState, WebSocketMessage, CallType } from "../types/index.js";
+import { AgoraTokenService } from "./AgoraTokenService.js";
 
 export class PresenceService {
   private static clients = new Map<string, WebSocket>();
@@ -79,18 +80,23 @@ export class PresenceService {
 
   /**
    * Notifies the callee of an incoming call.
+   * Includes caller details for the incoming call modal.
    */
   static async notifyIncomingCall(
     sessionId: string,
     callerId: string,
     calleeId: string,
     callType: CallType = "voice",
+    callerName?: string,
+    callerAvatar?: string,
   ): Promise<void> {
     await this.notifyUser(calleeId, {
       type: "call",
       payload: {
         sessionId,
         callerId,
+        callerName,
+        callerAvatar,
         callType,
         timestamp: Date.now(),
       },
@@ -99,23 +105,31 @@ export class PresenceService {
 
   /**
    * Notifies BOTH users that the call was accepted, including
-   * their respective room IDs and media tokens.
+   * Agora channel details and tokens for joining.
    */
   static async notifyCallAccepted(
     sessionId: string,
     callerId: string,
     calleeId: string,
-    roomId: string,
+    channelName: string,
     callerToken: string,
     calleeToken: string,
+    callerUid: number,
+    calleeUid: number,
+    appId: string,
+    callType: CallType = "voice",
   ): Promise<void> {
     await Promise.all([
       this.notifyUser(callerId, {
         type: "callAccepted",
         payload: {
           sessionId,
-          roomId,
+          channelName,
           token: callerToken,
+          uid: callerUid,
+          appId,
+          callType,
+          roomId: channelName, // backward compat
           timestamp: Date.now(),
         },
       }),
@@ -123,8 +137,12 @@ export class PresenceService {
         type: "callAccepted",
         payload: {
           sessionId,
-          roomId,
+          channelName,
           token: calleeToken,
+          uid: calleeUid,
+          appId,
+          callType,
+          roomId: channelName, // backward compat
           timestamp: Date.now(),
         },
       }),
@@ -132,6 +150,49 @@ export class PresenceService {
 
     await this.setUserPresence(callerId, "busy");
     await this.setUserPresence(calleeId, "busy");
+  }
+
+  /**
+   * Notifies a user about low wallet balance during a call.
+   */
+  static async notifyBillingWarning(
+    userId: string,
+    sessionId: string,
+    remainingBalance: number,
+    estimatedMinutesLeft: number,
+  ): Promise<void> {
+    await this.notifyUser(userId, {
+      type: "callBillingWarning" as any,
+      payload: {
+        sessionId,
+        remainingBalance,
+        estimatedMinutesLeft,
+        timestamp: Date.now(),
+      } as any,
+    });
+  }
+
+  /**
+   * Notifies both users that the call ended due to insufficient balance.
+   */
+  static async notifyBillingEnd(
+    sessionId: string,
+    callerId: string,
+    calleeId: string,
+  ): Promise<void> {
+    const message: WebSocketMessage = {
+      type: "callBillingEnd" as any,
+      payload: {
+        sessionId,
+        reason: "insufficient_balance",
+        timestamp: Date.now(),
+      } as any,
+    };
+
+    await Promise.all([
+      this.notifyUser(callerId, message),
+      this.notifyUser(calleeId, message),
+    ]);
   }
 
   /**
@@ -203,6 +264,13 @@ export class PresenceService {
    */
   static getOnlineUsers(): string[] {
     return Array.from(this.clients.keys());
+  }
+
+  /**
+   * Returns the count of connected WebSocket clients.
+   */
+  static getConnectedClientCount(): number {
+    return this.clients.size;
   }
 
   /**

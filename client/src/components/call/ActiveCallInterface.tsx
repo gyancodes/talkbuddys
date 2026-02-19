@@ -1,0 +1,322 @@
+import { useEffect, useRef, useCallback, useState } from "react";
+import {
+  Mic,
+  MicOff,
+  Video,
+  VideoOff,
+  PhoneOff,
+  SwitchCamera,
+  AlertTriangle,
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
+import { BillingDisplay } from "./BillingDisplay";
+import type { IAgoraRTCRemoteUser, ICameraVideoTrack, IMicrophoneAudioTrack } from "agora-rtc-sdk-ng";
+
+interface ActiveCallInterfaceProps {
+  /** Whether the call is active */
+  isActive: boolean;
+  /** Call type */
+  callType: "video" | "voice";
+  /** Session ID */
+  sessionId: string;
+  /** Remote participant name */
+  remoteName: string;
+  /** Remote participant avatar */
+  remoteAvatar?: string;
+  /** Local audio track */
+  localAudioTrack: IMicrophoneAudioTrack | null;
+  /** Local video track */
+  localVideoTrack: ICameraVideoTrack | null;
+  /** Remote users from Agora */
+  remoteUsers: IAgoraRTCRemoteUser[];
+  /** Audio muted state */
+  isAudioMuted: boolean;
+  /** Video muted state */
+  isVideoMuted: boolean;
+  /** Connection state */
+  connectionState: string;
+  /** Billing rate per minute */
+  ratePerMinute: number;
+  /** User wallet balance */
+  walletBalance: number;
+  /** Callbacks */
+  onToggleAudio: () => void;
+  onToggleVideo: () => void;
+  onSwitchCamera: () => void;
+  onEndCall: () => void;
+  onLowBalance?: (remainingMinutes: number) => void;
+  onBalanceExhausted?: () => void;
+}
+
+export function ActiveCallInterface({
+  isActive,
+  callType,
+  sessionId,
+  remoteName,
+  remoteAvatar,
+  localAudioTrack,
+  localVideoTrack,
+  remoteUsers,
+  isAudioMuted,
+  isVideoMuted,
+  connectionState,
+  ratePerMinute,
+  walletBalance,
+  onToggleAudio,
+  onToggleVideo,
+  onSwitchCamera,
+  onEndCall,
+  onLowBalance,
+  onBalanceExhausted,
+}: ActiveCallInterfaceProps) {
+  const localVideoRef = useRef<HTMLDivElement>(null);
+  const remoteVideoRef = useRef<HTMLDivElement>(null);
+  const [showControls, setShowControls] = useState(true);
+  const controlsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Play local video track
+  useEffect(() => {
+    if (localVideoTrack && localVideoRef.current && callType === "video") {
+      localVideoTrack.play(localVideoRef.current);
+    }
+    return () => {
+      localVideoTrack?.stop();
+    };
+  }, [localVideoTrack, callType]);
+
+  // Play remote video track
+  useEffect(() => {
+    const remoteUser = remoteUsers[0];
+    if (remoteUser?.videoTrack && remoteVideoRef.current && callType === "video") {
+      remoteUser.videoTrack.play(remoteVideoRef.current);
+    }
+    return () => {
+      remoteUser?.videoTrack?.stop();
+    };
+  }, [remoteUsers, callType]);
+
+  // Auto-hide controls after 5 seconds
+  const resetControlsTimeout = useCallback(() => {
+    setShowControls(true);
+    if (controlsTimeoutRef.current) {
+      clearTimeout(controlsTimeoutRef.current);
+    }
+    controlsTimeoutRef.current = setTimeout(() => {
+      setShowControls(false);
+    }, 5000);
+  }, []);
+
+  useEffect(() => {
+    resetControlsTimeout();
+    return () => {
+      if (controlsTimeoutRef.current) {
+        clearTimeout(controlsTimeoutRef.current);
+      }
+    };
+  }, [resetControlsTimeout]);
+
+  const isReconnecting = connectionState === "RECONNECTING";
+
+  return (
+    <AnimatePresence>
+      {isActive && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 bg-gray-900 flex flex-col"
+          onClick={resetControlsTimeout}
+        >
+          {/* Connection status banner */}
+          {isReconnecting && (
+            <div className="absolute top-0 left-0 right-0 z-20 bg-yellow-500 text-black text-center py-2 text-sm font-semibold flex items-center justify-center gap-2">
+              <AlertTriangle className="w-4 h-4" />
+              Reconnecting... Please wait
+            </div>
+          )}
+
+          {/* Main video area */}
+          {callType === "video" ? (
+            <div className="flex-1 relative">
+              {/* Remote video (full screen) */}
+              <div
+                ref={remoteVideoRef}
+                className="absolute inset-0 bg-gray-800"
+              >
+                {remoteUsers.length === 0 && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
+                    <div className="w-24 h-24 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center mb-4 border-3 border-white/30">
+                      {remoteAvatar ? (
+                        <img
+                          src={remoteAvatar}
+                          alt={remoteName}
+                          className="w-full h-full rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-3xl font-bold">
+                          {remoteName.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-lg font-semibold">{remoteName}</p>
+                    <p className="text-sm text-gray-400 mt-1">Connecting...</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Local video (picture-in-picture) */}
+              <div
+                ref={localVideoRef}
+                className={cn(
+                  "absolute bottom-24 right-4 w-32 h-44 md:w-40 md:h-56 rounded-2xl overflow-hidden border-2 border-white/30 shadow-xl z-10 bg-gray-700",
+                  isVideoMuted && "bg-gray-800",
+                )}
+              >
+                {isVideoMuted && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <VideoOff className="w-8 h-8 text-gray-400" />
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            /* Voice call UI */
+            <div className="flex-1 flex flex-col items-center justify-center text-white">
+              <motion.div
+                animate={{ scale: [1, 1.05, 1] }}
+                transition={{ repeat: Infinity, duration: 2 }}
+                className="w-32 h-32 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center mb-6 border-3 border-white/30"
+              >
+                {remoteAvatar ? (
+                  <img
+                    src={remoteAvatar}
+                    alt={remoteName}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="text-4xl font-bold">
+                    {remoteName.charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </motion.div>
+              <h2 className="text-2xl font-bold mb-2">{remoteName}</h2>
+              <p className="text-gray-400">
+                {remoteUsers.length > 0 ? "Voice call connected" : "Connecting..."}
+              </p>
+
+              {/* Audio visualization placeholder */}
+              {remoteUsers.length > 0 && (
+                <div className="flex items-center gap-1 mt-6">
+                  {[...Array(5)].map((_, i) => (
+                    <motion.div
+                      key={i}
+                      animate={{
+                        height: [8, 24 + Math.random() * 16, 8],
+                      }}
+                      transition={{
+                        repeat: Infinity,
+                        duration: 0.8 + Math.random() * 0.4,
+                        delay: i * 0.1,
+                      }}
+                      className="w-1.5 bg-purple-400 rounded-full"
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Top bar with billing */}
+          <AnimatePresence>
+            {showControls && (
+              <motion.div
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="absolute top-4 left-4 right-4 z-10 flex justify-center"
+              >
+                <BillingDisplay
+                  ratePerMinute={ratePerMinute}
+                  walletBalance={walletBalance}
+                  isActive={isActive}
+                  callType={callType}
+                  onLowBalance={onLowBalance}
+                  onBalanceExhausted={onBalanceExhausted}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Bottom controls */}
+          <AnimatePresence>
+            {showControls && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 20 }}
+                className="absolute bottom-0 left-0 right-0 z-10 pb-8 pt-16 bg-gradient-to-t from-black/80 to-transparent"
+              >
+                <div className="flex items-center justify-center gap-4 md:gap-6">
+                  {/* Mute Audio */}
+                  <button
+                    onClick={onToggleAudio}
+                    className={cn(
+                      "w-14 h-14 rounded-full flex items-center justify-center transition-all",
+                      isAudioMuted
+                        ? "bg-red-500 text-white"
+                        : "bg-white/20 text-white hover:bg-white/30",
+                    )}
+                  >
+                    {isAudioMuted ? (
+                      <MicOff className="w-6 h-6" />
+                    ) : (
+                      <Mic className="w-6 h-6" />
+                    )}
+                  </button>
+
+                  {/* Mute Video (only for video calls) */}
+                  {callType === "video" && (
+                    <button
+                      onClick={onToggleVideo}
+                      className={cn(
+                        "w-14 h-14 rounded-full flex items-center justify-center transition-all",
+                        isVideoMuted
+                          ? "bg-red-500 text-white"
+                          : "bg-white/20 text-white hover:bg-white/30",
+                      )}
+                    >
+                      {isVideoMuted ? (
+                        <VideoOff className="w-6 h-6" />
+                      ) : (
+                        <Video className="w-6 h-6" />
+                      )}
+                    </button>
+                  )}
+
+                  {/* End Call */}
+                  <button
+                    onClick={onEndCall}
+                    className="w-16 h-16 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-all shadow-lg"
+                  >
+                    <PhoneOff className="w-7 h-7" />
+                  </button>
+
+                  {/* Switch Camera (only for video calls) */}
+                  {callType === "video" && (
+                    <button
+                      onClick={onSwitchCamera}
+                      className="w-14 h-14 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-all"
+                    >
+                      <SwitchCamera className="w-6 h-6" />
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

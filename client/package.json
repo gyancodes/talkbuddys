@@ -14,6 +14,8 @@
     "@tanstack/react-query": "^5.90.20",
     "@tanstack/react-query-devtools": "^5.91.3",
     "@tanstack/react-router": "^1.158.1",
+    "@types/websocket": "^1.0.10",
+    "agora-rtc-sdk-ng": "^4.24.2",
     "autoprefixer": "^10.4.24",
     "better-auth": "^1.4.18",
     "class-variance-authority": "^0.7.1",

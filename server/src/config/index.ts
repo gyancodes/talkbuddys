@@ -42,6 +42,12 @@ export const config = {
     tokenExpiry: Number(process.env.VIDEO_SDK_TOKEN_EXPIRY) || 600,
   },
 
+  agora: {
+    appId: requiredEnv("AGORA_APP_ID"),
+    appCertificate: requiredEnv("AGORA_APP_CERTIFICATE"),
+    tokenExpiry: Number(process.env.AGORA_TOKEN_EXPIRY) || 3600, // 1 hour default
+  },
+
   razorpay: {
     keyId: optionalEnv("RAZORPAY_KEY_ID", "mock_key_id"),
     keySecret: optionalEnv("RAZORPAY_KEY_SECRET", "mock_key_secret"),
@@ -69,6 +75,8 @@ export function validateConfig(): void {
     if (!config.database.url) issues.push("DATABASE_URL");
     if (!config.auth.secret) issues.push("BETTER_AUTH_SECRET");
     if (!config.videoSdk.secret) issues.push("VIDEO_SDK_SECRET");
+    if (!config.agora.appId) issues.push("AGORA_APP_ID");
+    if (!config.agora.appCertificate) issues.push("AGORA_APP_CERTIFICATE");
     if (!config.redis.url) issues.push("REDIS_URL");
 
     if (issues.length > 0) {
