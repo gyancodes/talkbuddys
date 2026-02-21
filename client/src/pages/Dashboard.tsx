@@ -24,7 +24,12 @@ import { useSession, signOut } from "@/lib/auth";
 import { api } from "@/lib/api";
 import type { WalletSummary } from "@/lib/api";
 import { useAgora } from "@/hooks/useAgora";
-import { useAgoraSignaling, type CallInvitation } from "@/hooks/useAgoraSignaling";
+import {
+  useAgoraSignaling,
+  type CallAcceptedEvent,
+  type CallDeclinedEvent,
+  type CallInvitation,
+} from "@/hooks/useAgoraSignaling";
 import {
   CompanionCard,
   IncomingCallModal,
@@ -117,50 +122,47 @@ export default function Dashboard() {
         callType: invitation.callType,
       });
     },
-    onCallAccepted: async (channelName: string) => {
+    onCallAccepted: async (event: CallAcceptedEvent) => {
+      if (callingSessionId && event.sessionId !== callingSessionId) return;
+
       setIsCalling(false);
-      
+
       const rate =
         callingType === "video"
           ? callingCompanion?.priceVideo || 0
           : callingCompanion?.priceVoice || 0;
 
-      // Get session details from API using the stored session ID
-      if (callingSessionId) {
-        try {
-          const sessionData = await api.sessions.getById(callingSessionId);
-          if (sessionData?.data) {
-            setActiveCall({
-              sessionId: callingSessionId,
-              channelName: channelName,
-              token: sessionData.data.token || "",
-              uid: sessionData.data.uid || 0,
-              appId: appId,
-              callType: callingType,
-              remoteName: callingCompanion?.name || "Companion",
-              remoteAvatar: callingCompanion?.avatar,
-              ratePerMinute: rate,
-            });
+      try {
+        setActiveCall({
+          sessionId: event.sessionId,
+          channelName: event.channelName,
+          token: event.token,
+          uid: event.uid,
+          appId: event.appId,
+          callType: event.callType || callingType,
+          remoteName: callingCompanion?.name || "Companion",
+          remoteAvatar: callingCompanion?.avatar,
+          ratePerMinute: rate,
+        });
 
-            await agora.joinChannel(
-              appId,
-              channelName,
-              sessionData.data.token || "",
-              sessionData.data.uid || 0,
-              callingType,
-            );
-          }
-        } catch (err) {
-          console.error("Failed to get session data:", err);
-          toast({
-            title: "Error",
-            description: "Failed to join call",
-            variant: "destructive",
-          });
-        }
+        await agora.joinChannel(
+          event.appId,
+          event.channelName,
+          event.token,
+          event.uid,
+          event.callType || callingType,
+        );
+      } catch (err) {
+        console.error("Failed to join accepted call:", err);
+        toast({
+          title: "Error",
+          description: "Failed to join call",
+          variant: "destructive",
+        });
       }
     },
-    onCallDeclined: () => {
+    onCallDeclined: (event: CallDeclinedEvent) => {
+      if (callingSessionId && event.sessionId !== callingSessionId) return;
       setIsCalling(false);
       setCallingCompanion(null);
       setCallingSessionId(null);
@@ -302,14 +304,6 @@ export default function Dashboard() {
         const result = await api.sessions.create(companion.id, callType);
         setCallingSessionId(result.data.sessionId);
 
-        // Send call invitation via Agora Signaling
-        await signaling.sendCallInvitation(companion.id, {
-          callerName: session.user.name || session.user.email || "User",
-          callerAvatar: session.user.image || undefined,
-          channelName: result.data.channelName,
-          callType: callType,
-          ratePerMinute: rate,
-        });
       } catch (err: unknown) {
         setIsCalling(false);
         setCallingCompanion(null);
@@ -317,15 +311,12 @@ export default function Dashboard() {
         toast({ title: "Call Failed", description: message, variant: "destructive" });
       }
     },
-    [session, walletSummary, toast, signaling],
+    [session, walletSummary, toast],
   );
 
   const cancelCall = useCallback(async () => {
-    if (callingSessionId && callingCompanion) {
+    if (callingSessionId) {
       try {
-        // Cancel via Agora Signaling
-        await signaling.cancelCall(callingCompanion.id, callingSessionId);
-        // Also end via API for cleanup
         await api.sessions.end(callingSessionId);
       } catch {
         // ignore
@@ -334,15 +325,11 @@ export default function Dashboard() {
     setIsCalling(false);
     setCallingCompanion(null);
     setCallingSessionId(null);
-  }, [callingSessionId, callingCompanion, signaling]);
+  }, [callingSessionId]);
 
   const handleAcceptIncoming = useCallback(async () => {
     if (!incomingCall) return;
     try {
-      // Accept via Agora Signaling
-      await signaling.acceptCall(incomingCall.callerId, incomingCall.sessionId);
-      
-      // Accept via API to get session details
       const result = await api.sessions.accept(incomingCall.sessionId);
       setIncomingCall(null);
 
@@ -366,20 +353,17 @@ export default function Dashboard() {
       toast({ title: "Error", description: message, variant: "destructive" });
       setIncomingCall(null);
     }
-  }, [incomingCall, agora, toast, signaling]);
+  }, [incomingCall, agora, toast]);
 
   const handleDeclineIncoming = useCallback(async () => {
     if (!incomingCall) return;
     try {
-      // Decline via Agora Signaling
-      await signaling.declineCall(incomingCall.callerId, incomingCall.sessionId);
-      // Also decline via API for cleanup
       await api.sessions.decline(incomingCall.sessionId);
     } catch {
       // ignore
     }
     setIncomingCall(null);
-  }, [incomingCall, signaling]);
+  }, [incomingCall]);
 
   const handleEndCall = useCallback(async () => {
     if (activeCall) {

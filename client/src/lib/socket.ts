@@ -6,6 +6,7 @@ export class WebSocketClient {
   private maxReconnectAttempts = 5;
   private listeners: Map<string, ((data: any) => void)[]> = new Map();
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+  private manualClose = false;
 
   constructor(url: string) {
     this.url = url;
@@ -13,6 +14,7 @@ export class WebSocketClient {
 
   connect() {
     if (this.socket?.readyState === WebSocket.OPEN) return;
+    this.manualClose = false;
 
     this.socket = new WebSocket(this.url);
 
@@ -47,11 +49,19 @@ export class WebSocketClient {
     this.socket.onclose = () => {
       console.log("WebSocket disconnected");
       this.socket = null;
-      this.handleReconnect();
+      if (this.listeners.has("disconnect")) {
+        this.listeners.get("disconnect")?.forEach((callback) => callback(null));
+      }
+      if (!this.manualClose) {
+        this.handleReconnect();
+      }
     };
 
     this.socket.onerror = (error) => {
       console.error("WebSocket error", error);
+      if (this.listeners.has("error")) {
+        this.listeners.get("error")?.forEach((callback) => callback(error));
+      }
       this.socket?.close();
     };
   }
@@ -101,17 +111,19 @@ export class WebSocketClient {
   }
 
   disconnect() {
+    this.manualClose = true;
     if (this.socket) {
       this.socket.close();
       this.socket = null;
     }
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
     }
   }
 }
 
 // Singleton instance
 // Note: In production, URL should come from env
-const wsUrl = import.meta.env.VITE_WS_URL || "ws://localhost:3001";
+const wsUrl = import.meta.env.VITE_WS_URL || "ws://localhost:3001/ws";
 export const wsClient = new WebSocketClient(wsUrl);

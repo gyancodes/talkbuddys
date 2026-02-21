@@ -34,7 +34,7 @@ app.use(
     origin: config.corsOrigins,
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID"],
+    // allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID"],
   }),
 );
 app.use(express.json({ limit: "1mb" }));
@@ -230,7 +230,10 @@ const startServer = async () => {
                 await PresenceService.setUserPresence(userId!, newState);
 
                 // Broadcast presence change to all connected users
-                await PresenceService.broadcastPresenceUpdate(userId!, newState);
+                await PresenceService.broadcastPresenceUpdate(
+                  userId!,
+                  newState,
+                );
 
                 // Acknowledge update
                 ws.send(

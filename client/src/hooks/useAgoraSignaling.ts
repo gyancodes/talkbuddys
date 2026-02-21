@@ -1,31 +1,28 @@
-/**
- * Agora Signaling Hook for Real-Time Communication
- * Handles call invitations, presence, and messaging
- * 
- * Following Agora Signaling SDK documentation:
- * https://docs.agora.io/en/signaling/overview/agora_signaling?platform=web
- */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { wsClient } from "@/lib/socket";
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import AgoraSignaling from 'agora-signaling-sdk';
-import { useToast } from '@/hooks/use-toast';
-
-// Types for signaling events
 export interface CallInvitation {
   callerId: string;
   callerName: string;
   callerAvatar?: string;
   channelName: string;
-  callType: 'video' | 'voice';
+  callType: "video" | "voice";
   ratePerMinute: number;
   timestamp: number;
 }
 
-export interface SignalingUser {
-  userId: string;
-  displayName: string;
-  avatar?: string;
-  isOnline: boolean;
+export interface CallAcceptedEvent {
+  sessionId: string;
+  channelName: string;
+  token: string;
+  uid: number;
+  appId: string;
+  callType: "video" | "voice";
+}
+
+export interface CallDeclinedEvent {
+  sessionId: string;
 }
 
 interface UseAgoraSignalingOptions {
@@ -34,8 +31,8 @@ interface UseAgoraSignalingOptions {
   displayName?: string;
   avatar?: string;
   onCallInvitation?: (invitation: CallInvitation) => void;
-  onCallAccepted?: (channelName: string) => void;
-  onCallDeclined?: (channelName: string, reason?: string) => void;
+  onCallAccepted?: (event: CallAcceptedEvent) => void;
+  onCallDeclined?: (event: CallDeclinedEvent) => void;
   onCallCanceled?: (channelName: string) => void;
   onUserOnline?: (userId: string) => void;
   onUserOffline?: (userId: string) => void;
@@ -47,9 +44,16 @@ interface UseAgoraSignalingReturn {
   error: string | null;
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
-  sendCallInvitation: (calleeId: string, invitation: Omit<CallInvitation, 'callerId' | 'timestamp'>) => Promise<boolean>;
+  sendCallInvitation: (
+    calleeId: string,
+    invitation: Omit<CallInvitation, "callerId" | "timestamp">,
+  ) => Promise<boolean>;
   acceptCall: (callerId: string, channelName: string) => Promise<boolean>;
-  declineCall: (callerId: string, channelName: string, reason?: string) => Promise<boolean>;
+  declineCall: (
+    callerId: string,
+    channelName: string,
+    reason?: string,
+  ) => Promise<boolean>;
   cancelCall: (calleeId: string, channelName: string) => Promise<boolean>;
   setUserOnline: () => Promise<void>;
   setUserOffline: () => Promise<void>;
@@ -58,12 +62,11 @@ interface UseAgoraSignalingReturn {
   getOnlineUsers: () => Promise<string[]>;
 }
 
-export function useAgoraSignaling(options: UseAgoraSignalingOptions): UseAgoraSignalingReturn {
+export function useAgoraSignaling(
+  options: UseAgoraSignalingOptions,
+): UseAgoraSignalingReturn {
   const {
-    appId,
     userId,
-    displayName = 'User',
-    avatar,
     onCallInvitation,
     onCallAccepted,
     onCallDeclined,
@@ -71,431 +74,238 @@ export function useAgoraSignaling(options: UseAgoraSignalingOptions): UseAgoraSi
     onUserOnline,
     onUserOffline,
   } = options;
-
   const { toast } = useToast();
-  
+  const toastRef = useRef(toast);
+
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
-  // Refs for signaling client and event handlers
-  const signalingClientRef = useRef<any>(null);
-  const pendingInvitationsRef = useRef<Map<string, CallInvitation>>(new Map());
-  const sentInvitationsRef = useRef<Map<string, { calleeId: string; channelName: string }>>(new Map());
+  const isConnectedRef = useRef(false);
+  const isConnectingRef = useRef(false);
+  const onlineUsersRef = useRef<Set<string>>(new Set());
 
-  /**
-   * Connect to Agora Signaling
-   */
+  const callbacksRef = useRef({
+    onCallInvitation,
+    onCallAccepted,
+    onCallDeclined,
+    onCallCanceled,
+    onUserOnline,
+    onUserOffline,
+  });
+
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
+
+  useEffect(() => {
+    callbacksRef.current = {
+      onCallInvitation,
+      onCallAccepted,
+      onCallDeclined,
+      onCallCanceled,
+      onUserOnline,
+      onUserOffline,
+    };
+  }, [
+    onCallInvitation,
+    onCallAccepted,
+    onCallDeclined,
+    onCallCanceled,
+    onUserOnline,
+    onUserOffline,
+  ]);
+
+  useEffect(() => {
+    isConnectedRef.current = isConnected;
+  }, [isConnected]);
+
+  useEffect(() => {
+    isConnectingRef.current = isConnecting;
+  }, [isConnecting]);
+
   const connect = useCallback(async () => {
-    if (isConnected || isConnecting) return;
-    
-    setIsConnecting(true);
+    if (isConnectedRef.current || isConnectingRef.current) return;
     setError(null);
-    
-    try {
-      // Create signaling client
-      // Note: Agora Signaling SDK v4.x uses different initialization
-      const client = AgoraSignaling.createClient({
-        appId,
-        userId,
-        // Token will be fetched from server for security
-      });
-      
-      signalingClientRef.current = client;
-      
-      // Set up event listeners
-      setupEventListeners(client);
-      
-      // Connect to signaling server
-      await client.connect();
-      
-      setIsConnected(true);
-      console.log('[AgoraSignaling] Connected successfully');
-      
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Connection failed:', err);
-      setError(err.message || 'Failed to connect to signaling server');
-      setIsConnected(false);
-    } finally {
-      setIsConnecting(false);
-    }
-  }, [appId, userId, isConnected, isConnecting]);
-
-  /**
-   * Disconnect from Agora Signaling
-   */
-  const disconnect = useCallback(async () => {
-    if (!signalingClientRef.current) return;
-    
-    try {
-      await signalingClientRef.current.disconnect();
-      signalingClientRef.current = null;
-      setIsConnected(false);
-      console.log('[AgoraSignaling] Disconnected successfully');
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Disconnect failed:', err);
-    }
+    setIsConnecting(true);
+    wsClient.connect();
   }, []);
 
-  /**
-   * Set up event listeners for the signaling client
-   */
-  const setupEventListeners = useCallback((client: any) => {
-    // Connection state changed
-    client.on('ConnectionStateChanged', (state: string, reason: string) => {
-      console.log('[AgoraSignaling] Connection state:', state, reason);
-      
-      if (state === 'CONNECTED') {
-        setIsConnected(true);
-        setError(null);
-      } else if (state === 'DISCONNECTED') {
-        setIsConnected(false);
-      } else if (state === 'CONNECTING') {
-        setIsConnecting(true);
-      }
-    });
+  const disconnect = useCallback(async () => {
+    wsClient.disconnect();
+    setIsConnected(false);
+    setIsConnecting(false);
+  }, []);
 
-    // Call invitation received
-    client.on('CallInvitationReceived', (event: any) => {
-      console.log('[AgoraSignaling] Call invitation received:', event);
-      
-      const invitation: CallInvitation = {
-        callerId: event.callerId,
-        callerName: event.callerName || 'Unknown',
-        callerAvatar: event.callerAvatar,
-        channelName: event.channelName,
-        callType: event.callType || 'video',
-        ratePerMinute: event.ratePerMinute || 0,
-        timestamp: Date.now(),
-      };
-      
-      // Store pending invitation
-      pendingInvitationsRef.current.set(event.channelName, invitation);
-      
-      // Notify via callback
-      if (onCallInvitation) {
-        onCallInvitation(invitation);
-      }
-      
-      // Show toast notification
-      toast({
-        title: 'Incoming Call',
-        description: `${invitation.callerName} is calling you`,
-        variant: 'default',
-      });
-    });
-
-    // Call invitation accepted by callee
-    client.on('CallInvitationAccepted', (event: any) => {
-      console.log('[AgoraSignaling] Call invitation accepted:', event);
-      
-      const { channelName } = event;
-      
-      // Remove from sent invitations
-      sentInvitationsRef.current.delete(channelName);
-      
-      // Notify via callback
-      if (onCallAccepted) {
-        onCallAccepted(channelName);
-      }
-    });
-
-    // Call invitation rejected by callee
-    client.on('CallInvitationRejected', (event: any) => {
-      console.log('[AgoraSignaling] Call invitation rejected:', event);
-      
-      const { channelName, reason } = event;
-      
-      // Remove from sent invitations
-      sentInvitationsRef.current.delete(channelName);
-      
-      // Notify via callback
-      if (onCallDeclined) {
-        onCallDeclined(channelName, reason);
-      }
-      
-      toast({
-        title: 'Call Declined',
-        description: 'The companion declined your call',
-        variant: 'destructive',
-      });
-    });
-
-    // Call invitation canceled by caller
-    client.on('CallInvitationCanceled', (event: any) => {
-      console.log('[AgoraSignaling] Call invitation canceled:', event);
-      
-      const { channelName } = event;
-      
-      // Remove from pending invitations
-      pendingInvitationsRef.current.delete(channelName);
-      
-      // Notify via callback
-      if (onCallCanceled) {
-        onCallCanceled(channelName);
-      }
-    });
-
-    // User presence changed
-    client.on('UserPresenceChanged', (event: any) => {
-      console.log('[AgoraSignaling] User presence changed:', event);
-      
-      const { userId, state } = event;
-      
-      if (state === 'ONLINE' && onUserOnline) {
-        onUserOnline(userId);
-      } else if (state === 'OFFLINE' && onUserOffline) {
-        onUserOffline(userId);
-      }
-    });
-
-    // Error handling
-    client.on('Error', (err: any) => {
-      console.error('[AgoraSignaling] Error:', err);
-      setError(err.message || 'Signaling error');
-    });
-  }, [onCallInvitation, onCallAccepted, onCallDeclined, onCallCanceled, onUserOnline, onUserOffline, toast]);
-
-  /**
-   * Send a call invitation to a specific user
-   */
-  const sendCallInvitation = useCallback(async (
-    calleeId: string,
-    invitation: Omit<CallInvitation, 'callerId' | 'timestamp'>
-  ): Promise<boolean> => {
-    if (!signalingClientRef.current || !isConnected) {
-      console.error('[AgoraSignaling] Not connected');
-      return false;
-    }
-
-    try {
-      const client = signalingClientRef.current;
-      
-      // Create call invitation
-      const callInvitation = client.createCallInvitation({
-        calleeId,
-        channelName: invitation.channelName,
-        callType: invitation.callType,
-        callerName: displayName,
-        callerAvatar: avatar,
-        ratePerMinute: invitation.ratePerMinute,
-      });
-      
-      // Send the invitation
-      await callInvitation.send();
-      
-      // Track sent invitation
-      sentInvitationsRef.current.set(invitation.channelName, {
-        calleeId,
-        channelName: invitation.channelName,
-      });
-      
-      console.log('[AgoraSignaling] Call invitation sent to:', calleeId);
-      return true;
-      
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Failed to send call invitation:', err);
-      return false;
-    }
-  }, [isConnected, displayName, avatar]);
-
-  /**
-   * Accept an incoming call invitation
-   */
-  const acceptCall = useCallback(async (
-    callerId: string,
-    channelName: string
-  ): Promise<boolean> => {
-    if (!signalingClientRef.current || !isConnected) {
-      console.error('[AgoraSignaling] Not connected');
-      return false;
-    }
-
-    try {
-      const client = signalingClientRef.current;
-      
-      // Get the pending invitation
-      const invitation = pendingInvitationsRef.current.get(channelName);
-      if (!invitation) {
-        console.error('[AgoraSignaling] No pending invitation found');
-        return false;
-      }
-      
-      // Accept the call
-      await client.acceptCallInvitation({
-        callerId,
-        channelName,
-      });
-      
-      // Remove from pending
-      pendingInvitationsRef.current.delete(channelName);
-      
-      console.log('[AgoraSignaling] Call accepted');
-      return true;
-      
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Failed to accept call:', err);
-      return false;
-    }
-  }, [isConnected]);
-
-  /**
-   * Decline an incoming call invitation
-   */
-  const declineCall = useCallback(async (
-    callerId: string,
-    channelName: string,
-    reason?: string
-  ): Promise<boolean> => {
-    if (!signalingClientRef.current || !isConnected) {
-      console.error('[AgoraSignaling] Not connected');
-      return false;
-    }
-
-    try {
-      const client = signalingClientRef.current;
-      
-      // Decline the call
-      await client.rejectCallInvitation({
-        callerId,
-        channelName,
-        reason: reason || 'declined',
-      });
-      
-      // Remove from pending
-      pendingInvitationsRef.current.delete(channelName);
-      
-      console.log('[AgoraSignaling] Call declined');
-      return true;
-      
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Failed to decline call:', err);
-      return false;
-    }
-  }, [isConnected]);
-
-  /**
-   * Cancel a sent call invitation
-   */
-  const cancelCall = useCallback(async (
-    calleeId: string,
-    channelName: string
-  ): Promise<boolean> => {
-    if (!signalingClientRef.current || !isConnected) {
-      console.error('[AgoraSignaling] Not connected');
-      return false;
-    }
-
-    try {
-      const client = signalingClientRef.current;
-      
-      // Cancel the call
-      await client.cancelCallInvitation({
-        calleeId,
-        channelName,
-      });
-      
-      // Remove from sent
-      sentInvitationsRef.current.delete(channelName);
-      
-      console.log('[AgoraSignaling] Call canceled');
-      return true;
-      
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Failed to cancel call:', err);
-      return false;
-    }
-  }, [isConnected]);
-
-  /**
-   * Set user as online in presence system
-   */
   const setUserOnline = useCallback(async () => {
-    if (!signalingClientRef.current || !isConnected) return;
-    
-    try {
-      await signalingClientRef.current.setUserStatus('ONLINE', {
-        displayName,
-        avatar,
-      });
-      console.log('[AgoraSignaling] User set as online');
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Failed to set user online:', err);
-    }
-  }, [isConnected, displayName, avatar]);
+    wsClient.send("status_update", { isOnline: true });
+  }, []);
 
-  /**
-   * Set user as offline in presence system
-   */
   const setUserOffline = useCallback(async () => {
-    if (!signalingClientRef.current || !isConnected) return;
-    
-    try {
-      await signalingClientRef.current.setUserStatus('OFFLINE');
-      console.log('[AgoraSignaling] User set as offline');
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Failed to set user offline:', err);
-    }
-  }, [isConnected]);
+    wsClient.send("status_update", { isOnline: false });
+  }, []);
 
-  /**
-   * Subscribe to a user's presence updates
-   */
-  const subscribeToUserPresence = useCallback(async (targetUserId: string) => {
-    if (!signalingClientRef.current || !isConnected) return;
-    
-    try {
-      await signalingClientRef.current.subscribeUserPresence(targetUserId);
-      console.log('[AgoraSignaling] Subscribed to user presence:', targetUserId);
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Failed to subscribe to user presence:', err);
-    }
-  }, [isConnected]);
+  const subscribeToUserPresence = useCallback(async (_targetUserId: string) => {
+    // Presence is broadcast from backend, no per-user subscription required.
+  }, []);
 
-  /**
-   * Unsubscribe from a user's presence updates
-   */
-  const unsubscribeFromUserPresence = useCallback(async (targetUserId: string) => {
-    if (!signalingClientRef.current || !isConnected) return;
-    
-    try {
-      await signalingClientRef.current.unsubscribeUserPresence(targetUserId);
-      console.log('[AgoraSignaling] Unsubscribed from user presence:', targetUserId);
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Failed to unsubscribe from user presence:', err);
-    }
-  }, [isConnected]);
+  const unsubscribeFromUserPresence = useCallback(
+    async (_targetUserId: string) => {
+      // Presence is broadcast from backend, no per-user subscription required.
+    },
+    [],
+  );
 
-  /**
-   * Get list of online users
-   */
   const getOnlineUsers = useCallback(async (): Promise<string[]> => {
-    if (!signalingClientRef.current || !isConnected) {
-      return [];
-    }
-    
-    try {
-      const users = await signalingClientRef.current.getOnlineUsers();
-      return users || [];
-    } catch (err: any) {
-      console.error('[AgoraSignaling] Failed to get online users:', err);
-      return [];
-    }
-  }, [isConnected]);
+    return Array.from(onlineUsersRef.current);
+  }, []);
 
-  // Auto-connect when userId is available
+  // Server already creates/dispatches invitations through /api/sessions/create.
+  const sendCallInvitation = useCallback(
+    async (
+      _calleeId: string,
+      _invitation: Omit<CallInvitation, "callerId" | "timestamp">,
+    ): Promise<boolean> => {
+      return true;
+    },
+    [],
+  );
+
+  // Call lifecycle is handled by session APIs and backend WebSocket events.
+  const acceptCall = useCallback(
+    async (_callerId: string, _channelName: string): Promise<boolean> => true,
+    [],
+  );
+
+  const declineCall = useCallback(
+    async (
+      _callerId: string,
+      _channelName: string,
+      _reason?: string,
+    ): Promise<boolean> => true,
+    [],
+  );
+
+  const cancelCall = useCallback(
+    async (_calleeId: string, _channelName: string): Promise<boolean> => true,
+    [],
+  );
+
   useEffect(() => {
-    if (userId && !isConnected && !isConnecting) {
-      connect();
-    }
-    
-    return () => {
-      // Cleanup on unmount
-      if (signalingClientRef.current) {
-        disconnect();
+    if (!userId) return;
+
+    const handleConnect = () => {
+      setIsConnected(true);
+      setIsConnecting(false);
+      setError(null);
+    };
+
+    const handleDisconnect = () => {
+      setIsConnected(false);
+    };
+
+    const handleSocketError = (socketError: unknown) => {
+      const message =
+        socketError instanceof Error
+          ? socketError.message
+          : "Failed to connect to signaling server";
+      setError(message);
+      setIsConnected(false);
+      setIsConnecting(false);
+      console.error("[Signaling] WebSocket error:", socketError);
+    };
+
+    const handleIncomingCall = (payload: any) => {
+      const invitation: CallInvitation = {
+        callerId: payload?.callerId || "",
+        callerName: payload?.callerName || "Unknown",
+        callerAvatar: payload?.callerAvatar,
+        channelName: payload?.sessionId || "",
+        callType: payload?.callType === "video" ? "video" : "voice",
+        ratePerMinute: 0,
+        timestamp: Number(payload?.timestamp || Date.now()),
+      };
+
+      if (!invitation.callerId || !invitation.channelName) return;
+      callbacksRef.current.onCallInvitation?.(invitation);
+      toastRef.current({
+        title: "Incoming Call",
+        description: `${invitation.callerName} is calling you`,
+      });
+    };
+
+    const handleCallAccepted = (payload: any) => {
+      const accepted: CallAcceptedEvent = {
+        sessionId: payload?.sessionId || "",
+        channelName: payload?.channelName || payload?.roomId || "",
+        token: payload?.token || "",
+        uid: Number(payload?.uid || 0),
+        appId: payload?.appId || "",
+        callType: payload?.callType === "voice" ? "voice" : "video",
+      };
+
+      if (!accepted.sessionId || !accepted.channelName) return;
+      callbacksRef.current.onCallAccepted?.(accepted);
+    };
+
+    const handleCallDeclined = (payload: any) => {
+      const event: CallDeclinedEvent = {
+        sessionId: payload?.sessionId || "",
+      };
+      callbacksRef.current.onCallDeclined?.(event);
+      toastRef.current({
+        title: "Call Declined",
+        description: "The call was declined.",
+        variant: "destructive",
+      });
+    };
+
+    const handleCallEnded = (payload: any) => {
+      const sessionId = payload?.sessionId || "";
+      if (sessionId) {
+        callbacksRef.current.onCallCanceled?.(sessionId);
       }
     };
-  }, [userId, isConnected, isConnecting, connect, disconnect]);
+
+    const handlePresence = (payload: any) => {
+      const presenceUserId = payload?.userId;
+      const state = payload?.state;
+      if (!presenceUserId || typeof state !== "string") return;
+
+      if (state === "online" || state === "busy") {
+        onlineUsersRef.current.add(presenceUserId);
+        callbacksRef.current.onUserOnline?.(presenceUserId);
+        return;
+      }
+
+      if (state === "offline") {
+        onlineUsersRef.current.delete(presenceUserId);
+        callbacksRef.current.onUserOffline?.(presenceUserId);
+      }
+    };
+
+    wsClient.on("connect", handleConnect);
+    wsClient.on("disconnect", handleDisconnect);
+    wsClient.on("error", handleSocketError);
+    wsClient.on("call", handleIncomingCall);
+    wsClient.on("callAccepted", handleCallAccepted);
+    wsClient.on("callDeclined", handleCallDeclined);
+    wsClient.on("callEnded", handleCallEnded);
+    wsClient.on("presence", handlePresence);
+
+    connect();
+
+    return () => {
+      wsClient.off("connect", handleConnect);
+      wsClient.off("disconnect", handleDisconnect);
+      wsClient.off("error", handleSocketError);
+      wsClient.off("call", handleIncomingCall);
+      wsClient.off("callAccepted", handleCallAccepted);
+      wsClient.off("callDeclined", handleCallDeclined);
+      wsClient.off("callEnded", handleCallEnded);
+      wsClient.off("presence", handlePresence);
+      disconnect();
+    };
+  }, [userId, connect, disconnect]);
 
   return {
     isConnected,

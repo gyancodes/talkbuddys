@@ -76,6 +76,7 @@ ALTER TABLE "profile" ADD COLUMN IF NOT EXISTS "address" text;
 ALTER TABLE "profile" ADD COLUMN IF NOT EXISTS "phone" text;
 ALTER TABLE "profile" ADD COLUMN IF NOT EXISTS "city" text;
 ALTER TABLE "profile" ADD COLUMN IF NOT EXISTS "country" text;
+ALTER TABLE "profile" ADD COLUMN IF NOT EXISTS "price_chat" integer DEFAULT 0;
 ALTER TABLE "profile" ADD COLUMN IF NOT EXISTS "review_count" integer DEFAULT 0;
 ALTER TABLE "profile" ADD COLUMN IF NOT EXISTS "earnings_total" integer DEFAULT 0;
 ALTER TABLE "profile" ADD COLUMN IF NOT EXISTS "earnings_pending" integer DEFAULT 0;

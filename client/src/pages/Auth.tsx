@@ -234,10 +234,8 @@ export default function AuthPage({
                 {mode === "login" ? (
                   <p>
                     Don't have an account?{" "}
-                    <Link to="/signup">
-                      <a className="text-primary font-bold hover:underline">
-                        Sign up
-                      </a>
+                    <Link to="/signup" className="text-primary font-bold hover:underline">
+                      Sign up
                     </Link>
                   </p>
                 ) : (

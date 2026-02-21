@@ -1,5 +1,3 @@
-import { authClient } from "./auth";
-
 // ─── Shared Types ───────────────────────────────────────────────
 
 export interface WalletSummary {
@@ -56,21 +54,26 @@ export const api = {
       totalCredited: number;
       totalDebited: number;
     }> => {
-      const res = await fetch("/api/wallet/balance");
+      const res = await fetch(`${API_BASE}/api/wallet/balance`, {
+        credentials: "include",
+      });
       if (!res.ok) throw new Error("Failed to fetch balance");
       return res.json();
     },
 
     getSummary: async (): Promise<WalletSummary> => {
-      const res = await fetch("/api/wallet/summary");
+      const res = await fetch(`${API_BASE}/api/wallet/summary`, {
+        credentials: "include",
+      });
       if (!res.ok) throw new Error("Failed to fetch wallet summary");
       return res.json();
     },
 
     createOrder: async (amount: number) => {
-      const res = await fetch("/api/wallet/create-order", {
+      const res = await fetch(`${API_BASE}/api/wallet/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ amount }),
       });
       if (!res.ok) {
@@ -85,9 +88,10 @@ export const api = {
       paymentId: string,
       signature: string,
     ) => {
-      const res = await fetch("/api/wallet/verify-payment", {
+      const res = await fetch(`${API_BASE}/api/wallet/verify-payment`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ orderId, paymentId, signature }),
       });
       if (!res.ok) {
@@ -109,16 +113,20 @@ export const api = {
       if (filters?.to) params.append("to", filters.to);
       if (filters?.sort) params.append("sort", filters.sort);
       const qs = params.toString();
-      const res = await fetch(`/api/wallet/transactions${qs ? `?${qs}` : ""}`);
+      const res = await fetch(
+        `${API_BASE}/api/wallet/transactions${qs ? `?${qs}` : ""}`,
+        { credentials: "include" },
+      );
       if (!res.ok) throw new Error("Failed to fetch transactions");
       return res.json();
     },
 
     /** @deprecated Use createOrder + verifyPayment instead */
     recharge: async (amount: number) => {
-      const res = await fetch("/api/wallet/recharge", {
+      const res = await fetch(`${API_BASE}/api/wallet/recharge`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ amount }),
       });
       if (!res.ok) throw new Error("Recharge failed");
@@ -215,17 +223,24 @@ export const api = {
       if (filters.maxPrice) params.append("maxPrice", String(filters.maxPrice));
       if (filters.isOnline) params.append("isOnline", "true");
 
-      const res = await fetch(`/api/companions?${params.toString()}`);
+      const res = await fetch(`${API_BASE}/api/companions?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to fetch companions");
       return res.json();
     },
     getById: async (id: string) => {
-      const res = await fetch(`/api/companions/${id}`);
+      const res = await fetch(`${API_BASE}/api/companions/${id}`);
       if (!res.ok) throw new Error("Failed to fetch companion details");
       return res.json();
     },
   },
   user: {
+    getProfile: async () => {
+      const res = await fetch(`${API_BASE}/api/users/me`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch profile");
+      return res.json();
+    },
     updateProfile: async (data: Record<string, unknown>) => {
       const res = await fetch(`${API_BASE}/api/users/me/profile`, {
         method: "PUT",

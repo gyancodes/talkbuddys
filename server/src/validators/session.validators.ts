@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const createSessionSchema = z.object({
-  calleeId: z.string().uuid("Invalid callee ID format").trim(),
+  calleeId: z.string().min(1, "Callee ID is required").trim(),
   callType: z.enum(["voice", "video"]).default("voice"),
 });
 

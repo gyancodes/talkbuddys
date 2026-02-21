@@ -13,12 +13,23 @@ function optionalEnv(key: string, defaultValue: string): string {
   return process.env[key] || defaultValue;
 }
 
+const defaultDevCorsOrigins = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:5175",
+  "http://127.0.0.1:5173",
+  "http://127.0.0.1:5174",
+  "http://127.0.0.1:5175",
+].join(",");
+
+function parseOrigins(rawOrigins: string): string[] {
+  return [...new Set(rawOrigins.split(",").map((o) => o.trim()).filter(Boolean))];
+}
+
 export const config = {
   port: Number(process.env.PORT) || 3001,
   nodeEnv: optionalEnv("NODE_ENV", "development"),
-  corsOrigins: optionalEnv("CORS_ORIGIN", "http://localhost:5173")
-    .split(",")
-    .map((o) => o.trim()),
+  corsOrigins: parseOrigins(optionalEnv("CORS_ORIGIN", defaultDevCorsOrigins)),
   get corsOrigin(): string {
     return this.corsOrigins[0];
   },
