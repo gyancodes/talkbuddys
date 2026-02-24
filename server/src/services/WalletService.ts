@@ -5,10 +5,7 @@ import { config } from "../config/index.js";
 import { logger } from "../lib/logger.js";
 import { logAudit } from "../lib/logger.js";
 import { getPaymentGateway } from "./PaymentGateway.js";
-import type {
-  GatewayOrder,
-  GatewayWebhookEvent,
-} from "../types/index.js";
+import type { GatewayOrder, GatewayWebhookEvent } from "../types/index.js";
 
 export class WalletService {
   // ─── Credit Conversion ──────────────────────────────────────────
@@ -36,7 +33,7 @@ export class WalletService {
 
     const [newWallet] = await db
       .insert(wallet)
-      .values({ userId, balance: 0, totalCredited: 0, totalDebited: 0 })
+      .values({ userId, balance: 100, totalCredited: 100, totalDebited: 0 })
       .onConflictDoNothing({ target: wallet.userId })
       .returning();
 
@@ -279,7 +276,10 @@ export class WalletService {
   static async processWebhookEvent(event: GatewayWebhookEvent) {
     const paymentEntity = event.payload?.payment?.entity;
     if (!paymentEntity) {
-      logger.warn({ event: event.event }, "Webhook event missing payment entity");
+      logger.warn(
+        { event: event.event },
+        "Webhook event missing payment entity",
+      );
       return { processed: false, reason: "missing_payment_entity" };
     }
 

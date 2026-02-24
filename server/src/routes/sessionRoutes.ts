@@ -82,7 +82,7 @@ router.post(
           callerId,
           calleeId,
         });
-        
+
         res.status(403).json({
           success: false,
           error: {
@@ -199,7 +199,10 @@ router.post(
         callerToken,
         calleeToken,
         appId,
-      } = AgoraTokenService.generateCallTokens(session.callerId, session.calleeId);
+      } = AgoraTokenService.generateCallTokens(
+        session.callerId,
+        session.calleeId,
+      );
 
       // Update session with channel name (stored as roomId for backward compat)
       await SessionService.setRoomId(sessionId, channelName);
@@ -207,7 +210,10 @@ router.post(
       // Atomically accept session
       const acceptedSession = await SessionService.acceptSession(sessionId);
 
-      logger.info({ sessionId, channelName }, "Session accepted with Agora channel");
+      logger.info(
+        { sessionId, channelName },
+        "Session accepted with Agora channel",
+      );
 
       // Notify both users with their respective Agora tokens
       await PresenceService.notifyCallAccepted(
@@ -409,7 +415,9 @@ router.post(
       }
 
       // Verify user is in an active session with this channel
-      const activeSession = await SessionService.getActiveSessionForUser(user.id);
+      const activeSession = await SessionService.getActiveSessionForUser(
+        user.id,
+      );
       if (!activeSession || activeSession.roomId !== channelName) {
         res.status(403).json({
           success: false,
@@ -444,6 +452,36 @@ router.post(
     }
   },
 );
+
+// ─── GET SESSION HISTORY ───────────────────────────────────────
+router.get("/history", authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const { user } = req as unknown as AuthenticatedRequest;
+    const userId = user.id;
+    const limit = Math.min(Number(req.query.limit) || 20, 100);
+    const offset = Number(req.query.offset) || 0;
+
+    const result = await SessionService.getSessionHistory(
+      userId,
+      limit,
+      offset,
+    );
+
+    res.json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    logger.error({ error }, "Get session history error");
+    res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Failed to get session history",
+      },
+    });
+  }
+});
 
 // ─── GET ACTIVE SESSION ────────────────────────────────────────
 router.get("/active", authMiddleware, async (req: Request, res: Response) => {

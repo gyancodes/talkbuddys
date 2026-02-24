@@ -28,6 +28,11 @@ import {
   Flag,
   MoreVertical,
   CheckCircle2,
+  Coins,
+  PhoneOff,
+  TimerOff,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -79,10 +84,16 @@ interface CompanionProfile {
 
 interface SessionHistory {
   id: string;
-  callerName: string;
-  type: "voice" | "video";
-  duration: string;
+  otherUserName: string;
+  otherUserAvatar?: string;
+  callType: "voice" | "video";
+  duration: number; // seconds
+  durationFormatted: string;
+  cost: number;
+  state: string;
+  role: "caller" | "callee";
   time: string;
+  startTime: string;
 }
 
 // ─── Main Component ─────────────────────────────────────────────
@@ -175,43 +186,31 @@ export default function CompanionDashboard() {
           setIsOnline(profileRes.data.isOnline || false);
         }
 
-        // Fetch recent sessions (Mocking data as API endpoint is not yet available)
-        // const sessionsRes = await api.sessions.getHistory();
-
-        // MOCK DATA
-        const mockHistory = [
-          {
-            id: "sess_1",
-            callerName: "Alex Johnson",
-            type: "video" as const,
-            duration: 320, // 5m 20s
-            createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(), // 2 hours ago
-          },
-          {
-            id: "sess_2",
-            callerName: "Sarah Smith",
-            type: "voice" as const,
-            duration: 1800, // 30m
-            createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // 1 day ago
-          },
-          {
-            id: "sess_3",
-            callerName: "Mike Brown",
-            type: "video" as const,
-            duration: 45, // 45s
-            createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(), // 2 days ago
-          },
-        ];
-
-        const history = mockHistory.map((s) => ({
-          id: s.id,
-          callerName: s.callerName,
-          type: s.type,
-          duration: formatDuration(s.duration),
-          time: new Date(s.createdAt).toLocaleString(),
-        }));
-        setSessionHistory(history);
-        setTotalCalls(history.length);
+        // Fetch real session history from API
+        try {
+          const historyRes = await api.sessions.getHistory(20, 0);
+          if (historyRes.success && historyRes.data) {
+            const history: SessionHistory[] = historyRes.data.sessions.map(
+              (s: any) => ({
+                id: s.id,
+                otherUserName: s.otherUserName,
+                otherUserAvatar: s.otherUserAvatar,
+                callType: s.callType,
+                duration: s.duration,
+                durationFormatted: formatDuration(s.duration),
+                cost: s.cost,
+                state: s.state,
+                role: s.role,
+                time: new Date(s.startTime).toLocaleString(),
+                startTime: s.startTime,
+              }),
+            );
+            setSessionHistory(history);
+            setTotalCalls(historyRes.data.total);
+          }
+        } catch (historyError) {
+          console.error("Failed to fetch session history", historyError);
+        }
       } catch (error) {
         console.error("Failed to fetch dashboard data", error);
       }
@@ -546,77 +545,203 @@ function DashboardTab({
       </div>
 
       <div className="grid md:grid-cols-3 gap-6">
-        {/* Simple Stats - keeping it minimal */}
-        <div className="md:col-span-3 bg-white dark:bg-white/5 rounded-3xl border border-slate-100 dark:border-white/5 p-6 md:p-8">
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6">
-            Recent Calls
-          </h3>
-
-          {sessionHistory.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-12 text-center border-2 border-dashed border-slate-100 dark:border-white/5 rounded-2xl">
-              <div className="bg-slate-50 dark:bg-white/5 p-4 rounded-full mb-4">
-                <Phone className="w-6 h-6 text-slate-400" />
-              </div>
-              <h4 className="font-semibold text-slate-900 dark:text-white">
-                No calls yet
-              </h4>
-              <p className="text-slate-500 dark:text-slate-400 text-sm max-w-xs mt-1">
-                Once you go online, incoming calls will appear here.
+        {/* Stats Cards */}
+        <div className="bg-white dark:bg-white/5 rounded-2xl border border-slate-100 dark:border-white/5 p-6">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
+              <Phone className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Total Calls
+              </p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-white">
+                {totalCalls}
               </p>
             </div>
-          ) : (
-            <div className="space-y-4">
-              {sessionHistory.map((session) => (
-                <div
-                  key={session.id}
-                  className="group flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors border border-transparent hover:border-slate-200 dark:hover:border-white/10"
-                >
-                  <div className="flex items-center gap-4">
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-white/5 rounded-2xl border border-slate-100 dark:border-white/5 p-6">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
+              <Coins className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Total Earned
+              </p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-white">
+                {sessionHistory
+                  .reduce((sum, s) => sum + (s.cost || 0), 0)
+                  .toLocaleString()}
+                <span className="text-sm font-normal text-slate-400 ml-1">
+                  coins
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-white/5 rounded-2xl border border-slate-100 dark:border-white/5 p-6">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
+              <Clock className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Avg Duration
+              </p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-white">
+                {sessionHistory.length > 0
+                  ? Math.round(
+                      sessionHistory.reduce(
+                        (sum, s) => sum + (s.duration || 0),
+                        0,
+                      ) /
+                        sessionHistory.length /
+                        60,
+                    )
+                  : 0}
+                <span className="text-sm font-normal text-slate-400 ml-1">
+                  min
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Call History */}
+      <div className="bg-white dark:bg-white/5 rounded-3xl border border-slate-100 dark:border-white/5 p-6 md:p-8">
+        <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6">
+          Recent Calls
+        </h3>
+
+        {sessionHistory.length === 0 ? (
+          <div className="flex flex-col items-center justify-center p-12 text-center border-2 border-dashed border-slate-100 dark:border-white/5 rounded-2xl">
+            <div className="bg-slate-50 dark:bg-white/5 p-4 rounded-full mb-4">
+              <Phone className="w-6 h-6 text-slate-400" />
+            </div>
+            <h4 className="font-semibold text-slate-900 dark:text-white">
+              No calls yet
+            </h4>
+            <p className="text-slate-500 dark:text-slate-400 text-sm max-w-xs mt-1">
+              Once you go online, incoming calls will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {sessionHistory.map((session) => (
+              <div
+                key={session.id}
+                className="group flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 transition-all border border-transparent hover:border-slate-200 dark:hover:border-white/10 hover:shadow-sm"
+              >
+                <div className="flex items-center gap-4">
+                  {/* Avatar / Call type icon */}
+                  {session.otherUserAvatar ? (
+                    <img
+                      src={session.otherUserAvatar}
+                      alt={session.otherUserName}
+                      className="w-10 h-10 rounded-full object-cover ring-2 ring-white dark:ring-slate-800"
+                    />
+                  ) : (
                     <div
                       className={cn(
-                        "w-10 h-10 rounded-full flex items-center justify-center text-white shadow-sm",
-                        session.type === "video"
+                        "w-10 h-10 rounded-full flex items-center justify-center text-white shadow-sm font-bold text-sm",
+                        session.callType === "video"
                           ? "bg-gradient-to-br from-purple-500 to-indigo-600"
                           : "bg-gradient-to-br from-blue-500 to-cyan-600",
                       )}
                     >
-                      {session.type === "video" ? (
-                        <Video className="w-4 h-4" />
+                      {session.otherUserName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {session.otherUserName}
+                      </span>
+                      {/* Direction indicator */}
+                      {session.role === "callee" ? (
+                        <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-500" />
                       ) : (
-                        <Phone className="w-4 h-4" />
+                        <ArrowUpRight className="w-3.5 h-3.5 text-blue-500" />
+                      )}
+                      {/* Call type badge */}
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                          session.callType === "video"
+                            ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
+                            : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
+                        )}
+                      >
+                        {session.callType === "video" ? (
+                          <Video className="w-3 h-3" />
+                        ) : (
+                          <Phone className="w-3 h-3" />
+                        )}
+                        {session.callType}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                      <span>{session.time}</span>
+                      <span>•</span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {session.durationFormatted}
+                      </span>
+                      {session.cost > 0 && (
+                        <>
+                          <span>•</span>
+                          <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                            <Coins className="w-3 h-3" />+{session.cost}
+                          </span>
+                        </>
                       )}
                     </div>
-                    <div>
-                      <div className="font-bold text-slate-900 dark:text-white">
-                        {session.callerName}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                        <span>{session.time}</span>
-                        <span>•</span>
-                        <span>{session.duration}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <ReportUserDialog
-                      sessionId={session.id}
-                      userName={session.callerName}
-                    />
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
 
-          {totalCalls > 5 && (
-            <div className="mt-6 text-center">
-              <button className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-                View all history
-              </button>
-            </div>
-          )}
-        </div>
+                <div className="flex items-center gap-2">
+                  {/* State badge */}
+                  {session.state === "ended" && (
+                    <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                      <CheckCircle2 className="w-3 h-3" />
+                      Completed
+                    </span>
+                  )}
+                  {session.state === "declined" && (
+                    <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                      <PhoneOff className="w-3 h-3" />
+                      Declined
+                    </span>
+                  )}
+                  {session.state === "timeout" && (
+                    <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                      <TimerOff className="w-3 h-3" />
+                      Timeout
+                    </span>
+                  )}
+                  <ReportUserDialog
+                    sessionId={session.id}
+                    userName={session.otherUserName}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {totalCalls > 5 && (
+          <div className="mt-6 text-center">
+            <button className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+              View all history
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

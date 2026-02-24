@@ -213,6 +213,17 @@ export const api = {
       if (!res.ok) throw new Error("Failed to get session");
       return res.json();
     },
+    getHistory: async (limit: number = 20, offset: number = 0) => {
+      const params = new URLSearchParams();
+      params.append("limit", String(limit));
+      params.append("offset", String(offset));
+      const res = await fetch(
+        `${API_BASE}/api/sessions/history?${params.toString()}`,
+        { credentials: "include" },
+      );
+      if (!res.ok) throw new Error("Failed to fetch session history");
+      return res.json();
+    },
   },
   companions: {
     search: async (filters: Record<string, string | number | boolean>) => {
@@ -223,7 +234,9 @@ export const api = {
       if (filters.maxPrice) params.append("maxPrice", String(filters.maxPrice));
       if (filters.isOnline) params.append("isOnline", "true");
 
-      const res = await fetch(`${API_BASE}/api/companions?${params.toString()}`);
+      const res = await fetch(
+        `${API_BASE}/api/companions?${params.toString()}`,
+      );
       if (!res.ok) throw new Error("Failed to fetch companions");
       return res.json();
     },

@@ -1,10 +1,9 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Search,
   Wallet,
   User,
   LogOut,
@@ -13,13 +12,11 @@ import {
   Moon,
   Sun,
   Loader2,
-  Filter,
-  X,
   ShieldCheck,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { useSession, signOut } from "@/lib/auth";
 import { api } from "@/lib/api";
 import type { WalletSummary } from "@/lib/api";
@@ -61,8 +58,6 @@ interface ActiveCallInfo {
   ratePerMinute: number;
 }
 
-type SortOption = "price_low" | "price_high" | "rating" | "recent";
-
 // ─── Loading Spinner ────────────────────────────────────────────
 
 const LoadingSpinner = () => (
@@ -74,7 +69,9 @@ const LoadingSpinner = () => (
 // ─── Main Dashboard ─────────────────────────────────────────────
 
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState<"browse" | "profile" | "wallet">("browse");
+  const [activeTab, setActiveTab] = useState<"browse" | "profile" | "wallet">(
+    "browse",
+  );
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -83,20 +80,19 @@ export default function Dashboard() {
   const { data: session, isPending: isSessionLoading } = useSession();
 
   // Wallet
-  const [walletSummary, setWalletSummary] = useState<WalletSummary | null>(null);
+  const [walletSummary, setWalletSummary] = useState<WalletSummary | null>(
+    null,
+  );
 
   // Companions
   const [companions, setCompanions] = useState<Companion[]>([]);
   const [isLoadingCompanions, setIsLoadingCompanions] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("");
-  const [selectedLanguage, setSelectedLanguage] = useState<string>("");
-  const [sortBy, setSortBy] = useState<SortOption>("rating");
-  const [showFilters, setShowFilters] = useState(false);
 
   // Call state
   const [isCalling, setIsCalling] = useState(false);
-  const [callingCompanion, setCallingCompanion] = useState<Companion | null>(null);
+  const [callingCompanion, setCallingCompanion] = useState<Companion | null>(
+    null,
+  );
   const [callingType, setCallingType] = useState<"video" | "voice">("video");
   const [callingSessionId, setCallingSessionId] = useState<string | null>(null);
   const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
@@ -104,10 +100,10 @@ export default function Dashboard() {
 
   // Agora
   const agora = useAgora();
-  
+
   // Agora Signaling for real-time communication
   const appId = import.meta.env.VITE_AGORA_APP_ID || "";
-  
+
   const signaling = useAgoraSignaling({
     appId,
     userId: session?.user?.id || "",
@@ -177,16 +173,12 @@ export default function Dashboard() {
     },
     onUserOnline: (userId: string) => {
       setCompanions((prev) =>
-        prev.map((c) =>
-          c.id === userId ? { ...c, isOnline: true } : c
-        )
+        prev.map((c) => (c.id === userId ? { ...c, isOnline: true } : c)),
       );
     },
     onUserOffline: (userId: string) => {
       setCompanions((prev) =>
-        prev.map((c) =>
-          c.id === userId ? { ...c, isOnline: false } : c
-        )
+        prev.map((c) => (c.id === userId ? { ...c, isOnline: false } : c)),
       );
     },
   });
@@ -284,7 +276,10 @@ export default function Dashboard() {
     async (companion: Companion, callType: "video" | "voice") => {
       if (!session?.user) return;
 
-      const rate = callType === "video" ? companion.priceVideo || 0 : companion.priceVoice || 0;
+      const rate =
+        callType === "video"
+          ? companion.priceVideo || 0
+          : companion.priceVoice || 0;
       if (walletSummary && walletSummary.balance < rate) {
         toast({
           title: "Insufficient Balance",
@@ -303,12 +298,16 @@ export default function Dashboard() {
         // Create session through API
         const result = await api.sessions.create(companion.id, callType);
         setCallingSessionId(result.data.sessionId);
-
       } catch (err: unknown) {
         setIsCalling(false);
         setCallingCompanion(null);
-        const message = err instanceof Error ? err.message : "Failed to initiate call";
-        toast({ title: "Call Failed", description: message, variant: "destructive" });
+        const message =
+          err instanceof Error ? err.message : "Failed to initiate call";
+        toast({
+          title: "Call Failed",
+          description: message,
+          variant: "destructive",
+        });
       }
     },
     [session, walletSummary, toast],
@@ -347,9 +346,16 @@ export default function Dashboard() {
         ratePerMinute: 0, // Companion doesn't pay
       });
 
-      await agora.joinChannel(appId, channelName, token, uid, callType || incomingCall.callType);
+      await agora.joinChannel(
+        appId,
+        channelName,
+        token,
+        uid,
+        callType || incomingCall.callType,
+      );
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to accept call";
+      const message =
+        err instanceof Error ? err.message : "Failed to accept call";
       toast({ title: "Error", description: message, variant: "destructive" });
       setIncomingCall(null);
     }
@@ -409,68 +415,6 @@ export default function Dashboard() {
     api.wallet.getSummary().then(setWalletSummary).catch(console.error);
   }, [activeCall, agora, toast]);
 
-  // ─── Filtering & Sorting ────────────────────────────────────
-
-  const allCategories = useMemo(() => {
-    const cats = new Set<string>();
-    companions.forEach((c) => c.tags?.forEach((t) => cats.add(t)));
-    return Array.from(cats).sort();
-  }, [companions]);
-
-  const allLanguages = useMemo(() => {
-    const langs = new Set<string>();
-    companions.forEach((c) => c.languages?.forEach((l) => langs.add(l)));
-    return Array.from(langs).sort();
-  }, [companions]);
-
-  const filteredCompanions = useMemo(() => {
-    let result = [...companions];
-
-    // Search
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(
-        (c) =>
-          c.name.toLowerCase().includes(q) ||
-          c.bio?.toLowerCase().includes(q) ||
-          c.tags?.some((t) => t.toLowerCase().includes(q)),
-      );
-    }
-
-    // Category filter
-    if (selectedCategory) {
-      result = result.filter((c) => c.tags?.includes(selectedCategory));
-    }
-
-    // Language filter
-    if (selectedLanguage) {
-      result = result.filter((c) => c.languages?.includes(selectedLanguage));
-    }
-
-    // Sort
-    switch (sortBy) {
-      case "price_low":
-        result.sort((a, b) => (a.priceVoice || 0) - (b.priceVoice || 0));
-        break;
-      case "price_high":
-        result.sort((a, b) => (b.priceVoice || 0) - (a.priceVoice || 0));
-        break;
-      case "rating":
-        result.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-        break;
-      case "recent":
-        // Online first, then by name
-        result.sort((a, b) => {
-          if (a.isOnline && !b.isOnline) return -1;
-          if (!a.isOnline && b.isOnline) return 1;
-          return 0;
-        });
-        break;
-    }
-
-    return result;
-  }, [companions, searchQuery, selectedCategory, selectedLanguage, sortBy]);
-
   // ─── Loading state ──────────────────────────────────────────
 
   if (isSessionLoading) {
@@ -491,7 +435,8 @@ export default function Dashboard() {
     totalDebited: walletSummary?.totalDebited || 0,
     lastTransactionAt: walletSummary?.lastTransactionAt || null,
     bio: "",
-    avatar: session.user.image || `https://i.pravatar.cc/150?u=${session.user.id}`,
+    avatar:
+      session.user.image || `https://i.pravatar.cc/150?u=${session.user.id}`,
     totalCalls: 0,
     totalHours: 0,
     memberSince: "",
@@ -558,15 +503,18 @@ export default function Dashboard() {
                 onClick={() => setActiveTab("wallet")}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 text-sm font-semibold border border-green-200 dark:border-green-800"
               >
-                <Wallet className="w-4 h-4" />
-                ₹{walletSummary?.balance || 0}
+                <Wallet className="w-4 h-4" />₹{walletSummary?.balance || 0}
               </button>
 
               <button
                 onClick={toggleDarkMode}
                 className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5"
               >
-                {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+                {isDarkMode ? (
+                  <Sun className="w-5 h-5" />
+                ) : (
+                  <Moon className="w-5 h-5" />
+                )}
               </button>
 
               <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5 relative">
@@ -600,9 +548,13 @@ export default function Dashboard() {
                     : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300",
                 )}
               >
-                {tab === "browse" && <Search className="w-4 h-4 inline mr-1.5" />}
-                {tab === "profile" && <User className="w-4 h-4 inline mr-1.5" />}
-                {tab === "wallet" && <Wallet className="w-4 h-4 inline mr-1.5" />}
+                {tab === "browse" && <User className="w-4 h-4 inline mr-1.5" />}
+                {tab === "profile" && (
+                  <User className="w-4 h-4 inline mr-1.5" />
+                )}
+                {tab === "wallet" && (
+                  <Wallet className="w-4 h-4 inline mr-1.5" />
+                )}
                 {tab}
               </button>
             ))}
@@ -613,20 +565,8 @@ export default function Dashboard() {
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-6">
           {activeTab === "browse" && (
             <BrowseTab
-              companions={filteredCompanions}
+              companions={companions}
               isLoading={isLoadingCompanions}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              selectedCategory={selectedCategory}
-              onCategoryChange={setSelectedCategory}
-              selectedLanguage={selectedLanguage}
-              onLanguageChange={setSelectedLanguage}
-              sortBy={sortBy}
-              onSortChange={setSortBy}
-              showFilters={showFilters}
-              onToggleFilters={() => setShowFilters(!showFilters)}
-              allCategories={allCategories}
-              allLanguages={allLanguages}
               onVideoCall={(c) => initiateCall(c, "video")}
               onVoiceCall={(c) => initiateCall(c, "voice")}
             />
@@ -644,18 +584,6 @@ export default function Dashboard() {
 interface BrowseTabProps {
   companions: Companion[];
   isLoading: boolean;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
-  selectedCategory: string;
-  onCategoryChange: (c: string) => void;
-  selectedLanguage: string;
-  onLanguageChange: (l: string) => void;
-  sortBy: SortOption;
-  onSortChange: (s: SortOption) => void;
-  showFilters: boolean;
-  onToggleFilters: () => void;
-  allCategories: string[];
-  allLanguages: string[];
   onVideoCall: (c: Companion) => void;
   onVoiceCall: (c: Companion) => void;
 }
@@ -663,18 +591,6 @@ interface BrowseTabProps {
 function BrowseTab({
   companions,
   isLoading,
-  searchQuery,
-  onSearchChange,
-  selectedCategory,
-  onCategoryChange,
-  selectedLanguage,
-  onLanguageChange,
-  sortBy,
-  onSortChange,
-  showFilters,
-  onToggleFilters,
-  allCategories,
-  allLanguages,
   onVideoCall,
   onVoiceCall,
 }: BrowseTabProps) {
@@ -686,113 +602,10 @@ function BrowseTab({
           Browse Companions
         </h2>
         <p className="text-gray-500 dark:text-gray-400 mt-1">
-          {companions.length} companion{companions.length !== 1 ? "s" : ""} available
+          {companions.length} companion{companions.length !== 1 ? "s" : ""}{" "}
+          available
         </p>
       </div>
-
-      {/* Search & Filter Bar */}
-      <div className="flex flex-col md:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by name, bio, or tags..."
-            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => onSearchChange("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2"
-            >
-              <X className="w-4 h-4 text-gray-400" />
-            </button>
-          )}
-        </div>
-
-        <button
-          onClick={onToggleFilters}
-          className={cn(
-            "flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-semibold transition-all",
-            showFilters
-              ? "bg-purple-50 border-purple-200 text-purple-700 dark:bg-purple-900/20 dark:border-purple-800 dark:text-purple-400"
-              : "border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5",
-          )}
-        >
-          <Filter className="w-4 h-4" />
-          Filters
-        </button>
-
-        {/* Sort dropdown */}
-        <select
-          value={sortBy}
-          onChange={(e) => onSortChange(e.target.value as SortOption)}
-          className="px-4 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500"
-        >
-          <option value="rating">Highest Rated</option>
-          <option value="price_low">Price: Low to High</option>
-          <option value="price_high">Price: High to Low</option>
-          <option value="recent">Recently Online</option>
-        </select>
-      </div>
-
-      {/* Filter Panel */}
-      <AnimatePresence>
-        {showFilters && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden"
-          >
-            <div className="flex flex-wrap gap-3 p-4 bg-white dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/10">
-              {/* Category filter */}
-              <div>
-                <label className="text-xs font-semibold text-gray-500 mb-1 block">Category</label>
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => onCategoryChange(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm"
-                >
-                  <option value="">All Categories</option>
-                  {allCategories.map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Language filter */}
-              <div>
-                <label className="text-xs font-semibold text-gray-500 mb-1 block">Language</label>
-                <select
-                  value={selectedLanguage}
-                  onChange={(e) => onLanguageChange(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm"
-                >
-                  <option value="">All Languages</option>
-                  {allLanguages.map((lang) => (
-                    <option key={lang} value={lang}>{lang}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Clear filters */}
-              {(selectedCategory || selectedLanguage) && (
-                <button
-                  onClick={() => {
-                    onCategoryChange("");
-                    onLanguageChange("");
-                  }}
-                  className="self-end px-3 py-2 text-sm text-red-500 hover:text-red-600 font-semibold"
-                >
-                  Clear Filters
-                </button>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Companion Grid */}
       {isLoading ? (
@@ -800,13 +613,13 @@ function BrowseTab({
       ) : companions.length === 0 ? (
         <div className="text-center py-20">
           <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center">
-            <Search className="w-8 h-8 text-gray-400" />
+            <User className="w-8 h-8 text-gray-400" />
           </div>
           <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300">
-            No companions found
+            No companions available
           </h3>
           <p className="text-gray-500 mt-1">
-            Try adjusting your filters or check back later.
+            Check back later for available companions.
           </p>
         </div>
       ) : (
@@ -906,7 +719,9 @@ function WalletTab({ user }: { user: UserData }) {
           <div className="relative z-10">
             <div className="flex items-center gap-2 mb-8">
               <Wallet className="w-6 h-6" />
-              <span className="text-sm font-semibold text-gray-300">Available Balance</span>
+              <span className="text-sm font-semibold text-gray-300">
+                Available Balance
+              </span>
             </div>
             <div className="text-5xl font-bold mb-2">
               {user.balance.toLocaleString("en-IN")}
@@ -949,9 +764,13 @@ function WalletTab({ user }: { user: UserData }) {
 
           <div className="space-y-4">
             <div>
-              <Label htmlFor="custom-amount" className="font-semibold">Custom Amount</Label>
+              <Label htmlFor="custom-amount" className="font-semibold">
+                Custom Amount
+              </Label>
               <div className="relative mt-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-gray-400">₹</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-gray-400">
+                  ₹
+                </span>
                 <Input
                   id="custom-amount"
                   type="number"
@@ -962,7 +781,9 @@ function WalletTab({ user }: { user: UserData }) {
                   placeholder="0"
                 />
               </div>
-              <p className="text-xs text-gray-400 mt-1">1 INR = 1 Credit · Min ₹50 · Max ₹50,000</p>
+              <p className="text-xs text-gray-400 mt-1">
+                1 INR = 1 Credit · Min ₹50 · Max ₹50,000
+              </p>
             </div>
 
             <button
@@ -970,7 +791,11 @@ function WalletTab({ user }: { user: UserData }) {
               disabled={loading || !amount || Number(amount) <= 0}
               className="w-full h-12 rounded-xl bg-purple-600 text-white font-bold hover:bg-purple-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
+              {loading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Plus className="w-5 h-5" />
+              )}
               {loading ? "Processing..." : "Add Credits"}
             </button>
 
@@ -997,7 +822,10 @@ function ProfileTab({ user }: { user: UserData }) {
   const { toast } = useToast();
 
   const handleSave = () => {
-    toast({ title: "Profile Updated", description: "Your changes have been saved." });
+    toast({
+      title: "Profile Updated",
+      description: "Your changes have been saved.",
+    });
   };
 
   return (
@@ -1015,23 +843,44 @@ function ProfileTab({ user }: { user: UserData }) {
         <div className="flex flex-col md:flex-row gap-8">
           <div className="flex-shrink-0">
             <div className="w-32 h-32 rounded-2xl overflow-hidden border-4 border-gray-100 dark:border-slate-800">
-              <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+              <img
+                src={user.avatar}
+                alt={user.name}
+                className="w-full h-full object-cover"
+              />
             </div>
           </div>
 
           <div className="flex-1 space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="name" className="font-semibold">Full Name</Label>
-              <Input id="name" value={user.name} readOnly className="h-12 rounded-xl bg-gray-50 dark:bg-slate-800" />
+              <Label htmlFor="name" className="font-semibold">
+                Full Name
+              </Label>
+              <Input
+                id="name"
+                value={user.name}
+                readOnly
+                className="h-12 rounded-xl bg-gray-50 dark:bg-slate-800"
+              />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="email" className="font-semibold">Email</Label>
-              <Input id="email" type="email" value={user.email} readOnly className="h-12 rounded-xl bg-gray-50 dark:bg-slate-800" />
+              <Label htmlFor="email" className="font-semibold">
+                Email
+              </Label>
+              <Input
+                id="email"
+                type="email"
+                value={user.email}
+                readOnly
+                className="h-12 rounded-xl bg-gray-50 dark:bg-slate-800"
+              />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="bio" className="font-semibold">Bio</Label>
+              <Label htmlFor="bio" className="font-semibold">
+                Bio
+              </Label>
               <Textarea
                 id="bio"
                 value={bio}
