@@ -115,7 +115,6 @@ router.put(
       }
 
       await UserService.updateUserStatus(user.id, isOnline);
-      // Also update PresenceService if we want real-time sync (Redis)
       await PresenceService.setUserPresence(
         user.id,
         isOnline ? "online" : "offline",
@@ -193,7 +192,7 @@ router.get(
   async (req: Request, res: Response) => {
     try {
       const userId = req.params.userId as string;
-      const presence = await PresenceService.getUserPresence(userId);
+      const presence = PresenceService.getUserPresence(userId);
 
       res.json({
         success: true,

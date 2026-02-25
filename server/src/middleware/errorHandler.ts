@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { AppError } from "../errors/AppError.js";
 import { logger, logSecurity } from "../lib/logger.js";
+import { recordError } from "../services/MonitoringService.js";
 
 // ─── Error Classification ──────────────────────────────────────────
 enum ErrorType {
@@ -25,8 +26,7 @@ function classifyError(error: Error): ErrorType {
     errorMessage.includes("connection") ||
     errorMessage.includes("timeout") ||
     errorMessage.includes("network") ||
-    errorMessage.includes("redis") ||
-    errorMessage.includes("external")
+errorMessage.includes("external")
   ) {
     return ErrorType.EXTERNAL;
   }
@@ -78,6 +78,12 @@ export const errorHandler = (
   const requestContext = extractRequestContext(req);
   const errorType = classifyError(err);
   const isSecurity = isSecurityRelevant(err);
+
+  recordError(
+    errorType === ErrorType.OPERATIONAL ? "warn" : "error",
+    err.message,
+    err.stack,
+  );
   
   // ─── Security Events ────────────────────────────────────────────
   if (isSecurity) {

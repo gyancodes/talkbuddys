@@ -8,11 +8,12 @@ import { toNodeHandler } from "better-auth/node";
 import { fromNodeHeaders } from "better-auth/node";
 
 import { config, validateConfig } from "./config/index.js";
-import { connectRedis, redisClient } from "./lib/redis.js";
+import { verifyDatabaseConnection } from "./lib/db.js";
 import { auth } from "./lib/auth.js";
 import { logger } from "./lib/logger.js";
 import { PresenceService } from "./services/PresenceService.js";
 import { SessionService } from "./services/SessionService.js";
+import { recordResponseTime } from "./services/MonitoringService.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import transactionRoutes from "./routes/transaction.routes.js";
@@ -22,10 +23,32 @@ import { requestIdMiddleware } from "./middleware/requestId.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import pinoHttp from "pino-http";
 
+const startupBootStartedAt = Date.now();
 const app = express();
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+function logStartupPhase(
+  phase: string,
+  durationMs: number,
+  details?: Record<string, unknown>,
+): void {
+  const payload = { phase, durationMs, ...details };
+  if (durationMs >= config.startup.slowPhaseWarnMs) {
+    logger.warn(payload, "Startup phase completed slowly");
+    return;
+  }
+
+  logger.info(payload, "Startup phase completed");
+}
+
 // ─── Validate config on startup ────────────────────────────────
+const configValidationStartedAt = Date.now();
 validateConfig();
+logStartupPhase("config-validation", Date.now() - configValidationStartedAt);
 
 // ─── Security middleware ────────────────────────────────────────
 app.use(helmet());
@@ -52,9 +75,15 @@ app.use(
       },
     },
     // Custom log level based on response status
-    customLogLevel: (res) => {
+    customLogLevel: (_req, res, err) => {
       const statusCode = res.statusCode || 0;
-      if (statusCode >= 500) return "error";
+      const responseTime =
+        typeof (res as { responseTime?: number }).responseTime === "number"
+          ? (res as { responseTime?: number }).responseTime!
+          : 0;
+
+      if (err || statusCode >= 500) return "error";
+      if (responseTime >= config.logging.slowRequestWarnMs) return "warn";
       if (statusCode >= 400) return "warn";
       return "info";
     },
@@ -64,16 +93,56 @@ app.use(
     },
     // Custom error message
     customErrorMessage: (req, res, err) => {
-      return `${req.method} ${req.url} failed with status ${res.statusCode}: ${err.message}`;
+      const errorMessage = err instanceof Error ? err.message : "unknown error";
+      return `${req.method} ${req.url} failed with status ${res.statusCode}: ${errorMessage}`;
     },
     // Add request duration to all logs
     customProps: (req) => {
+      const requestIdHeader = req.headers["x-request-id"];
+      const requestId = Array.isArray(requestIdHeader)
+        ? requestIdHeader[0]
+        : requestIdHeader;
+
       return {
-        requestId: req.headers["x-request-id"],
+        requestId,
       };
     },
   }),
 );
+
+app.use((req, res, next) => {
+  const startedAt = process.hrtime.bigint();
+
+  res.on("finish", () => {
+    const durationMs = Number(
+      (process.hrtime.bigint() - startedAt) / BigInt(1_000_000),
+    );
+    const path = req.originalUrl || req.url || req.path;
+
+    recordResponseTime(path, durationMs, res.statusCode);
+
+    if (durationMs < config.logging.slowRequestWarnMs) return;
+
+    const requestIdHeader = req.headers["x-request-id"];
+    const requestId = Array.isArray(requestIdHeader)
+      ? requestIdHeader[0]
+      : requestIdHeader;
+
+    logger.warn(
+      {
+        requestId,
+        method: req.method,
+        path,
+        statusCode: res.statusCode,
+        durationMs,
+        thresholdMs: config.logging.slowRequestWarnMs,
+      },
+      "Slow request detected",
+    );
+  });
+
+  next();
+});
 
 // ─── Rate limiting ──────────────────────────────────────────────
 const apiLimiter = rateLimit({
@@ -116,21 +185,10 @@ app.use("/api/admin", apiLimiter, adminRoutes);
 
 // ─── Health check ───────────────────────────────────────────────
 app.get("/api/health", async (_req, res) => {
-  let redisHealthy = false;
-  try {
-    await redisClient.ping();
-    redisHealthy = true;
-  } catch {
-    // Redis unreachable
-  }
-
   res.json({
     success: true,
     timestamp: new Date().toISOString(),
     uptime: Math.floor(process.uptime()),
-    dependencies: {
-      redis: redisHealthy ? "healthy" : "unhealthy",
-    },
   });
 });
 
@@ -141,16 +199,67 @@ app.use(errorHandler);
 // ─── Server startup ─────────────────────────────────────────────
 const startServer = async () => {
   try {
-    // Connect Redis
-    await connectRedis();
+    logger.info(
+      {
+        port: config.port,
+        env: config.nodeEnv,
+        pid: process.pid,
+        nodeVersion: process.version,
+      },
+      "Starting server bootstrap",
+    );
 
-    // Start HTTP server
+    const listenStartedAt = Date.now();
     const server = app.listen(config.port, () => {
       logger.info({ port: config.port, env: config.nodeEnv }, "Server started");
     });
+    logStartupPhase("http-listen-bind", Date.now() - listenStartedAt, {
+      port: config.port,
+    });
 
-    // ─── WebSocket server ─────────────────────────────────────
+    const websocketInitStartedAt = Date.now();
     const wss = new WebSocketServer({ server, path: "/ws" });
+    logStartupPhase(
+      "websocket-server-init",
+      Date.now() - websocketInitStartedAt,
+      {
+        path: "/ws",
+      },
+    );
+
+    const dependencyChecksStartedAt = Date.now();
+    void (async () => {
+      const databaseStatus = await verifyDatabaseConnection(
+        config.startup.dependencyTimeoutMs,
+      );
+
+      if (databaseStatus.healthy) {
+        logStartupPhase("database-preflight", databaseStatus.durationMs);
+      } else {
+        logger.error(
+          {
+            phase: "database-preflight",
+            durationMs: databaseStatus.durationMs,
+            error: databaseStatus.error,
+          },
+          "Database preflight failed. DB-backed routes will return errors until database is reachable.",
+        );
+      }
+
+      logStartupPhase(
+        "dependency-checks-total",
+        Date.now() - dependencyChecksStartedAt,
+      );
+      logStartupPhase(
+        "server-bootstrap-total",
+        Date.now() - startupBootStartedAt,
+      );
+    })().catch((error) => {
+      logger.error(
+        { error: getErrorMessage(error) },
+        "Dependency initialization failed unexpectedly",
+      );
+    });
 
     wss.on("connection", async (ws: WebSocket, req: IncomingMessage) => {
       let userId: string | null = null;
@@ -198,10 +307,6 @@ const startServer = async () => {
 
       ws.on("pong", () => {
         isAlive = true;
-        // Refresh presence TTL on every pong
-        if (userId) {
-          PresenceService.refreshPresenceTTL(userId);
-        }
       });
 
       // ─── Message handler ─────────────────────────────────────
@@ -320,14 +425,6 @@ const startServer = async () => {
         });
         logger.info("WebSocket connections closed");
 
-        // Disconnect Redis
-        try {
-          await redisClient.quit();
-          logger.info("Redis disconnected");
-        } catch (error) {
-          logger.error({ error }, "Redis disconnect failed");
-        }
-
         process.exit(0);
       });
 
@@ -346,12 +443,29 @@ const startServer = async () => {
       logger.error({ reason }, "Unhandled promise rejection");
     });
 
+    process.on("warning", (warning) => {
+      logger.warn(
+        {
+          name: warning.name,
+          message: warning.message,
+          stack: warning.stack,
+        },
+        "Node.js runtime warning",
+      );
+    });
+
     process.on("uncaughtException", (error) => {
       logger.error({ error }, "Uncaught exception — shutting down");
       process.exit(1);
     });
   } catch (error) {
-    logger.error({ error }, "Server startup failed");
+    logger.error(
+      {
+        error: getErrorMessage(error),
+        durationMs: Date.now() - startupBootStartedAt,
+      },
+      "Server startup failed",
+    );
     process.exit(1);
   }
 };

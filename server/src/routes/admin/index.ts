@@ -48,56 +48,72 @@ router.get("/users/:id", async (req, res) => {
 });
 
 // POST /api/admin/users/:id/ban — Ban user
-router.post("/users/:id/ban", auditAction("user_ban", "user"), async (req, res) => {
-  try {
-    const adminId = (req as any).user.id;
-    await AdminService.banUser(req.params.id, adminId, req.body.reason);
-    res.json({ success: true });
-  } catch (error) {
-    logger.error({ error }, "Failed to ban user");
-    res.status(500).json({ error: "Failed to ban user" });
-  }
-});
+router.post(
+  "/users/:id/ban",
+  auditAction("user_ban", "user"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      await AdminService.banUser(req.params.id, adminId, req.body.reason);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error({ error }, "Failed to ban user");
+      res.status(500).json({ error: "Failed to ban user" });
+    }
+  },
+);
 
 // POST /api/admin/users/:id/unban — Unban user
-router.post("/users/:id/unban", auditAction("user_unban", "user"), async (req, res) => {
-  try {
-    const adminId = (req as any).user.id;
-    await AdminService.unbanUser(req.params.id, adminId);
-    res.json({ success: true });
-  } catch (error) {
-    logger.error({ error }, "Failed to unban user");
-    res.status(500).json({ error: "Failed to unban user" });
-  }
-});
+router.post(
+  "/users/:id/unban",
+  auditAction("user_unban", "user"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      await AdminService.unbanUser(req.params.id, adminId);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error({ error }, "Failed to unban user");
+      res.status(500).json({ error: "Failed to unban user" });
+    }
+  },
+);
 
 // POST /api/admin/users/:id/suspend — Suspend user
-router.post("/users/:id/suspend", auditAction("user_suspend", "user"), async (req, res) => {
-  try {
-    const adminId = (req as any).user.id;
-    await AdminService.suspendUser(req.params.id, adminId, req.body.reason);
-    res.json({ success: true });
-  } catch (error) {
-    logger.error({ error }, "Failed to suspend user");
-    res.status(500).json({ error: "Failed to suspend user" });
-  }
-});
+router.post(
+  "/users/:id/suspend",
+  auditAction("user_suspend", "user"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      await AdminService.suspendUser(req.params.id, adminId, req.body.reason);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error({ error }, "Failed to suspend user");
+      res.status(500).json({ error: "Failed to suspend user" });
+    }
+  },
+);
 
 // PUT /api/admin/users/:id/role — Assign role
-router.put("/users/:id/role", auditAction("role_assign", "user"), async (req, res) => {
-  try {
-    const adminId = (req as any).user.id;
-    const { role } = req.body;
-    if (!["user", "companion", "admin"].includes(role)) {
-      return res.status(400).json({ error: "Invalid role" });
+router.put(
+  "/users/:id/role",
+  auditAction("role_assign", "user"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      const { role } = req.body;
+      if (!["user", "companion", "admin"].includes(role)) {
+        return res.status(400).json({ error: "Invalid role" });
+      }
+      await AdminService.assignRole(req.params.id, adminId, role);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error({ error }, "Failed to assign role");
+      res.status(500).json({ error: "Failed to assign role" });
     }
-    await AdminService.assignRole(req.params.id, adminId, role);
-    res.json({ success: true });
-  } catch (error) {
-    logger.error({ error }, "Failed to assign role");
-    res.status(500).json({ error: "Failed to assign role" });
-  }
-});
+  },
+);
 
 // GET /api/admin/users/:id/activity — Get user activity log
 router.get("/users/:id/activity", async (req, res) => {
@@ -167,7 +183,8 @@ router.get("/companions/:id/metrics", async (req, res) => {
 // GET /api/admin/revenue/overview — Revenue dashboard data
 router.get("/revenue/overview", async (req, res) => {
   try {
-    const period = (req.query.period as "day" | "week" | "month" | "year") || "month";
+    const period =
+      (req.query.period as "day" | "week" | "month" | "year") || "month";
     const result = await AdminService.getRevenueOverview(period);
     res.json(result);
   } catch (error) {
@@ -215,16 +232,20 @@ router.get("/payouts", async (req, res) => {
 });
 
 // POST /api/admin/payouts/:id/process — Process a payout
-router.post("/payouts/:id/process", auditAction("payout_process", "payout"), async (req, res) => {
-  try {
-    const adminId = (req as any).user.id;
-    await AdminService.processPayout(req.params.id, adminId);
-    res.json({ success: true });
-  } catch (error) {
-    logger.error({ error }, "Failed to process payout");
-    res.status(500).json({ error: "Failed to process payout" });
-  }
-});
+router.post(
+  "/payouts/:id/process",
+  auditAction("payout_process", "payout"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      await AdminService.processPayout(req.params.id, adminId);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error({ error }, "Failed to process payout");
+      res.status(500).json({ error: "Failed to process payout" });
+    }
+  },
+);
 
 // ═══════════════════════════════════════════════════════════════
 // VERIFICATION
@@ -255,7 +276,12 @@ router.post(
       if (!["approved", "rejected"].includes(status)) {
         return res.status(400).json({ error: "Invalid status" });
       }
-      await AdminService.reviewVerificationDoc(req.params.id, adminId, status, notes);
+      await AdminService.reviewVerificationDoc(
+        req.params.id,
+        adminId,
+        status,
+        notes,
+      );
       res.json({ success: true });
     } catch (error) {
       logger.error({ error }, "Failed to review verification document");
@@ -267,7 +293,9 @@ router.post(
 // GET /api/admin/verification/history/:userId — Verification history for user
 router.get("/verification/history/:userId", async (req, res) => {
   try {
-    const history = await AdminService.getVerificationHistory(req.params.userId);
+    const history = await AdminService.getVerificationHistory(
+      req.params.userId,
+    );
     res.json(history);
   } catch (error) {
     logger.error({ error }, "Failed to get verification history");
@@ -330,7 +358,8 @@ router.get("/analytics/revenue", async (req, res) => {
 // GET /api/admin/analytics/geographic — Geographic distribution
 router.get("/analytics/geographic", async (req, res) => {
   try {
-    const distribution = await AdminAnalyticsService.getGeographicDistribution();
+    const distribution =
+      await AdminAnalyticsService.getGeographicDistribution();
     res.json(distribution);
   } catch (error) {
     logger.error({ error }, "Failed to get geographic distribution");
@@ -341,9 +370,13 @@ router.get("/analytics/geographic", async (req, res) => {
 // GET /api/admin/analytics/leaderboard — Companion leaderboard
 router.get("/analytics/leaderboard", async (req, res) => {
   try {
-    const metric = (req.query.metric as "rating" | "sessions" | "earnings") || "rating";
+    const metric =
+      (req.query.metric as "rating" | "sessions" | "earnings") || "rating";
     const limit = req.query.limit ? Number(req.query.limit) : 10;
-    const leaderboard = await AdminAnalyticsService.getCompanionLeaderboard(metric, limit);
+    const leaderboard = await AdminAnalyticsService.getCompanionLeaderboard(
+      metric,
+      limit,
+    );
     res.json(leaderboard);
   } catch (error) {
     logger.error({ error }, "Failed to get leaderboard");
@@ -411,17 +444,6 @@ router.get("/monitoring/database", async (req, res) => {
   }
 });
 
-// GET /api/admin/monitoring/redis — Redis status
-router.get("/monitoring/redis", async (req, res) => {
-  try {
-    const status = await MonitoringService.getRedisStatus();
-    res.json(status);
-  } catch (error) {
-    logger.error({ error }, "Failed to get Redis status");
-    res.status(500).json({ error: "Failed to get Redis status" });
-  }
-});
-
 // GET /api/admin/monitoring/errors — Recent error logs
 router.get("/monitoring/errors", async (req, res) => {
   try {
@@ -461,16 +483,20 @@ router.get("/settings", async (req, res) => {
 });
 
 // PUT /api/admin/settings/:key — Update a setting
-router.put("/settings/:key", auditAction("setting_update", "admin_settings"), async (req, res) => {
-  try {
-    const adminId = (req as any).user.id;
-    await AdminService.updateSetting(req.params.key, req.body.value, adminId);
-    res.json({ success: true });
-  } catch (error) {
-    logger.error({ error }, "Failed to update setting");
-    res.status(500).json({ error: "Failed to update setting" });
-  }
-});
+router.put(
+  "/settings/:key",
+  auditAction("setting_update", "admin_settings"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      await AdminService.updateSetting(req.params.key, req.body.value, adminId);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error({ error }, "Failed to update setting");
+      res.status(500).json({ error: "Failed to update setting" });
+    }
+  },
+);
 
 // ═══════════════════════════════════════════════════════════════
 // AUDIT LOG
@@ -498,7 +524,15 @@ router.get("/export/users", async (req, res) => {
   try {
     const result = await AdminService.listUsers({ limit: 10000, offset: 0 });
     const csv = generateCSV(result.users, [
-      "id", "name", "email", "role", "status", "createdAt", "verified", "isOnline", "country",
+      "id",
+      "name",
+      "email",
+      "role",
+      "status",
+      "createdAt",
+      "verified",
+      "isOnline",
+      "country",
     ]);
     res.setHeader("Content-Type", "text/csv");
     res.setHeader("Content-Disposition", "attachment; filename=users.csv");
@@ -519,10 +553,20 @@ router.get("/export/transactions", async (req, res) => {
       to: req.query.to as string,
     });
     const csv = generateCSV(result.transactions, [
-      "id", "userId", "userName", "amountInr", "credits", "type", "status", "createdAt",
+      "id",
+      "userId",
+      "userName",
+      "amountInr",
+      "credits",
+      "type",
+      "status",
+      "createdAt",
     ]);
     res.setHeader("Content-Type", "text/csv");
-    res.setHeader("Content-Disposition", "attachment; filename=transactions.csv");
+    res.setHeader(
+      "Content-Disposition",
+      "attachment; filename=transactions.csv",
+    );
     res.send(csv);
   } catch (error) {
     logger.error({ error }, "Failed to export transactions");
@@ -533,9 +577,19 @@ router.get("/export/transactions", async (req, res) => {
 // GET /api/admin/export/companions — Export companions CSV
 router.get("/export/companions", async (req, res) => {
   try {
-    const result = await AdminService.listCompanions({ limit: 10000, offset: 0 });
+    const result = await AdminService.listCompanions({
+      limit: 10000,
+      offset: 0,
+    });
     const csv = generateCSV(result.companions, [
-      "id", "name", "email", "rating", "verificationStatus", "earningsTotal", "isOnline", "country",
+      "id",
+      "name",
+      "email",
+      "rating",
+      "verificationStatus",
+      "earningsTotal",
+      "isOnline",
+      "country",
     ]);
     res.setHeader("Content-Type", "text/csv");
     res.setHeader("Content-Disposition", "attachment; filename=companions.csv");

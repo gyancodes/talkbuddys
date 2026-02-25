@@ -7,10 +7,7 @@ import {
   Wifi,
   AlertTriangle,
   CheckCircle,
-  XCircle,
   Clock,
-  Cpu,
-  HardDrive,
   RefreshCw,
   Loader2,
 } from "lucide-react";
@@ -22,7 +19,6 @@ export default function AppMonitoring() {
   const [realtime, setRealtime] = useState<any>(null);
   const [health, setHealth] = useState<any>(null);
   const [dbStatus, setDbStatus] = useState<any>(null);
-  const [redisStatus, setRedisStatus] = useState<any>(null);
   const [errors, setErrors] = useState<any[]>([]);
   const [uptime, setUptime] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -31,18 +27,16 @@ export default function AppMonitoring() {
 
   const fetchAll = async () => {
     try {
-      const [rt, h, db, redis, errs, up] = await Promise.all([
+      const [rt, h, db, errs, up] = await Promise.all([
         api.admin.monitoring.getRealtime(),
         api.admin.monitoring.getHealth(),
         api.admin.monitoring.getDatabase(),
-        api.admin.monitoring.getRedis(),
         api.admin.monitoring.getErrors(20),
         api.admin.monitoring.getUptime(),
       ]);
       setRealtime(rt);
       setHealth(h);
       setDbStatus(db);
-      setRedisStatus(redis);
       setErrors(errs);
       setUptime(up);
     } catch (error) {
@@ -88,7 +82,9 @@ export default function AppMonitoring() {
             size="sm"
             onClick={() => setAutoRefresh(!autoRefresh)}
           >
-            <RefreshCw className={`w-4 h-4 mr-2 ${autoRefresh ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 mr-2 ${autoRefresh ? "animate-spin" : ""}`}
+            />
             {autoRefresh ? "Auto-refresh ON" : "Auto-refresh OFF"}
           </Button>
           <Button variant="outline" size="sm" onClick={fetchAll}>
@@ -106,7 +102,9 @@ export default function AppMonitoring() {
                 <Activity className="w-5 h-5 text-blue-600" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{realtime?.onlineUsers || 0}</p>
+                <p className="text-2xl font-bold">
+                  {realtime?.onlineUsers || 0}
+                </p>
                 <p className="text-xs text-zinc-500">Online Users</p>
               </div>
             </div>
@@ -119,7 +117,9 @@ export default function AppMonitoring() {
                 <Activity className="w-5 h-5 text-green-600" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{realtime?.onlineCompanions || 0}</p>
+                <p className="text-2xl font-bold">
+                  {realtime?.onlineCompanions || 0}
+                </p>
                 <p className="text-xs text-zinc-500">Online Companions</p>
               </div>
             </div>
@@ -132,7 +132,9 @@ export default function AppMonitoring() {
                 <Wifi className="w-5 h-5 text-purple-600" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{realtime?.connectedClients || 0}</p>
+                <p className="text-2xl font-bold">
+                  {realtime?.connectedClients || 0}
+                </p>
                 <p className="text-xs text-zinc-500">WebSocket Connections</p>
               </div>
             </div>
@@ -145,7 +147,9 @@ export default function AppMonitoring() {
                 <Activity className="w-5 h-5 text-amber-600" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{realtime?.activeSessions || 0}</p>
+                <p className="text-2xl font-bold">
+                  {realtime?.activeSessions || 0}
+                </p>
                 <p className="text-xs text-zinc-500">Active Sessions</p>
               </div>
             </div>
@@ -154,7 +158,7 @@ export default function AppMonitoring() {
       </div>
 
       {/* Health Status */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Server Health */}
         <Card className="border-zinc-200 dark:border-zinc-800">
           <CardHeader className="pb-2">
@@ -165,15 +169,21 @@ export default function AppMonitoring() {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Avg Response Time</span>
-              <span className="font-medium">{health?.avgResponseTime || 0}ms</span>
+              <span className="font-medium">
+                {health?.avgResponseTime || 0}ms
+              </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">P95 Response Time</span>
-              <span className="font-medium">{health?.p95ResponseTime || 0}ms</span>
+              <span className="font-medium">
+                {health?.p95ResponseTime || 0}ms
+              </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Error Rate</span>
-              <span className={`font-medium ${(health?.errorRate || 0) > 5 ? "text-red-600" : "text-green-600"}`}>
+              <span
+                className={`font-medium ${(health?.errorRate || 0) > 5 ? "text-red-600" : "text-green-600"}`}
+              >
                 {(health?.errorRate || 0).toFixed(1)}%
               </span>
             </div>
@@ -195,39 +205,17 @@ export default function AppMonitoring() {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Status</span>
-              <Badge variant={dbStatus?.status === "healthy" ? "default" : "destructive"}>
+              <Badge
+                variant={
+                  dbStatus?.status === "healthy" ? "default" : "destructive"
+                }
+              >
                 {dbStatus?.status || "unknown"}
               </Badge>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Ping</span>
               <span className="font-medium">{dbStatus?.pingMs || "—"}ms</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Redis Status */}
-        <Card className="border-zinc-200 dark:border-zinc-800">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <HardDrive className="w-4 h-4" /> Redis
-              <HealthDot status={redisStatus?.status} />
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-zinc-500">Status</span>
-              <Badge variant={redisStatus?.status === "healthy" ? "default" : "destructive"}>
-                {redisStatus?.status || "unknown"}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-zinc-500">Ping</span>
-              <span className="font-medium">{redisStatus?.pingMs || "—"}ms</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-zinc-500">Memory</span>
-              <span className="font-medium">{redisStatus?.usedMemory || "N/A"}</span>
             </div>
           </CardContent>
         </Card>
@@ -245,11 +233,17 @@ export default function AppMonitoring() {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Uptime</span>
-              <span className="font-medium">{formatUptime(uptime?.uptimeSeconds || 0)}</span>
+              <span className="font-medium">
+                {formatUptime(uptime?.uptimeSeconds || 0)}
+              </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Started At</span>
-              <span className="text-sm">{uptime?.startedAt ? new Date(uptime.startedAt).toLocaleString() : "—"}</span>
+              <span className="text-sm">
+                {uptime?.startedAt
+                  ? new Date(uptime.startedAt).toLocaleString()
+                  : "—"}
+              </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Node Version</span>
@@ -257,11 +251,16 @@ export default function AppMonitoring() {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Memory (Heap)</span>
-              <span className="font-medium">{uptime?.memoryUsage?.heapUsed || 0}MB / {uptime?.memoryUsage?.heapTotal || 0}MB</span>
+              <span className="font-medium">
+                {uptime?.memoryUsage?.heapUsed || 0}MB /{" "}
+                {uptime?.memoryUsage?.heapTotal || 0}MB
+              </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Memory (RSS)</span>
-              <span className="font-medium">{uptime?.memoryUsage?.rss || 0}MB</span>
+              <span className="font-medium">
+                {uptime?.memoryUsage?.rss || 0}MB
+              </span>
             </div>
           </CardContent>
         </Card>
@@ -282,12 +281,19 @@ export default function AppMonitoring() {
             ) : (
               <div className="space-y-2 max-h-[300px] overflow-y-auto">
                 {errors.map((err) => (
-                  <div key={err.id} className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800">
+                  <div
+                    key={err.id}
+                    className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800"
+                  >
                     <div className="flex items-center gap-2 mb-1">
                       <SeverityBadge level={err.level} />
-                      <span className="text-xs text-zinc-400">{new Date(err.timestamp).toLocaleString()}</span>
+                      <span className="text-xs text-zinc-400">
+                        {new Date(err.timestamp).toLocaleString()}
+                      </span>
                     </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-300 font-mono truncate">{err.message}</p>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-300 font-mono truncate">
+                      {err.message}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -300,7 +306,12 @@ export default function AppMonitoring() {
 }
 
 function HealthDot({ status }: { status?: string }) {
-  const color = status === "healthy" ? "bg-green-500" : status === "unhealthy" ? "bg-red-500" : "bg-zinc-400";
+  const color =
+    status === "healthy"
+      ? "bg-green-500"
+      : status === "unhealthy"
+        ? "bg-red-500"
+        : "bg-zinc-400";
   return <span className={`w-2 h-2 rounded-full ${color}`} />;
 }
 
@@ -311,7 +322,9 @@ function SeverityBadge({ level }: { level: string }) {
     info: "bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400",
   };
   return (
-    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${styles[level] || styles.info}`}>
+    <span
+      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${styles[level] || styles.info}`}
+    >
       {level}
     </span>
   );

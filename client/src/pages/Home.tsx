@@ -6,7 +6,7 @@ import { CTA, Footer } from "@/components/landing/Footer";
 
 export default function Home() {
   return (
-    <div className="min-h-screen font-sans selection:bg-primary selection:text-white bg-white dark:bg-black transition-colors duration-300">
+    <div className="min-h-screen font-sans selection:bg-primary selection:text-white bg-background text-foreground transition-colors duration-300">
       <Nav />
       <Hero />
       <HowItWorks />

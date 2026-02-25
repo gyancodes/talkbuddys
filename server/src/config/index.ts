@@ -13,6 +13,14 @@ function optionalEnv(key: string, defaultValue: string): string {
   return process.env[key] || defaultValue;
 }
 
+function numberEnv(key: string, defaultValue: number): number {
+  const raw = process.env[key];
+  if (!raw) return defaultValue;
+
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : defaultValue;
+}
+
 const defaultDevCorsOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
@@ -23,7 +31,14 @@ const defaultDevCorsOrigins = [
 ].join(",");
 
 function parseOrigins(rawOrigins: string): string[] {
-  return [...new Set(rawOrigins.split(",").map((o) => o.trim()).filter(Boolean))];
+  return [
+    ...new Set(
+      rawOrigins
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 export const config = {
@@ -36,6 +51,8 @@ export const config = {
 
   database: {
     url: requiredEnv("DATABASE_URL"),
+    connectionTimeoutMs: numberEnv("DB_CONNECTION_TIMEOUT_MS", 5000),
+    idleTimeoutMs: numberEnv("DB_IDLE_TIMEOUT_MS", 10000),
   },
 
   auth: {
@@ -43,8 +60,13 @@ export const config = {
     baseUrl: optionalEnv("BETTER_AUTH_URL", "http://localhost:3001"),
   },
 
-  redis: {
-    url: optionalEnv("REDIS_URL", "redis://localhost:6379"),
+  startup: {
+    dependencyTimeoutMs: numberEnv("STARTUP_DEPENDENCY_TIMEOUT_MS", 4000),
+    slowPhaseWarnMs: numberEnv("STARTUP_SLOW_PHASE_WARN_MS", 1200),
+  },
+
+  logging: {
+    slowRequestWarnMs: numberEnv("LOG_SLOW_REQUEST_MS", 1000),
   },
 
   videoSdk: {
@@ -62,7 +84,10 @@ export const config = {
   razorpay: {
     keyId: optionalEnv("RAZORPAY_KEY_ID", "mock_key_id"),
     keySecret: optionalEnv("RAZORPAY_KEY_SECRET", "mock_key_secret"),
-    webhookSecret: optionalEnv("RAZORPAY_WEBHOOK_SECRET", "mock_webhook_secret"),
+    webhookSecret: optionalEnv(
+      "RAZORPAY_WEBHOOK_SECRET",
+      "mock_webhook_secret",
+    ),
   },
 
   wallet: {
@@ -88,7 +113,6 @@ export function validateConfig(): void {
     if (!config.videoSdk.secret) issues.push("VIDEO_SDK_SECRET");
     if (!config.agora.appId) issues.push("AGORA_APP_ID");
     if (!config.agora.appCertificate) issues.push("AGORA_APP_CERTIFICATE");
-    if (!config.redis.url) issues.push("REDIS_URL");
 
     if (issues.length > 0) {
       throw new Error(

@@ -1,5 +1,4 @@
 import { WebSocket } from "ws";
-import { redisClient } from "../lib/redis.js";
 import { UserService } from "./UserService.js";
 import { logger } from "../lib/logger.js";
 import { PresenceState, WebSocketMessage, CallType } from "../types/index.js";
@@ -32,8 +31,7 @@ export class PresenceService {
   }
 
   /**
-   * Sets user presence in both PostgreSQL (persistent) and Redis (real-time).
-   * Online/busy states have a 5-minute TTL in Redis, refreshed by heartbeats.
+   * Sets user presence in PostgreSQL (persistent).
    */
   static async setUserPresence(
     userId: string,
@@ -41,28 +39,21 @@ export class PresenceService {
   ): Promise<void> {
     try {
       await UserService.updateUserPresence(userId, state);
-
-      if (state === "offline") {
-        await redisClient.del(`presence:${userId}`);
-      } else {
-        await redisClient.set(`presence:${userId}`, state, { EX: 300 });
-      }
     } catch (error) {
       logger.error({ error, userId, state }, "Failed to set user presence");
     }
   }
 
   /**
-   * Gets user presence from Redis, falling back to 'offline'.
+   * Gets user presence from the in-memory WebSocket map.
+   * Returns 'online' if the user has an active WebSocket connection, 'offline' otherwise.
    */
-  static async getUserPresence(userId: string): Promise<PresenceState> {
-    try {
-      const presence = await redisClient.get(`presence:${userId}`);
-      return (presence as PresenceState) || "offline";
-    } catch (error) {
-      logger.error({ error, userId }, "Failed to get user presence");
-      return "offline";
+  static getUserPresence(userId: string): PresenceState {
+    const client = this.clients.get(userId);
+    if (client && client.readyState === WebSocket.OPEN) {
+      return "online";
     }
+    return "offline";
   }
 
   /**
@@ -271,20 +262,5 @@ export class PresenceService {
    */
   static getConnectedClientCount(): number {
     return this.clients.size;
-  }
-
-  /**
-   * Refreshes the TTL for a user's presence in Redis.
-   * Called on every heartbeat to prevent presence expiry.
-   */
-  static async refreshPresenceTTL(userId: string): Promise<void> {
-    try {
-      const state = await redisClient.get(`presence:${userId}`);
-      if (state) {
-        await redisClient.expire(`presence:${userId}`, 300);
-      }
-    } catch (error) {
-      logger.error({ error, userId }, "Failed to refresh presence TTL");
-    }
   }
 }
