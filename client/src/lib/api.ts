@@ -523,11 +523,6 @@ export const api = {
         if (!res.ok) throw new Error("Failed to fetch database status");
         return res.json();
       },
-      getRedis: async () => {
-        const res = await fetch("/api/admin/monitoring/redis");
-        if (!res.ok) throw new Error("Failed to fetch Redis status");
-        return res.json();
-      },
       getErrors: async (limit?: number) => {
         const params = limit ? `?limit=${limit}` : "";
         const res = await fetch(`/api/admin/monitoring/errors${params}`);

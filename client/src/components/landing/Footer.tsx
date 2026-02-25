@@ -1,14 +1,14 @@
 import { BrutalButton } from "@/components/ui/brutal-card";
-import { Download, Apple, Play, Heart, Instagram, Twitter, Linkedin } from "lucide-react";
+import { Heart, Instagram, Twitter, Linkedin } from "lucide-react";
 
 export function CTA() {
   return (
-    <section className="py-24 bg-gradient-to-r from-pink-50 via-purple-50 to-red-50 text-foreground border-t-2 border-black relative overflow-hidden">
+    <section className="py-24 bg-gradient-to-r from-pink-50 via-purple-50 to-red-50 dark:from-zinc-900 dark:via-zinc-950 dark:to-zinc-900 text-zinc-900 dark:text-zinc-50 border-t-2 border-border relative overflow-hidden">
       
       <div className="container mx-auto px-8 md:px-16 lg:px-24 relative z-10">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-16">
           <div className="flex-1 text-center lg:text-left">
-            <span className="inline-block px-3 py-1 mb-6 text-xs font-bold uppercase tracking-widest text-primary border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+            <span className="inline-block px-3 py-1 mb-6 text-xs font-bold uppercase tracking-widest text-primary border-2 border-border bg-card shadow-[4px_4px_0px_0px_hsl(var(--border))]">
                 Start Your Journey
             </span>
             <h2 className="text-4xl md:text-6xl font-display font-black mb-6 leading-tight">
@@ -20,14 +20,14 @@ export function CTA() {
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-              <BrutalButton className="flex items-center gap-3 h-16 bg-black text-white hover:bg-gray-900 shadow-[6px_6px_0px_0px_rgba(255,0,128,1)] border-transparent px-8">
+              <BrutalButton className="flex items-center gap-3 h-16 bg-black text-white dark:bg-white dark:text-black hover:bg-gray-900 dark:hover:bg-white/90 shadow-[6px_6px_0px_0px_rgba(255,0,128,1)] border-transparent px-8">
                 <div className="text-left">
                   <div className="text-[10px] uppercase font-bold tracking-wider opacity-80">Coming Soon to</div>
                   <div className="text-xl font-bold leading-none">App Store</div>
                 </div>
               </BrutalButton>
               
-              <BrutalButton variant="secondary" className="flex items-center gap-3 h-16 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] px-8">
+              <BrutalButton variant="secondary" className="flex items-center gap-3 h-16 shadow-[6px_6px_0px_0px_hsl(var(--border))] px-8">
                 <div className="text-left">
                   <div className="text-[10px] uppercase font-bold tracking-wider opacity-80">Coming Soon to</div>
                   <div className="text-xl font-bold leading-none">Google Play</div>
@@ -37,17 +37,17 @@ export function CTA() {
           </div>
           
           <div className="flex-1 flex justify-center lg:justify-end relative w-full max-w-md">
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-gradient-to-tr from-pink-200 to-purple-200 rounded-full blur-[80px] opacity-60"></div>
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-gradient-to-tr from-pink-200 to-purple-200 dark:from-primary/30 dark:to-purple-500/30 rounded-full blur-[80px] opacity-60"></div>
             <div className="relative z-10 rotate-3 transition-transform hover:rotate-0 duration-500">
-                <div className="absolute inset-0 bg-black rounded-[2.5rem] translate-x-3 translate-y-3"></div>
+                <div className="absolute inset-0 bg-black dark:bg-zinc-200 rounded-[2.5rem] translate-x-3 translate-y-3"></div>
                 <img 
                     src="/app-mockup.png" 
                     alt="App Mockup" 
-                    className="relative z-10 w-full rounded-[2.5rem] border-4 border-black bg-white"
+                    className="relative z-10 w-full rounded-[2.5rem] border-4 border-black dark:border-zinc-200 bg-white dark:bg-zinc-900"
                 />
                 
                 {/* Floating Elements */}
-                <div className="absolute -top-6 -right-6 bg-white border-2 border-black p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] animate-bounce duration-[4000ms]">
+                <div className="absolute -top-6 -right-6 bg-card border-2 border-border p-4 shadow-[4px_4px_0px_0px_hsl(var(--border))] animate-bounce duration-[4000ms]">
                     <Heart className="w-8 h-8 text-red-500 fill-current" />
                 </div>
             </div>
@@ -68,7 +68,7 @@ export function Footer() {
                         <h3 className="text-3xl font-display font-black mb-2 uppercase">Want to become a companion?</h3>
                         <p className="text-lg font-medium opacity-90">Earn money by having meaningful conversations. Flexible hours, good pay.</p>
                     </div>
-                    <BrutalButton className="bg-white text-black hover:bg-gray-100 px-8 py-4 text-lg border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                    <BrutalButton className="bg-card text-card-foreground hover:bg-secondary px-8 py-4 text-lg border-2 border-border shadow-[4px_4px_0px_0px_hsl(var(--border))]">
                         APPLY NOW
                     </BrutalButton>
                 </div>

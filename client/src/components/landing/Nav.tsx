@@ -12,23 +12,36 @@ export function Nav() {
     const handleScroll = () => {
         setScrolled(window.scrollY > 20);
     }
-    
-    // Check initial dark mode state
-    if (document.documentElement.classList.contains('dark')) {
-        setIsDarkMode(true);
-    }
+
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const savedTheme = window.localStorage.getItem("theme");
+    const shouldUseDark = savedTheme ? savedTheme === "dark" : mediaQuery.matches;
+
+    document.documentElement.classList.toggle("dark", shouldUseDark);
+    setIsDarkMode(shouldUseDark);
+
+    const handleSystemThemeChange = (event: MediaQueryListEvent) => {
+      if (window.localStorage.getItem("theme")) return;
+      document.documentElement.classList.toggle("dark", event.matches);
+      setIsDarkMode(event.matches);
+    };
 
     window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    mediaQuery.addEventListener("change", handleSystemThemeChange);
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      mediaQuery.removeEventListener("change", handleSystemThemeChange);
+    };
   }, []);
 
   const toggleDarkMode = () => {
-    setIsDarkMode(!isDarkMode);
-    if (!isDarkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    setIsDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      window.localStorage.setItem("theme", next ? "dark" : "light");
+      return next;
+    });
   };
 
   return (

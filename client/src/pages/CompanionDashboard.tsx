@@ -221,15 +221,33 @@ export default function CompanionDashboard() {
 
   // ─── Dark mode ──────────────────────────────────────────────
   useEffect(() => {
-    if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      setIsDarkMode(true);
-      document.documentElement.classList.add("dark");
-    }
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const savedTheme = window.localStorage.getItem("theme");
+    const shouldUseDark = savedTheme ? savedTheme === "dark" : mediaQuery.matches;
+
+    document.documentElement.classList.toggle("dark", shouldUseDark);
+    setIsDarkMode(shouldUseDark);
+
+    const handleSystemThemeChange = (event: MediaQueryListEvent) => {
+      if (window.localStorage.getItem("theme")) return;
+      document.documentElement.classList.toggle("dark", event.matches);
+      setIsDarkMode(event.matches);
+    };
+
+    mediaQuery.addEventListener("change", handleSystemThemeChange);
+
+    return () => {
+      mediaQuery.removeEventListener("change", handleSystemThemeChange);
+    };
   }, []);
 
   const toggleDarkMode = () => {
-    setIsDarkMode(!isDarkMode);
-    document.documentElement.classList.toggle("dark");
+    setIsDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      window.localStorage.setItem("theme", next ? "dark" : "light");
+      return next;
+    });
   };
 
   // ─── Toggle online status ─────────────────────────────────
@@ -1073,3 +1091,4 @@ function ProfileTab({
     </div>
   );
 }
+

@@ -26,7 +26,7 @@ export default function AuthPage({
 
     try {
       if (mode === "signup") {
-        const { data, error } = await signUp.email({
+        const { error } = await signUp.email({
           name,
           email,
           password,
@@ -107,8 +107,8 @@ export default function AuthPage({
         <header className="flex justify-between items-center mb-8 md:mb-12">
           <Link to="/" className="group flex items-center gap-3">
             <div className="relative w-10 h-10">
-              <div className="absolute inset-0 bg-black translate-x-1 translate-y-1 transition-transform group-hover:translate-x-1.5 group-hover:translate-y-1.5"></div>
-              <div className="absolute inset-0 bg-gradient-to-tr from-primary to-purple-600 border-2 border-black flex items-center justify-center text-white">
+              <div className="absolute inset-0 bg-black dark:bg-zinc-200 translate-x-1 translate-y-1 transition-transform group-hover:translate-x-1.5 group-hover:translate-y-1.5"></div>
+              <div className="absolute inset-0 bg-gradient-to-tr from-primary to-purple-600 border-2 border-border flex items-center justify-center text-white">
                 <Heart className="w-5 h-5 fill-current" />
               </div>
             </div>
@@ -127,7 +127,7 @@ export default function AuthPage({
 
         <main className="flex-1 flex items-center justify-center pb-12">
           <div className="w-full max-w-md">
-            <BrutalCard className="bg-white p-8 md:p-10 border-2 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+            <BrutalCard className="p-8 md:p-10 shadow-[8px_8px_0px_0px_hsl(var(--border))]">
               <div className="text-center mb-8">
                 <h1 className="text-3xl font-display font-black mb-2">
                   {mode === "login" ? "Welcome Back" : "Join the Waitlist"}
@@ -151,7 +151,7 @@ export default function AuthPage({
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="border-2 border-black h-12 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all"
+                      className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
                     />
                   </div>
                 )}
@@ -167,7 +167,7 @@ export default function AuthPage({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="border-2 border-black h-12 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all"
+                    className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
                   />
                 </div>
 
@@ -193,7 +193,7 @@ export default function AuthPage({
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="border-2 border-black h-12 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all"
+                    className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
                   />
                 </div>
 
@@ -204,7 +204,7 @@ export default function AuthPage({
                       id="companion-check"
                       checked={isCompanion}
                       onChange={(e) => setIsCompanion(e.target.checked)}
-                      className="w-5 h-5 border-2 border-black rounded focus:ring-primary"
+                      className="w-5 h-5 border-2 border-border rounded focus:ring-primary"
                     />
                     <Label
                       htmlFor="companion-check"
@@ -218,7 +218,7 @@ export default function AuthPage({
                 <BrutalButton
                   type="submit"
                   disabled={isLoading}
-                  className="w-full h-14 text-lg bg-black text-white hover:bg-gray-900 border-transparent shadow-[4px_4px_0px_0px_rgba(255,0,128,1)] hover:shadow-[2px_2px_0px_0px_rgba(255,0,128,1)]"
+                  className="w-full h-14 text-lg bg-black text-white dark:bg-white dark:text-black hover:bg-gray-900 dark:hover:bg-white/90 border-transparent shadow-[4px_4px_0px_0px_rgba(255,0,128,1)] hover:shadow-[2px_2px_0px_0px_rgba(255,0,128,1)]"
                 >
                   {isLoading ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
