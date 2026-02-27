@@ -225,9 +225,9 @@ export function ActiveCallInterface({
             </div>
           )}
 
-          {/* Top bar with billing */}
+          {/* Top bar with billing (only for paying user) */}
           <AnimatePresence>
-            {showControls && (
+            {showControls && ratePerMinute > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}

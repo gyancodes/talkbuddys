@@ -31,9 +31,16 @@ export class WalletService {
 
     if (existing) return existing;
 
+    // Give demo coins for testing (500 coins = 500 INR equivalent)
+    const demoCoins = 500;
     const [newWallet] = await db
       .insert(wallet)
-      .values({ userId, balance: 100, totalCredited: 100, totalDebited: 0 })
+      .values({
+        userId,
+        balance: demoCoins,
+        totalCredited: demoCoins,
+        totalDebited: 0,
+      })
       .onConflictDoNothing({ target: wallet.userId })
       .returning();
 
@@ -506,6 +513,70 @@ export class WalletService {
       return {
         transactionId: debitTx.id,
         credits: -credits,
+        newBalance: updatedWallet.balance,
+      };
+    });
+  }
+
+  // ─── Demo Coins (for testing) ────────────────────────────────────
+
+  /**
+   * Adds demo coins to a user's wallet for testing purposes.
+   * Creates a bonus transaction record.
+   */
+  static async addDemoCoins(userId: string, amount: number = 500) {
+    return await db.transaction(async (tx) => {
+      const w = await this.getOrCreateWallet(userId);
+
+      // Create bonus transaction
+      const [bonusTx] = await tx
+        .insert(walletTransaction)
+        .values({
+          walletId: w.id,
+          userId,
+          amountInr: amount / config.wallet.creditConversionRate,
+          credits: amount,
+          type: "bonus",
+          status: "success",
+          description: `Demo coins added for testing - ${amount} coins`,
+          metadata: { source: "demo", amount },
+        })
+        .returning();
+
+      // Update wallet balance
+      const [updatedWallet] = await tx
+        .update(wallet)
+        .set({
+          balance: sql`${wallet.balance} + ${amount}`,
+          totalCredited: sql`${wallet.totalCredited} + ${amount}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(wallet.id, w.id))
+        .returning();
+
+      // Sync profile.balance
+      await tx
+        .update(profile)
+        .set({
+          balance: sql`COALESCE(${profile.balance}, 0) + ${amount}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(profile.userId, userId));
+
+      logAudit("wallet_demo_coins_added", userId, {
+        transactionId: bonusTx.id,
+        credits: amount,
+        newBalance: updatedWallet.balance,
+      });
+
+      logger.info(
+        { userId, amount, newBalance: updatedWallet.balance },
+        "Demo coins added",
+      );
+
+      return {
+        transactionId: bonusTx.id,
+        credits: amount,
         newBalance: updatedWallet.balance,
       };
     });

@@ -378,7 +378,7 @@ export default function CompanionDashboard() {
         isVideoMuted={agora.isVideoMuted}
         connectionState={agora.connectionState}
         ratePerMinute={0}
-        walletBalance={999999}
+        walletBalance={0}
         onToggleAudio={agora.toggleAudio}
         onToggleVideo={agora.toggleVideo}
         onSwitchCamera={agora.switchCamera}

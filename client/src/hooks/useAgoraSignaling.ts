@@ -36,6 +36,14 @@ interface UseAgoraSignalingOptions {
   onCallCanceled?: (channelName: string) => void;
   onUserOnline?: (userId: string) => void;
   onUserOffline?: (userId: string) => void;
+  /** Called when backend ends a call due to billing (insufficient balance). */
+  onBillingEnd?: (sessionId: string) => void;
+  /** Called when backend sends a low-balance warning during a call. */
+  onBillingWarning?: (data: {
+    sessionId: string;
+    remainingBalance: number;
+    estimatedMinutesLeft: number;
+  }) => void;
 }
 
 interface UseAgoraSignalingReturn {
@@ -73,6 +81,8 @@ export function useAgoraSignaling(
     onCallCanceled,
     onUserOnline,
     onUserOffline,
+    onBillingEnd,
+    onBillingWarning,
   } = options;
   const { toast } = useToast();
   const toastRef = useRef(toast);
@@ -91,6 +101,8 @@ export function useAgoraSignaling(
     onCallCanceled,
     onUserOnline,
     onUserOffline,
+    onBillingEnd,
+    onBillingWarning,
   });
 
   useEffect(() => {
@@ -105,6 +117,8 @@ export function useAgoraSignaling(
       onCallCanceled,
       onUserOnline,
       onUserOffline,
+      onBillingEnd,
+      onBillingWarning,
     };
   }, [
     onCallInvitation,
@@ -113,6 +127,8 @@ export function useAgoraSignaling(
     onCallCanceled,
     onUserOnline,
     onUserOffline,
+    onBillingEnd,
+    onBillingWarning,
   ]);
 
   useEffect(() => {
@@ -266,6 +282,25 @@ export function useAgoraSignaling(
       }
     };
 
+    const handleBillingEnd = (payload: any) => {
+      const sessionId = payload?.sessionId || "";
+      if (!sessionId) return;
+      callbacksRef.current.onBillingEnd?.(sessionId);
+    };
+
+    const handleBillingWarning = (payload: any) => {
+      const sessionId = payload?.sessionId || "";
+      const remainingBalance = Number(payload?.remainingBalance ?? 0);
+      const estimatedMinutesLeft = Number(payload?.estimatedMinutesLeft ?? 0);
+      if (!sessionId) return;
+
+      callbacksRef.current.onBillingWarning?.({
+        sessionId,
+        remainingBalance,
+        estimatedMinutesLeft,
+      });
+    };
+
     const handlePresence = (payload: any) => {
       const presenceUserId = payload?.userId;
       const state = payload?.state;
@@ -290,6 +325,8 @@ export function useAgoraSignaling(
     wsClient.on("callAccepted", handleCallAccepted);
     wsClient.on("callDeclined", handleCallDeclined);
     wsClient.on("callEnded", handleCallEnded);
+    wsClient.on("callBillingEnd", handleBillingEnd);
+    wsClient.on("callBillingWarning", handleBillingWarning);
     wsClient.on("presence", handlePresence);
 
     connect();
@@ -302,6 +339,8 @@ export function useAgoraSignaling(
       wsClient.off("callAccepted", handleCallAccepted);
       wsClient.off("callDeclined", handleCallDeclined);
       wsClient.off("callEnded", handleCallEnded);
+      wsClient.off("callBillingEnd", handleBillingEnd);
+      wsClient.off("callBillingWarning", handleBillingWarning);
       wsClient.off("presence", handlePresence);
       disconnect();
     };

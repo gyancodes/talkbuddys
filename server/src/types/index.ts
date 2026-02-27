@@ -97,6 +97,7 @@ export type WebSocketMessageType =
   | "callTimeout"
   | "callBillingWarning"
   | "callBillingEnd"
+  | "walletBalanceUpdate"
   | "presence"
   | "error"
   | "ping"
@@ -139,12 +140,20 @@ export interface WebSocketErrorPayload {
   code?: string;
 }
 
+export interface WebSocketWalletBalanceUpdatePayload {
+  newBalance: number;
+  deducted: number;
+  sessionId: string;
+  timestamp: number;
+}
+
 export type WebSocketPayload =
   | WebSocketCallPayload
   | WebSocketCallAcceptedPayload
   | WebSocketCallEndedPayload
   | WebSocketPresencePayload
-  | WebSocketErrorPayload;
+  | WebSocketErrorPayload
+  | WebSocketWalletBalanceUpdatePayload;
 
 export interface WebSocketMessage {
   type: WebSocketMessageType;

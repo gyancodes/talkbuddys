@@ -6,6 +6,7 @@ import { UserService } from "../services/UserService.js";
 import { PresenceService } from "../services/PresenceService.js";
 import { TokenService } from "../services/TokenService.js";
 import { AgoraTokenService } from "../services/AgoraTokenService.js";
+import { WalletService } from "../services/WalletService.js";
 import { logger, logAudit, logSecurity } from "../lib/logger.js";
 import { AuthenticatedRequest } from "../types/express.js";
 import {
@@ -14,6 +15,9 @@ import {
   endSessionSchema,
   declineSessionSchema,
 } from "../validators/session.validators.js";
+import { eq } from "drizzle-orm";
+import { db } from "../lib/db.js";
+import { profile } from "../db/schema.js";
 
 const router = Router();
 
@@ -88,6 +92,38 @@ router.post(
           error: {
             code: "FORBIDDEN",
             message: "You have been blocked by this user",
+          },
+        });
+        return;
+      }
+
+      // Check wallet balance before creating call
+      // Get callee profile to determine pricing
+      const [calleeProfile] = await db
+        .select()
+        .from(profile)
+        .where(eq(profile.userId, calleeId))
+        .limit(1);
+
+      let ratePerMinute = 1; // Default: 1 coin per minute
+      if (calleeProfile) {
+        const profileRate =
+          callType === "video"
+            ? calleeProfile.priceVideo
+            : calleeProfile.priceVoice;
+        if (profileRate && profileRate > 0) {
+          ratePerMinute = profileRate;
+        }
+      }
+
+      // Check caller has sufficient balance for at least 1 minute
+      const walletBalance = await WalletService.getBalance(callerId);
+      if (walletBalance.balance < ratePerMinute) {
+        res.status(402).json({
+          success: false,
+          error: {
+            code: "PAYMENT_REQUIRED",
+            message: `Insufficient balance. Need ${ratePerMinute} coins, have ${walletBalance.balance}`,
           },
         });
         return;

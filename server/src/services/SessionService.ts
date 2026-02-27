@@ -4,6 +4,8 @@ import { db } from "../lib/db.js";
 import { callSession, profile, user } from "../db/schema.js";
 import { logger } from "../lib/logger.js";
 import { Session, SessionState, CallType } from "../types/index.js";
+import { CallBillingService } from "./CallBillingService.js";
+import { WalletService } from "./WalletService.js";
 
 export class SessionService {
   /**
@@ -49,24 +51,104 @@ export class SessionService {
   /**
    * Atomically accepts a session — only transitions from 'initiated' state.
    * Prevents race conditions from double-accept.
+   * Starts real-time billing when call becomes active.
    */
   static async acceptSession(sessionId: string): Promise<Session> {
-    const rows = await db
-      .update(callSession)
-      .set({ state: "active" })
-      .where(
-        and(eq(callSession.id, sessionId), eq(callSession.state, "initiated")),
-      )
-      .returning();
+    return await db.transaction(async (tx) => {
+      // Fetch session details first to get caller/callee info
+      const [existing] = await tx
+        .select()
+        .from(callSession)
+        .where(eq(callSession.id, sessionId))
+        .limit(1);
 
-    if (rows.length === 0) {
-      logger.warn({ sessionId }, "Session accept failed — invalid state");
-      throw new Error(
-        "Session cannot be accepted (already active, declined, or ended)",
-      );
-    }
+      if (!existing) {
+        throw new Error("Session not found");
+      }
 
-    return this.mapFromDb(rows[0]);
+      if (existing.state !== "initiated") {
+        logger.warn({ sessionId }, "Session accept failed — invalid state");
+        throw new Error(
+          "Session cannot be accepted (already active, declined, or ended)",
+        );
+      }
+
+      // Get callee profile for pricing
+      const [calleeProfile] = await tx
+        .select()
+        .from(profile)
+        .where(eq(profile.userId, existing.calleeId))
+        .limit(1);
+
+      // Calculate rate per minute
+      let ratePerMinute = 1; // Default: 1 coin per minute
+      if (calleeProfile) {
+        const profileRate =
+          existing.callType === "video"
+            ? calleeProfile.priceVideo
+            : calleeProfile.priceVoice;
+        if (profileRate && profileRate > 0) {
+          ratePerMinute = profileRate;
+        }
+      }
+
+      // Check caller has sufficient balance for at least 1 minute
+      const walletBalance = await WalletService.getBalance(existing.callerId);
+      if (walletBalance.balance < ratePerMinute) {
+        logger.warn(
+          {
+            sessionId,
+            callerId: existing.callerId,
+            balance: walletBalance.balance,
+            ratePerMinute,
+          },
+          "Insufficient balance to accept call",
+        );
+        throw new Error(
+          `Insufficient balance. Need ${ratePerMinute} coins, have ${walletBalance.balance}`,
+        );
+      }
+
+      // Update session state and set rate
+      const [updated] = await tx
+        .update(callSession)
+        .set({
+          state: "active",
+          startTime: new Date(), // Reset start time when call actually starts
+          perMinuteRate: ratePerMinute,
+        })
+        .where(
+          and(eq(callSession.id, sessionId), eq(callSession.state, "initiated")),
+        )
+        .returning();
+
+      if (!updated) {
+        throw new Error("Failed to accept session");
+      }
+
+      const session = this.mapFromDb(updated);
+
+      // Start real-time billing (outside transaction to avoid long-running tx)
+      try {
+        await CallBillingService.startBilling(
+          sessionId,
+          existing.callerId,
+          existing.calleeId,
+          ratePerMinute,
+          updated.startTime!,
+        );
+      } catch (error) {
+        logger.error({ error, sessionId }, "Failed to start billing");
+        // Rollback session acceptance if billing fails
+        await tx
+          .update(callSession)
+          .set({ state: "initiated" })
+          .where(eq(callSession.id, sessionId));
+        throw error;
+      }
+
+      return session;
+    });
   }
 
   /**
@@ -91,10 +173,15 @@ export class SessionService {
 
   /**
    * Ends a session — only transitions from 'initiated' or 'active'.
-   * Calculates call duration and cost, updates user balances.
+   * Stops real-time billing and calculates final cost.
+   * Note: Most billing happens in real-time via CallBillingService.
+   * This method stops billing and records final totals.
    */
   static async endSession(sessionId: string): Promise<Session> {
     const endTime = new Date();
+
+    // Stop real-time billing first
+    CallBillingService.stopBilling(sessionId);
 
     return await db.transaction(async (tx) => {
       // 1. Fetch current session details
@@ -121,27 +208,20 @@ export class SessionService {
         ? Math.floor((endTime.getTime() - existing.startTime.getTime()) / 1000)
         : 0;
 
-      // 3. Fetch Callee Profile for Pricing
-      const [calleeProfile] = await tx
-        .select()
-        .from(profile) // Need to import 'profile'
-        .where(eq(profile.userId, existing.calleeId))
-        .limit(1);
-
-      // Calculate cost — default to 1 coin/min if companion hasn't set pricing
+      // 3. Get total cost from billing service
+      // Note: billing is stopped before this method is called, so we check the last billed amount
       let cost = 0;
-      const minutes = Math.ceil(duration / 60);
-      let rate = 1; // Default: 1 coin per minute
-      if (calleeProfile) {
-        const profileRate =
-          existing.callType === "video"
-            ? calleeProfile.priceVideo
-            : calleeProfile.priceVoice;
-        if (profileRate && profileRate > 0) {
-          rate = profileRate;
-        }
+      let rate = existing.perMinuteRate || 1;
+
+      // Try to get billed amount from billing service (may have been stopped already)
+      const billedAmount = CallBillingService.getBilledAmount(sessionId);
+      if (billedAmount > 0) {
+        cost = billedAmount;
+      } else {
+        // Fallback: calculate from duration (for calls that never became active)
+        const minutes = Math.ceil(duration / 60);
+        cost = minutes * rate;
       }
-      cost = minutes * rate;
 
       // 4. Update Session
       const [updatedSession] = await tx
@@ -165,23 +245,8 @@ export class SessionService {
         throw new Error("Failed to end session");
       }
 
-      // 5. Update Balances (if cost > 0)
-      if (cost > 0) {
-        // Increment Callee Earnings
-        await tx
-          .update(profile)
-          .set({
-            earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${cost}`,
-            earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${cost}`,
-          })
-          .where(eq(profile.userId, existing.calleeId));
-
-        // Decrement Caller Balance
-        await tx
-          .update(profile)
-          .set({ balance: sql`${profile.balance} - ${cost}` })
-          .where(eq(profile.userId, existing.callerId));
-      }
+      // Note: Balance updates and companion earnings happen in real-time via CallBillingService
+      // This method just records the final totals
 
       return this.mapFromDb(updatedSession);
     });

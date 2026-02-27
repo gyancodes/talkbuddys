@@ -168,6 +168,37 @@ router.get("/transactions", requireAuth, async (req: any, res) => {
   }
 });
 
+// ─── POST /api/wallet/add-demo-coins ────────────────────────────
+// Adds demo coins to user's wallet for testing purposes.
+
+router.post("/add-demo-coins", requireAuth, async (req: any, res) => {
+  try {
+    const amount = req.body?.amount || 500; // Default 500 coins
+    if (typeof amount !== "number" || amount <= 0 || amount > 10000) {
+      return res.status(400).json({
+        error: "Invalid amount. Must be between 1 and 10000 coins",
+      });
+    }
+
+    const result = await WalletService.addDemoCoins(req.user.id, amount);
+
+    logAudit("demo_coins_added", req.user.id, {
+      amount,
+      newBalance: result.newBalance,
+    });
+
+    res.json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    logger.error({ error, userId: req.user?.id }, "Failed to add demo coins");
+    res.status(500).json({
+      error: error.message || "Failed to add demo coins",
+    });
+  }
+});
+
 // ─── POST /api/wallet/webhook ───────────────────────────────────
 // Receives async payment notifications from the payment gateway.
 // No auth required — validated via webhook signature.

@@ -181,6 +181,34 @@ export default function Dashboard() {
         prev.map((c) => (c.id === userId ? { ...c, isOnline: false } : c)),
       );
     },
+    onBillingWarning: ({ sessionId, estimatedMinutesLeft }) => {
+      if (!activeCall || activeCall.sessionId !== sessionId) return;
+      toast({
+        title: "Low Balance",
+        description: `~${estimatedMinutesLeft} minute(s) of call time remaining.`,
+        variant: "destructive",
+      });
+    },
+    onBillingEnd: async (sessionId: string) => {
+      // Backend ended the call due to insufficient balance
+      setActiveCall((current) => {
+        if (!current || current.sessionId !== sessionId) return current;
+        return null;
+      });
+
+      await agora.leaveChannel();
+
+      setCallingCompanion(null);
+      setCallingSessionId(null);
+
+      toast({
+        title: "Call Ended",
+        description: "Your balance has been exhausted.",
+        variant: "destructive",
+      });
+
+      api.wallet.getSummary().then(setWalletSummary).catch(console.error);
+    },
   });
 
   // ─── Auth redirect ──────────────────────────────────────────
@@ -481,8 +509,6 @@ export default function Dashboard() {
         onToggleVideo={agora.toggleVideo}
         onSwitchCamera={agora.switchCamera}
         onEndCall={handleEndCall}
-        onLowBalance={handleLowBalance}
-        onBalanceExhausted={handleBalanceExhausted}
       />
 
       {/* Calling Modal (ringing state) */}
