@@ -25,6 +25,7 @@ import pinoHttp from "pino-http";
 
 const startupBootStartedAt = Date.now();
 const app = express();
+app.set("trust proxy", true);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

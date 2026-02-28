@@ -40,6 +40,10 @@ export const auth = betterAuth({
       enabled: true,
       maxAge: 5 * 60, // 5 minutes
     },
+    cookie: {
+      sameSite: config.nodeEnv === "production" ? "none" : "lax",
+      secure: config.nodeEnv === "production",
+    },
   },
   databaseHooks: {
     user: {
