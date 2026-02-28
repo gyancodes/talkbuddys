@@ -44,6 +44,12 @@ interface UseAgoraSignalingOptions {
     remainingBalance: number;
     estimatedMinutesLeft: number;
   }) => void;
+  /** Called when backend sends a real-time balance update. */
+  onBalanceUpdate?: (data: {
+    newBalance: number;
+    deducted: number;
+    sessionId: string;
+  }) => void;
 }
 
 interface UseAgoraSignalingReturn {
@@ -83,6 +89,7 @@ export function useAgoraSignaling(
     onUserOffline,
     onBillingEnd,
     onBillingWarning,
+    onBalanceUpdate,
   } = options;
   const { toast } = useToast();
   const toastRef = useRef(toast);
@@ -103,6 +110,7 @@ export function useAgoraSignaling(
     onUserOffline,
     onBillingEnd,
     onBillingWarning,
+    onBalanceUpdate,
   });
 
   useEffect(() => {
@@ -119,6 +127,7 @@ export function useAgoraSignaling(
       onUserOffline,
       onBillingEnd,
       onBillingWarning,
+      onBalanceUpdate,
     };
   }, [
     onCallInvitation,
@@ -129,6 +138,7 @@ export function useAgoraSignaling(
     onUserOffline,
     onBillingEnd,
     onBillingWarning,
+    onBalanceUpdate,
   ]);
 
   useEffect(() => {
@@ -301,6 +311,19 @@ export function useAgoraSignaling(
       });
     };
 
+    const handleBalanceUpdate = (payload: any) => {
+      const sessionId = payload?.sessionId || "";
+      const newBalance = Number(payload?.newBalance ?? 0);
+      const deducted = Number(payload?.deducted ?? 0);
+      if (!sessionId) return;
+
+      callbacksRef.current.onBalanceUpdate?.({
+        sessionId,
+        newBalance,
+        deducted,
+      });
+    };
+
     const handlePresence = (payload: any) => {
       const presenceUserId = payload?.userId;
       const state = payload?.state;
@@ -327,6 +350,7 @@ export function useAgoraSignaling(
     wsClient.on("callEnded", handleCallEnded);
     wsClient.on("callBillingEnd", handleBillingEnd);
     wsClient.on("callBillingWarning", handleBillingWarning);
+    wsClient.on("walletBalanceUpdate", handleBalanceUpdate);
     wsClient.on("presence", handlePresence);
 
     connect();
@@ -341,6 +365,7 @@ export function useAgoraSignaling(
       wsClient.off("callEnded", handleCallEnded);
       wsClient.off("callBillingEnd", handleBillingEnd);
       wsClient.off("callBillingWarning", handleBillingWarning);
+      wsClient.off("walletBalanceUpdate", handleBalanceUpdate);
       wsClient.off("presence", handlePresence);
       disconnect();
     };

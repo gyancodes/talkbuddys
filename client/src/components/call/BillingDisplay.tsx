@@ -26,7 +26,6 @@ export function BillingDisplay({
   callType,
 }: BillingDisplayProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [currentCost, setCurrentCost] = useState(0);
   const [isLowBalance, setIsLowBalance] = useState(false);
   const lowBalanceNotifiedRef = useRef(false);
   const exhaustedNotifiedRef = useRef(false);
@@ -42,15 +41,10 @@ export function BillingDisplay({
     return () => clearInterval(interval);
   }, [isActive]);
 
-  // Calculate cost and check balance
+  // Check balance and notify
   useEffect(() => {
-    const minutes = Math.ceil(elapsedSeconds / 60);
-    const cost = minutes * ratePerMinute;
-    setCurrentCost(cost);
-
-    const remainingBalance = walletBalance - cost;
     const remainingMinutes = ratePerMinute > 0
-      ? Math.floor(remainingBalance / ratePerMinute)
+      ? Math.floor(walletBalance / ratePerMinute)
       : Infinity;
 
     // Low balance warning (< 2 minutes remaining)
@@ -61,17 +55,16 @@ export function BillingDisplay({
     }
 
     // Balance exhausted
-    if (remainingBalance <= 0 && !exhaustedNotifiedRef.current) {
+    if (walletBalance <= 0 && !exhaustedNotifiedRef.current && isActive) {
       exhaustedNotifiedRef.current = true;
       onBalanceExhausted?.();
     }
-  }, [elapsedSeconds, ratePerMinute, walletBalance, onLowBalance, onBalanceExhausted]);
+  }, [walletBalance, ratePerMinute, onLowBalance, onBalanceExhausted, isActive]);
 
   // Reset on new call
   useEffect(() => {
     if (isActive) {
       setElapsedSeconds(0);
-      setCurrentCost(0);
       setIsLowBalance(false);
       lowBalanceNotifiedRef.current = false;
       exhaustedNotifiedRef.current = false;
@@ -89,7 +82,8 @@ export function BillingDisplay({
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   }, []);
 
-  const remainingBalance = walletBalance - currentCost;
+  const billedMinutes = Math.max(1, Math.ceil(elapsedSeconds / 60));
+  const estimatedCostSoFar = billedMinutes * ratePerMinute;
 
   return (
     <div
@@ -113,7 +107,7 @@ export function BillingDisplay({
       {/* Cost */}
       <div className="flex items-center gap-1.5">
         <span className="text-xs opacity-70 capitalize">{callType}</span>
-        <span className="font-bold">₹{currentCost.toFixed(0)}</span>
+        <span className="font-bold">₹{estimatedCostSoFar.toFixed(0)}</span>
         <span className="text-xs opacity-70">@ ₹{ratePerMinute}/min</span>
       </div>
 
@@ -126,8 +120,8 @@ export function BillingDisplay({
         ) : (
           <Wallet className="w-4 h-4" />
         )}
-        <span className={cn("font-bold", remainingBalance <= 0 && "text-red-500")}>
-          ₹{Math.max(0, remainingBalance).toFixed(0)}
+        <span className={cn("font-bold", walletBalance <= 0 && "text-red-500")}>
+          ₹{Math.max(0, walletBalance).toFixed(0)}
         </span>
         <span className="text-xs opacity-70">left</span>
       </div>

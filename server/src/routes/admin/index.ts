@@ -36,7 +36,8 @@ router.get("/users", async (req, res) => {
 // GET /api/admin/users/:id — Get user detail
 router.get("/users/:id", async (req, res) => {
   try {
-    const result = await AdminService.getUserDetail(req.params.id);
+    const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const result = await AdminService.getUserDetail(idParam);
     if (!result) {
       return res.status(404).json({ error: "User not found" });
     }
@@ -54,7 +55,8 @@ router.post(
   async (req, res) => {
     try {
       const adminId = (req as any).user.id;
-      await AdminService.banUser(req.params.id, adminId, req.body.reason);
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      await AdminService.banUser(idParam, adminId, req.body.reason);
       res.json({ success: true });
     } catch (error) {
       logger.error({ error }, "Failed to ban user");
@@ -70,7 +72,8 @@ router.post(
   async (req, res) => {
     try {
       const adminId = (req as any).user.id;
-      await AdminService.unbanUser(req.params.id, adminId);
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      await AdminService.unbanUser(idParam, adminId);
       res.json({ success: true });
     } catch (error) {
       logger.error({ error }, "Failed to unban user");
@@ -86,7 +89,8 @@ router.post(
   async (req, res) => {
     try {
       const adminId = (req as any).user.id;
-      await AdminService.suspendUser(req.params.id, adminId, req.body.reason);
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      await AdminService.suspendUser(idParam, adminId, req.body.reason);
       res.json({ success: true });
     } catch (error) {
       logger.error({ error }, "Failed to suspend user");
@@ -106,7 +110,8 @@ router.put(
       if (!["user", "companion", "admin"].includes(role)) {
         return res.status(400).json({ error: "Invalid role" });
       }
-      await AdminService.assignRole(req.params.id, adminId, role);
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      await AdminService.assignRole(idParam, adminId, role);
       res.json({ success: true });
     } catch (error) {
       logger.error({ error }, "Failed to assign role");
@@ -118,7 +123,8 @@ router.put(
 // GET /api/admin/users/:id/activity — Get user activity log
 router.get("/users/:id/activity", async (req, res) => {
   try {
-    const logs = await AdminService.getAuditLogs(50, 0, req.params.id);
+    const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const logs = await AdminService.getAuditLogs(50, 0, idParam);
     res.json(logs);
   } catch (error) {
     logger.error({ error }, "Failed to get activity log");
@@ -151,9 +157,10 @@ router.get("/companions", async (req, res) => {
 // GET /api/admin/companions/:id — Get companion detail with metrics
 router.get("/companions/:id", async (req, res) => {
   try {
+    const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     const [detail, metrics] = await Promise.all([
-      AdminService.getUserDetail(req.params.id),
-      AdminService.getCompanionMetrics(req.params.id),
+      AdminService.getUserDetail(idParam),
+      AdminService.getCompanionMetrics(idParam),
     ]);
     if (!detail) {
       return res.status(404).json({ error: "Companion not found" });
@@ -168,7 +175,8 @@ router.get("/companions/:id", async (req, res) => {
 // GET /api/admin/companions/:id/metrics — Get companion performance metrics
 router.get("/companions/:id/metrics", async (req, res) => {
   try {
-    const metrics = await AdminService.getCompanionMetrics(req.params.id);
+    const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const metrics = await AdminService.getCompanionMetrics(idParam);
     res.json(metrics);
   } catch (error) {
     logger.error({ error }, "Failed to get companion metrics");
@@ -238,7 +246,8 @@ router.post(
   async (req, res) => {
     try {
       const adminId = (req as any).user.id;
-      await AdminService.processPayout(req.params.id, adminId);
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      await AdminService.processPayout(idParam, adminId);
       res.json({ success: true });
     } catch (error) {
       logger.error({ error }, "Failed to process payout");
@@ -277,7 +286,7 @@ router.post(
         return res.status(400).json({ error: "Invalid status" });
       }
       await AdminService.reviewVerificationDoc(
-        req.params.id,
+        Array.isArray(req.params.id) ? req.params.id[0] : req.params.id,
         adminId,
         status,
         notes,
@@ -294,7 +303,7 @@ router.post(
 router.get("/verification/history/:userId", async (req, res) => {
   try {
     const history = await AdminService.getVerificationHistory(
-      req.params.userId,
+      Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId,
     );
     res.json(history);
   } catch (error) {
@@ -489,7 +498,8 @@ router.put(
   async (req, res) => {
     try {
       const adminId = (req as any).user.id;
-      await AdminService.updateSetting(req.params.key, req.body.value, adminId);
+      const keyParam = Array.isArray(req.params.key) ? req.params.key[0] : req.params.key;
+      await AdminService.updateSetting(keyParam, req.body.value, adminId);
       res.json({ success: true });
     } catch (error) {
       logger.error({ error }, "Failed to update setting");

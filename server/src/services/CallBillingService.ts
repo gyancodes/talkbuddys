@@ -179,6 +179,12 @@ export class CallBillingService {
         } as any,
       });
 
+      // If balance is now zero or below, end the call immediately
+      if (debitResult.newBalance <= 0) {
+        await this.stopBillingAndEndCall(sessionId, "balance_exhausted", 0);
+        return;
+      }
+
       // Check if balance is low (< 2 minutes remaining)
       const remainingMinutes = Math.floor(
         debitResult.newBalance / billingSession.ratePerMinute,

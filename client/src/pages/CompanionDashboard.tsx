@@ -152,6 +152,21 @@ export default function CompanionDashboard() {
     onCallCanceled: () => {
       setIncomingCall(null);
     },
+    onBillingEnd: async (sessionId: string) => {
+      // Backend ended the call due to insufficient balance
+      setActiveCall((current) => {
+        if (!current || current.sessionId !== sessionId) return current;
+        return null;
+      });
+
+      await agora.leaveChannel();
+
+      toast({
+        title: "Call Ended",
+        description: "The user's balance has been exhausted.",
+        variant: "destructive",
+      });
+    },
   });
 
   // ─── Auth redirect ──────────────────────────────────────────
@@ -379,6 +394,7 @@ export default function CompanionDashboard() {
         connectionState={agora.connectionState}
         ratePerMinute={0}
         walletBalance={0}
+        isCaller={false}
         onToggleAudio={agora.toggleAudio}
         onToggleVideo={agora.toggleVideo}
         onSwitchCamera={agora.switchCamera}

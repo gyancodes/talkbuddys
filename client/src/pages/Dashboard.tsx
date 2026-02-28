@@ -209,6 +209,9 @@ export default function Dashboard() {
 
       api.wallet.getSummary().then(setWalletSummary).catch(console.error);
     },
+    onBalanceUpdate: ({ newBalance }) => {
+      setWalletSummary((prev) => (prev ? { ...prev, balance: newBalance } : prev));
+    },
   });
 
   // ─── Auth redirect ──────────────────────────────────────────
@@ -505,10 +508,13 @@ export default function Dashboard() {
         connectionState={agora.connectionState}
         ratePerMinute={activeCall?.ratePerMinute || 0}
         walletBalance={walletSummary?.balance || 0}
+        isCaller={true}
         onToggleAudio={agora.toggleAudio}
         onToggleVideo={agora.toggleVideo}
         onSwitchCamera={agora.switchCamera}
         onEndCall={handleEndCall}
+        onLowBalance={handleLowBalance}
+        onBalanceExhausted={handleBalanceExhausted}
       />
 
       {/* Calling Modal (ringing state) */}

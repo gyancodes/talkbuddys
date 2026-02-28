@@ -81,7 +81,7 @@ export class SessionService {
         .limit(1);
 
       // Calculate rate per minute
-      let ratePerMinute = 1; // Default: 1 coin per minute
+      let ratePerMinute = 9; // Default: 9 coins per minute (requested by user)
       if (calleeProfile) {
         const profileRate =
           existing.callType === "video"

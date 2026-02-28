@@ -77,19 +77,30 @@ export const auditAction = (action: string, targetType: string) => {
       if (res.statusCode >= 200 && res.statusCode < 400) {
         const adminUser = (req as any).user;
         if (adminUser) {
+          const idParam = Array.isArray((req as any).params?.id)
+            ? (req as any).params.id[0]
+            : (req as any).params?.id;
+          const userIdParam = Array.isArray((req as any).params?.userId)
+            ? (req as any).params.userId[0]
+            : (req as any).params?.userId;
+          const targetIdValue: string | null = idParam || userIdParam || null;
+          const xff = req.headers["x-forwarded-for"];
+          const ipHeader =
+            (Array.isArray(xff) ? xff[0] : xff) || undefined;
+          const ipValue = ipHeader ?? req.ip ?? "";
           db.insert(auditLog)
             .values({
               adminId: adminUser.id,
               action,
               targetType,
-              targetId: req.params.id || req.params.userId || null,
+              targetId: targetIdValue,
               details: {
                 method: req.method,
                 path: req.path,
                 body: req.body,
                 params: req.params,
               },
-              ipAddress: req.ip || req.headers["x-forwarded-for"]?.toString() || null,
+              ipAddress: ipValue,
             })
             .then(() => {
               logger.debug(

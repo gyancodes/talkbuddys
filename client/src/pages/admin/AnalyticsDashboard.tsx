@@ -213,7 +213,7 @@ export default function AnalyticsDashboard() {
                     cx="50%"
                     cy="50%"
                     outerRadius={80}
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    label={({ name, percent }) => `${name} ${(((percent ?? 0) * 100).toFixed(0))}%`}
                   >
                     {(sessionData?.durationDistribution || []).map((_: any, i: number) => (
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
@@ -242,7 +242,7 @@ export default function AnalyticsDashboard() {
                     cx="50%"
                     cy="50%"
                     outerRadius={80}
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    label={({ name, percent }) => `${name} ${(((percent ?? 0) * 100).toFixed(0))}%`}
                   >
                     {(sessionData?.callTypeDistribution || []).map((_: any, i: number) => (
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />

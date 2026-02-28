@@ -185,6 +185,7 @@ export default function AdminOverview() {
                       color: "#fff",
                       fontSize: "12px",
                     }}
+                    formatter={(value: unknown) => [`₹${Number(value ?? 0).toLocaleString()}`, "Revenue"] as any}
                   />
                   <Area
                     type="monotone"
@@ -228,7 +229,7 @@ export default function AdminOverview() {
                       color: "#fff",
                       fontSize: "12px",
                     }}
-                    formatter={(value: number) => [`₹${value.toLocaleString()}`, "Revenue"]}
+                    formatter={(value: unknown) => [`₹${Number(value ?? 0).toLocaleString()}`, "Revenue"] as any}
                   />
                   <Bar dataKey="revenue" fill="#f59e0b" radius={[4, 4, 0, 0]} />
                 </BarChart>

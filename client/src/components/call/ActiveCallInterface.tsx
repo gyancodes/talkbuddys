@@ -40,6 +40,8 @@ interface ActiveCallInterfaceProps {
   ratePerMinute: number;
   /** User wallet balance */
   walletBalance: number;
+  /** Whether the current user is the caller (paying user) */
+  isCaller?: boolean;
   /** Callbacks */
   onToggleAudio: () => void;
   onToggleVideo: () => void;
@@ -61,6 +63,7 @@ export function ActiveCallInterface({
   connectionState,
   ratePerMinute,
   walletBalance,
+  isCaller = false,
   onToggleAudio,
   onToggleVideo,
   onSwitchCamera,
@@ -227,7 +230,7 @@ export function ActiveCallInterface({
 
           {/* Top bar with billing (only for paying user) */}
           <AnimatePresence>
-            {showControls && ratePerMinute > 0 && (
+            {showControls && isCaller && ratePerMinute > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
