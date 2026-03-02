@@ -157,6 +157,37 @@ router.get("/", authMiddleware, async (req: Request, res: Response) => {
   }
 });
 
+// ─── GET RTM TOKEN ────────────────────────────────────────────
+// IMPORTANT: This must be defined BEFORE /:userId to prevent
+// Express from matching "me" as a userId parameter.
+router.get(
+  "/me/rtm-token",
+  authMiddleware,
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const token = AgoraTokenService.generateRtmToken(user.id);
+
+      res.json({
+        success: true,
+        data: {
+          token,
+          appId: config.agora.appId,
+        },
+      });
+    } catch (error) {
+      logger.error({ error }, "Generate RTM token error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to generate RTM token",
+        },
+      });
+    }
+  },
+);
+
 // ─── GET USER BY ID ────────────────────────────────────────────
 router.get("/:userId", authMiddleware, async (req: Request, res: Response) => {
   try {
@@ -210,35 +241,6 @@ router.get(
         error: {
           code: "INTERNAL_ERROR",
           message: "Failed to get user presence",
-        },
-      });
-    }
-  },
-);
-
-// ─── GET RTM TOKEN ────────────────────────────────────────────
-router.get(
-  "/me/rtm-token",
-  authMiddleware,
-  async (req: Request, res: Response) => {
-    try {
-      const { user } = req as unknown as AuthenticatedRequest;
-      const token = AgoraTokenService.generateRtmToken(user.id);
-
-      res.json({
-        success: true,
-        data: {
-          token,
-          appId: config.agora.appId,
-        },
-      });
-    } catch (error) {
-      logger.error({ error }, "Generate RTM token error");
-      res.status(500).json({
-        success: false,
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "Failed to generate RTM token",
         },
       });
     }
