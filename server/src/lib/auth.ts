@@ -43,6 +43,7 @@ export const auth = betterAuth({
     cookie: {
       sameSite: config.nodeEnv === "production" ? "none" : "lax",
       secure: config.nodeEnv === "production",
+      ...(config.auth.cookieDomain ? { domain: config.auth.cookieDomain } : {}),
     },
   },
   databaseHooks: {

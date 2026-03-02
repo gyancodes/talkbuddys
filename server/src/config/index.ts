@@ -58,6 +58,7 @@ export const config = {
   auth: {
     secret: requiredEnv("BETTER_AUTH_SECRET"),
     baseUrl: optionalEnv("BETTER_AUTH_URL", "http://localhost:3001"),
+    cookieDomain: process.env.COOKIE_DOMAIN || undefined,
   },
 
   startup: {

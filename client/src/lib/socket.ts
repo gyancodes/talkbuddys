@@ -128,12 +128,26 @@ export class WebSocketClient {
 const getWsUrl = () => {
   if (import.meta.env.VITE_WS_URL) return import.meta.env.VITE_WS_URL;
 
-  // If we are on production (talkbuddys.com), we use the dedicated api subdomain for WS
-  if (
-    typeof window !== "undefined" &&
-    window.location.hostname === "talkbuddys.com"
-  ) {
-    return "wss://api.talkbuddys.com/ws";
+  if (typeof window !== "undefined") {
+    const hostname = window.location.hostname;
+
+    // Production: talkbuddys.com or www.talkbuddys.com
+    if (hostname.endsWith("talkbuddys.com")) {
+      return "wss://api.talkbuddys.com/ws";
+    }
+
+    // Render preview/direct URLs (e.g., talkbuddys-api.onrender.com)
+    if (hostname.endsWith(".onrender.com")) {
+      return `wss://${hostname}/ws`;
+    }
+
+    // Vercel preview URLs — use the API_URL if set
+    if (hostname.endsWith(".vercel.app")) {
+      const apiUrl = import.meta.env.VITE_API_URL;
+      if (apiUrl) {
+        return apiUrl.replace(/^http/, "ws") + "/ws";
+      }
+    }
   }
 
   return "ws://localhost:3001/ws";
