@@ -316,38 +316,35 @@ export function useAgoraSignaling(
   // ─── Connect to Agora RTM ────────────────────────────────────
 
   const connect = useCallback(async () => {
-    // Return early if already connecting or connected
-    if (sharedIsConnecting || isConnected) return;
+    // Check shared and local state without adding them to dependencies if possible,
+    // but here we use the values at call-time.
+    // We check sharedIsConnecting which is a module-level variable (stable).
+    if (sharedIsConnecting) return;
 
-    // If we have a shared instance already fully connected, reuse it
-    if (sharedRtm && isConnected) return;
+    // Check current state via ref if we want to be absolutely stable,
+    // but checking isConnected here is okay as long as we don't trigger the effect.
+    // However, to fix the loop, connect MUST NOT depend on isConnected.
 
-    // Lock connection process
     sharedIsConnecting = true;
     setIsConnecting(true);
     setError(null);
 
     try {
-      // Fetch RTM token from our server
       const { token, appId: tokenAppId } = await api.user.getRtmToken();
 
-      // Create RTM client if not exists
       if (!sharedRtm) {
         sharedRtm = new AgoraRTM.RTM(tokenAppId, userId, {
           logLevel: "warn",
         });
       }
 
-      // Add event listeners (clean up previous if any)
       sharedRtm.removeEventListener("message", handleRtmMessage);
       sharedRtm.removeEventListener("presence", handlePresenceEvent);
       sharedRtm.addEventListener("message", handleRtmMessage);
       sharedRtm.addEventListener("presence", handlePresenceEvent);
 
-      // Login
       await sharedRtm.login({ token });
 
-      // Subscribe to the shared presence channel
       await sharedRtm.subscribe(PRESENCE_CHANNEL, {
         withPresence: true,
         withMessage: false,
@@ -357,28 +354,21 @@ export function useAgoraSignaling(
       setIsConnecting(false);
       sharedIsConnecting = false;
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to connect to Agora RTM";
+      const message = err instanceof Error ? err.message : "Failed to connect";
       setError(message);
       setIsConnecting(false);
       sharedIsConnecting = false;
     }
-  }, [userId, handleRtmMessage, handlePresenceEvent, isConnected]);
+  }, [userId, handleRtmMessage, handlePresenceEvent]); // Removed isConnected dependency
 
   // ─── Disconnect ───────────────────────────────────────────────
 
   const disconnect = useCallback(async () => {
     if (!sharedRtm) return;
-
     try {
       sharedRtm.removeEventListener("message", handleRtmMessage);
       sharedRtm.removeEventListener("presence", handlePresenceEvent);
-      // We don't log out immediately to allow shared usage across components
-      // Logout will happen if the component genuinely unmounts and nothing else connects
-    } catch (err) {
-      // Ignore
-    }
-
+    } catch (err) {}
     setIsConnected(false);
     setIsConnecting(false);
   }, [handleRtmMessage, handlePresenceEvent]);
@@ -388,7 +378,6 @@ export function useAgoraSignaling(
   const sendRtmMessage = useCallback(
     async (targetUserId: string, message: RTMMessage): Promise<boolean> => {
       if (!sharedRtm) return false;
-
       try {
         await sharedRtm.publish(targetUserId, JSON.stringify(message), {
           channelType: "USER",
@@ -453,9 +442,7 @@ export function useAgoraSignaling(
       await sharedRtm.presence.setState(PRESENCE_CHANNEL, "MESSAGE", {
         status: "online",
       });
-    } catch (err) {
-      // Error
-    }
+    } catch (err) {}
   }, []);
 
   const setUserOffline = useCallback(async () => {
@@ -464,26 +451,21 @@ export function useAgoraSignaling(
       await sharedRtm.presence.setState(PRESENCE_CHANNEL, "MESSAGE", {
         status: "offline",
       });
-    } catch (err) {
-      // Error
-    }
+    } catch (err) {}
   }, []);
 
-  const subscribePresenceChannel = useCallback(async (_channelName: string) => {
-    // Already subscribed to PRESENCE_CHANNEL on connect
-  }, []);
-
-  const subscribeToUserPresence = useCallback(async (_targetUserId: string) => {
-    // Presence is handled via the shared PRESENCE_CHANNEL subscription
-  }, []);
-
-  const unsubscribeFromUserPresence = useCallback(
-    async (_targetUserId: string) => {
-      // Presence is handled via the shared PRESENCE_CHANNEL subscription
-    },
+  const subscribePresenceChannel = useCallback(
+    async (_channelName: string) => {},
     [],
   );
-
+  const subscribeToUserPresence = useCallback(
+    async (_targetUserId: string) => {},
+    [],
+  );
+  const unsubscribeFromUserPresence = useCallback(
+    async (_targetUserId: string) => {},
+    [],
+  );
   const getOnlineUsers = useCallback(async (): Promise<string[]> => {
     return Array.from(onlineUsersRef.current);
   }, []);
@@ -494,16 +476,10 @@ export function useAgoraSignaling(
     if (!userId) return;
 
     let isMounted = true;
-
     const init = async () => {
-      // Small delay to ensure any previous unmount cleans up
       await new Promise((r) => setTimeout(r, 100));
       if (!isMounted) return;
-
-      // Connect to Agora RTM
       connect();
-
-      // Connect billing WS
       if (isMounted) {
         billingWs.connect();
       }
