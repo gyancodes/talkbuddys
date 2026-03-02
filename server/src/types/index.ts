@@ -99,6 +99,7 @@ export type WebSocketMessageType =
   | "callBillingEnd"
   | "walletBalanceUpdate"
   | "presence"
+  | "presenceUpdate"
   | "error"
   | "ping"
   | "pong";

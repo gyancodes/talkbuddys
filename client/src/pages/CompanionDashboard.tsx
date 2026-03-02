@@ -148,8 +148,19 @@ export default function CompanionDashboard() {
         callType: invitation.callType,
       });
     },
-    onCallCanceled: () => {
-      setIncomingCall(null);
+    onCallCanceled: async (sessionId: string) => {
+      setIncomingCall((current) =>
+        current?.sessionId === sessionId ? null : current,
+      );
+
+      if (activeCall && activeCall.sessionId === sessionId) {
+        await agora.leaveChannel();
+        setActiveCall(null);
+        toast({
+          title: "Call Ended",
+          description: "The other user ended the call.",
+        });
+      }
     },
     onBillingEnd: async (sessionId: string) => {
       // Backend ended the call due to insufficient balance

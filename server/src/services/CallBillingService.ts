@@ -1,6 +1,6 @@
-import { eq, and, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../lib/db.js";
-import { callSession, profile } from "../db/schema.js";
+import { profile } from "../db/schema.js";
 import { WalletService } from "./WalletService.js";
 import { SessionService } from "./SessionService.js";
 import { PresenceService } from "./PresenceService.js";
@@ -12,14 +12,15 @@ interface ActiveBillingSession {
   calleeId: string;
   ratePerMinute: number;
   startTime: Date;
-  lastBilledMinute: number; // Track which minute was last billed (0-indexed)
+  lastBilledAt: Date;
+  unbilledFractionalCredits: number;
   intervalId: NodeJS.Timeout;
   totalBilled: number; // Track total amount billed so far
 }
 
 /**
  * Service for real-time call billing.
- * Deducts coins from caller's wallet every minute during active calls.
+ * Deducts coins from caller's wallet during active calls on a 10s cycle.
  * Automatically ends calls when balance is insufficient.
  */
 export class CallBillingService {
@@ -56,7 +57,8 @@ export class CallBillingService {
       );
     }
 
-    // Create billing interval - deduct every 10 seconds
+    // Create billing interval - attempt deductions every 10 seconds.
+    // Charges are accumulated per-second and debited in whole credits.
     const intervalId = setInterval(async () => {
       try {
         await this.billInterval(sessionId);
@@ -77,7 +79,8 @@ export class CallBillingService {
       calleeId,
       ratePerMinute,
       startTime,
-      lastBilledMinute: -1,
+      lastBilledAt: new Date(),
+      unbilledFractionalCredits: 0,
       intervalId,
       totalBilled: 0,
     });
@@ -87,9 +90,9 @@ export class CallBillingService {
       "Started real-time 10s billing for call",
     );
 
-    // Bill the first 10-second chunk immediately
+    // Bill the first 10-second chunk immediately.
     try {
-      await this.billInterval(sessionId);
+      await this.billInterval(sessionId, 10);
       logger.info({ sessionId }, "Deducted first 10s interval");
     } catch (err) {
       logger.error({ err, sessionId }, "Failed to bill first interval");
@@ -100,7 +103,10 @@ export class CallBillingService {
    * Bills one 10-second interval for the call session.
    * Called every 10 seconds by the interval timer.
    */
-  private static async billInterval(sessionId: string): Promise<void> {
+  private static async billInterval(
+    sessionId: string,
+    forcedElapsedSeconds?: number,
+  ): Promise<void> {
     const billingSession = this.activeBillingSessions.get(sessionId);
     if (!billingSession) {
       logger.warn({ sessionId }, "Billing interval: session not found");
@@ -118,27 +124,38 @@ export class CallBillingService {
       return;
     }
 
-    // Amount to deduct for 10 seconds (1/6th of minute rate)
-    const deduction = billingSession.ratePerMinute / 6.0;
+    const now = new Date();
+    const elapsedSeconds =
+      forcedElapsedSeconds ??
+      (now.getTime() - billingSession.lastBilledAt.getTime()) / 1000;
+    if (elapsedSeconds <= 0) {
+      return;
+    }
+
+    // Accumulate fractional charges, but debit only whole credits
+    // because wallet_transaction.credits is integer-backed.
+    const pendingCharge =
+      (billingSession.ratePerMinute * elapsedSeconds) / 60 +
+      billingSession.unbilledFractionalCredits;
+    const deduction = Math.floor(pendingCharge);
+    billingSession.unbilledFractionalCredits = pendingCharge - deduction;
+    billingSession.lastBilledAt = now;
+
+    // Not enough accrued usage to charge 1 full credit yet.
+    if (deduction <= 0) {
+      return;
+    }
 
     // Check current balance before billing
     const walletBalance = await WalletService.getBalance(
       billingSession.callerId,
     );
     const currentBalance = walletBalance.balance;
+    const maxChargeableCredits = Math.max(0, Math.floor(currentBalance));
+    const chargeableCredits = Math.min(deduction, maxChargeableCredits);
+    const hasInsufficientBalance = chargeableCredits < deduction;
 
-    // If insufficient balance for even a 10s chunk, end the call
-    if (currentBalance < deduction) {
-      logger.warn(
-        {
-          sessionId,
-          callerId: billingSession.callerId,
-          balance: currentBalance,
-          deduction,
-        },
-        "Insufficient balance for next interval, ending call",
-      );
-
+    if (chargeableCredits <= 0) {
       await this.stopBillingAndEndCall(
         sessionId,
         "insufficient_balance",
@@ -148,11 +165,11 @@ export class CallBillingService {
     }
 
     try {
-      // Deduct coins for this 10s chunk
+      // Deduct coins for this interval.
       const description = `Call charge - ${billingSession.ratePerMinute} coins/min (10s interval)`;
       const debitResult = await WalletService.debitCredits(
         billingSession.callerId,
-        deduction,
+        chargeableCredits,
         description,
         {
           sessionId,
@@ -163,14 +180,14 @@ export class CallBillingService {
       );
 
       // Update total billed amount
-      billingSession.totalBilled += deduction;
+      billingSession.totalBilled += chargeableCredits;
 
-      // Update companion earnings (1/6th of rate)
+      // Update companion earnings with the actual billed amount.
       await db
         .update(profile)
         .set({
-          earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${deduction}`,
-          earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${deduction}`,
+          earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${chargeableCredits}`,
+          earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${chargeableCredits}`,
         })
         .where(eq(profile.userId, billingSession.calleeId));
 
@@ -179,15 +196,29 @@ export class CallBillingService {
         type: "walletBalanceUpdate",
         payload: {
           newBalance: debitResult.newBalance,
-          deducted: deduction,
+          deducted: chargeableCredits,
           sessionId,
           timestamp: Date.now(),
         } as any,
       });
 
-      // If balance is now zero or below, end the call immediately
-      if (debitResult.newBalance <= 0) {
-        await this.stopBillingAndEndCall(sessionId, "balance_exhausted", 0);
+      // End call if this interval couldn't be charged fully.
+      if (hasInsufficientBalance) {
+        await this.stopBillingAndEndCall(
+          sessionId,
+          "insufficient_balance",
+          debitResult.newBalance,
+        );
+        return;
+      }
+
+      // If balance is now below 1 credit, no further whole-credit billing is possible.
+      if (debitResult.newBalance < 1) {
+        await this.stopBillingAndEndCall(
+          sessionId,
+          "balance_exhausted",
+          debitResult.newBalance,
+        );
         return;
       }
 

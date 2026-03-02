@@ -167,8 +167,25 @@ export default function Dashboard() {
         variant: "destructive",
       });
     },
-    onCallCanceled: () => {
-      setIncomingCall(null);
+    onCallCanceled: async (sessionId: string) => {
+      setIncomingCall((current) =>
+        current?.sessionId === sessionId ? null : current,
+      );
+
+      if (activeCall && activeCall.sessionId === sessionId) {
+        await agora.leaveChannel();
+        setActiveCall(null);
+        setCallingCompanion(null);
+        setCallingSessionId(null);
+        toast({
+          title: "Call Ended",
+          description: "The other user ended the call.",
+        });
+        api.wallet
+          .getSummary()
+          .then(setWalletSummary)
+          .catch(() => {});
+      }
     },
     onUserOnline: (userId: string) => {
       setCompanions((prev) =>

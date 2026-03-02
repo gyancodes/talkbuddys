@@ -1,6 +1,7 @@
 /**
- * Lightweight WebSocket client — used ONLY for server-initiated billing events.
- * All other real-time features (presence, call signaling) use Agora RTM.
+ * Lightweight WebSocket client — used for server-initiated events:
+ * billing events, real-time presence updates, and call notifications.
+ * Call signaling uses Agora RTM.
  */
 export class BillingWebSocket {
   private socket: WebSocket | null = null;

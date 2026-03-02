@@ -387,6 +387,11 @@ router.post(
       });
 
       // NOTE: Call-ended notification is now sent via Agora RTM on the client side.
+      await PresenceService.notifyCallEnded(
+        sessionId,
+        session.callerId,
+        session.calleeId,
+      );
 
       // Restore presence to online
       await PresenceService.setUserPresence(session.callerId, "online");

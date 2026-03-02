@@ -122,6 +122,12 @@ router.put(
         isOnline ? "online" : "offline",
       );
 
+      // Broadcast presence change to all connected WS clients instantly
+      PresenceService.broadcastPresenceUpdate(
+        user.id,
+        isOnline ? "online" : "offline",
+      );
+
       res.json({ success: true, isOnline });
     } catch (error) {
       logger.error({ error }, "Update status error");

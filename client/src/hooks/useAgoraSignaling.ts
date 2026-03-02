@@ -77,7 +77,7 @@ interface UseAgoraSignalingOptions {
   onCallInvitation?: (invitation: CallInvitation) => void;
   onCallAccepted?: (event: CallAcceptedEvent) => void;
   onCallDeclined?: (event: CallDeclinedEvent) => void;
-  onCallCanceled?: (channelName: string) => void;
+  onCallCanceled?: (sessionId: string) => void;
   onUserOnline?: (userId: string) => void;
   onUserOffline?: (userId: string) => void;
   /** Called when backend ends a call due to billing (insufficient balance). */
@@ -518,15 +518,41 @@ export function useAgoraSignaling(
       }
     };
 
+    const handleCallEnded = (payload: any) => {
+      const sessionId = payload?.sessionId || "";
+      if (sessionId) {
+        callbacksRef.current.onCallCanceled?.(sessionId);
+      }
+    };
+
+    // ─── Real-time presence updates via WS (instant, no Agora RTM latency) ───
+    const handlePresenceUpdate = (payload: any) => {
+      const presenceUserId = payload?.userId;
+      const state = payload?.state;
+      if (!presenceUserId) return;
+
+      if (state === "online") {
+        onlineUsersRef.current.add(presenceUserId);
+        callbacksRef.current.onUserOnline?.(presenceUserId);
+      } else if (state === "offline") {
+        onlineUsersRef.current.delete(presenceUserId);
+        callbacksRef.current.onUserOffline?.(presenceUserId);
+      }
+    };
+
     billingWs.on("callBillingEnd", handleBillingEnd);
     billingWs.on("callBillingWarning", handleBillingWarning);
     billingWs.on("walletBalanceUpdate", handleBalanceUpdate);
+    billingWs.on("callEnded", handleCallEnded);
+    billingWs.on("presenceUpdate", handlePresenceUpdate);
 
     return () => {
       isMounted = false;
       billingWs.off("callBillingEnd", handleBillingEnd);
       billingWs.off("callBillingWarning", handleBillingWarning);
       billingWs.off("walletBalanceUpdate", handleBalanceUpdate);
+      billingWs.off("callEnded", handleCallEnded);
+      billingWs.off("presenceUpdate", handlePresenceUpdate);
       billingWs.disconnect();
       disconnect();
     };

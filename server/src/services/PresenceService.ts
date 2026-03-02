@@ -7,11 +7,12 @@ import { PresenceState, WebSocketMessage } from "../types/index.js";
  * PresenceService
  *
  * Manages:
- * - A lightweight WebSocket map for server-initiated billing events
+ * - A lightweight WebSocket map for server-initiated events
  * - User presence in PostgreSQL (persistent)
+ * - Real-time presence broadcasts to all connected WS clients
  *
- * Call signaling (invite, accept, decline, end) and real-time presence
- * are now handled by the Agora RTM SDK on the client side.
+ * Call signaling (invite, accept, decline, end) uses Agora RTM.
+ * Presence updates are broadcast via WS for instant delivery.
  */
 export class PresenceService {
   private static clients = new Map<string, WebSocket>();
@@ -122,6 +123,30 @@ export class PresenceService {
   }
 
   /**
+   * Notifies both users that the call ended (manual hangup or normal teardown).
+   */
+  static async notifyCallEnded(
+    sessionId: string,
+    callerId: string,
+    calleeId: string,
+    reason: string = "ended_by_user",
+  ): Promise<void> {
+    const message: WebSocketMessage = {
+      type: "callEnded" as any,
+      payload: {
+        sessionId,
+        reason,
+        timestamp: Date.now(),
+      } as any,
+    };
+
+    await Promise.all([
+      this.notifyUser(callerId, message),
+      this.notifyUser(calleeId, message),
+    ]);
+  }
+
+  /**
    * Notifies a user about real-time balance deduction during a call.
    */
   static async notifyBalanceUpdate(
@@ -139,6 +164,42 @@ export class PresenceService {
         timestamp: Date.now(),
       } as any,
     });
+  }
+
+  // ─── Presence broadcast (real-time via WS) ──────────────────
+
+  /**
+   * Broadcasts a presence update to ALL connected WebSocket clients.
+   * This ensures instant online/offline status updates on every user's
+   * dashboard without relying on Agora RTM (which has latency issues).
+   */
+  static broadcastPresenceUpdate(
+    userId: string,
+    state: "online" | "offline",
+  ): void {
+    const message = JSON.stringify({
+      type: "presenceUpdate",
+      payload: {
+        userId,
+        state,
+        timestamp: Date.now(),
+      },
+    });
+
+    let sentCount = 0;
+    for (const [clientId, ws] of this.clients.entries()) {
+      // Don't send to the user themselves
+      if (clientId === userId) continue;
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(message);
+        sentCount++;
+      }
+    }
+
+    logger.info(
+      { userId, state, sentCount },
+      "Broadcasted presence update to connected clients",
+    );
   }
 
   // ─── Utility methods ────────────────────────────────────────

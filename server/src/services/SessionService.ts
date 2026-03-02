@@ -54,7 +54,7 @@ export class SessionService {
    * Starts real-time billing when call becomes active.
    */
   static async acceptSession(sessionId: string): Promise<Session> {
-    return await db.transaction(async (tx) => {
+    const activated = await db.transaction(async (tx) => {
       // Fetch session details first to get caller/callee info
       const [existing] = await tx
         .select()
@@ -67,7 +67,7 @@ export class SessionService {
       }
 
       if (existing.state !== "initiated") {
-        logger.warn({ sessionId }, "Session accept failed — invalid state");
+        logger.warn({ sessionId }, "Session accept failed - invalid state");
         throw new Error(
           "Session cannot be accepted (already active, declined, or ended)",
         );
@@ -126,33 +126,49 @@ export class SessionService {
         throw new Error("Failed to accept session");
       }
 
-      const session = this.mapFromDb(updated);
-
-      // Start real-time billing (outside transaction to avoid long-running tx)
-      try {
-        await CallBillingService.startBilling(
-          sessionId,
-          existing.callerId,
-          existing.calleeId,
-          ratePerMinute,
-          updated.startTime!,
-        );
-      } catch (error) {
-        logger.error({ error, sessionId }, "Failed to start billing");
-        // Rollback session acceptance if billing fails
-        await tx
-          .update(callSession)
-          .set({ state: "initiated" })
-          .where(eq(callSession.id, sessionId));
-        throw error;
-      }
-
-      return session;
+      return {
+        session: this.mapFromDb(updated),
+        callerId: existing.callerId,
+        calleeId: existing.calleeId,
+        ratePerMinute,
+        startTime: updated.startTime!,
+      };
     });
+
+    // Start billing only after transaction commit so active state is visible.
+    try {
+      await CallBillingService.startBilling(
+        sessionId,
+        activated.callerId,
+        activated.calleeId,
+        activated.ratePerMinute,
+        activated.startTime,
+      );
+    } catch (error) {
+      logger.error({ error, sessionId }, "Failed to start billing");
+
+      // Compensating rollback if billing startup fails after session activation.
+      await db
+        .update(callSession)
+        .set({
+          state: "initiated",
+          endTime: null,
+          duration: null,
+          cost: null,
+          perMinuteRate: null,
+        })
+        .where(
+          and(eq(callSession.id, sessionId), eq(callSession.state, "active")),
+        );
+
+      throw error;
+    }
+
+    return activated.session;
   }
 
   /**
-   * Atomically declines a session — only transitions from 'initiated' state.
+   * Atomically declines a session - only transitions from 'initiated' state.
    */
   static async declineSession(sessionId: string): Promise<Session> {
     const rows = await db
@@ -414,3 +430,4 @@ export class SessionService {
     };
   }
 }
+

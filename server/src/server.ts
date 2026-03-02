@@ -311,8 +311,6 @@ const startServer = async () => {
         PresenceService.addClient(userId, ws);
 
         logger.info({ userId }, "Billing WebSocket connected");
-
-        // Presence broadcast is now handled by Agora RTM on the client side.
       } catch (error) {
         logger.warn({ error }, "WebSocket auth failed");
         ws.close(4001, "Unauthorized");
