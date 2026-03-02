@@ -22,7 +22,7 @@ export class BillingWebSocket {
     this.socket = new WebSocket(this.url);
 
     this.socket.onopen = () => {
-      console.log("[BillingWS] Connected");
+      // Log removed for production
       this.reconnectAttempts = 0;
       if (this.reconnectTimeout) {
         clearTimeout(this.reconnectTimeout);
@@ -38,12 +38,12 @@ export class BillingWebSocket {
         const payload = message.payload || message;
         this.emit(type, payload);
       } catch (error) {
-        console.error("[BillingWS] Failed to parse message", error);
+        // Error hidden for production
       }
     };
 
     this.socket.onclose = () => {
-      console.log("[BillingWS] Disconnected");
+      // Log removed for production
       this.socket = null;
       this.emit("disconnect", null);
       if (!this.manualClose) {
@@ -52,7 +52,7 @@ export class BillingWebSocket {
     };
 
     this.socket.onerror = (error) => {
-      console.error("[BillingWS] Error", error);
+      // Error hidden for production
       this.socket?.close();
     };
   }

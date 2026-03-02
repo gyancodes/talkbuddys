@@ -28,7 +28,6 @@ import {
   Flag,
   MoreVertical,
   CheckCircle2,
-  Coins,
   PhoneOff,
   TimerOff,
   ArrowDownLeft,
@@ -607,7 +606,7 @@ function DashboardTab({
         </div>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-6">
+      <div className="grid md:grid-cols-2 gap-6">
         {/* Stats Cards */}
         <div className="bg-white dark:bg-white/5 rounded-2xl border border-slate-100 dark:border-white/5 p-6">
           <div className="flex items-center gap-3 mb-3">
@@ -620,27 +619,6 @@ function DashboardTab({
               </p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white">
                 {totalCalls}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-white/5 rounded-2xl border border-slate-100 dark:border-white/5 p-6">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
-              <Coins className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Total Earned
-              </p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white">
-                {sessionHistory
-                  .reduce((sum, s) => sum + (s.cost || 0), 0)
-                  .toLocaleString()}
-                <span className="text-sm font-normal text-slate-400 ml-1">
-                  coins
-                </span>
               </p>
             </div>
           </div>
@@ -756,14 +734,6 @@ function DashboardTab({
                         <Clock className="w-3 h-3" />
                         {session.durationFormatted}
                       </span>
-                      {session.cost > 0 && (
-                        <>
-                          <span>•</span>
-                          <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                            <Coins className="w-3 h-3" />+{session.cost}
-                          </span>
-                        </>
-                      )}
                     </div>
                   </div>
                 </div>

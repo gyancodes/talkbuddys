@@ -118,7 +118,7 @@ export function useAgora() {
         client.on("user-published", async (user, mediaType) => {
           // Subscribe to the remote user's track
           await client.subscribe(user, mediaType);
-          console.log(`[Agora] Subscribed to ${user.uid} ${mediaType}`);
+          // Log removed for production
 
           if (mediaType === "video") {
             // Remote video track is now available
@@ -141,7 +141,7 @@ export function useAgora() {
 
         // Handle remote user unpublishing tracks
         client.on("user-unpublished", (user, mediaType) => {
-          console.log(`[Agora] User ${user.uid} unpublished ${mediaType}`);
+          // Log removed for production
           setState((prev) => ({
             ...prev,
             remoteUsers: [...client.remoteUsers],
@@ -150,7 +150,7 @@ export function useAgora() {
 
         // Handle remote user joining
         client.on("user-joined", (user) => {
-          console.log(`[Agora] User ${user.uid} joined`);
+          // Log removed for production
           setState((prev) => ({
             ...prev,
             remoteUsers: [...client.remoteUsers],
@@ -159,7 +159,7 @@ export function useAgora() {
 
         // Handle remote user leaving
         client.on("user-left", (user, reason) => {
-          console.log(`[Agora] User ${user.uid} left: ${reason}`);
+          // Log removed for production
           setState((prev) => ({
             ...prev,
             remoteUsers: client.remoteUsers.filter((u) => u.uid !== user.uid),
@@ -174,31 +174,29 @@ export function useAgora() {
             prevState: ConnectionState,
             reason?: ConnectionDisconnectedReason,
           ) => {
-            console.log(
-              `[Agora] Connection state: ${prevState} -> ${curState}, reason: ${reason}`,
-            );
+            // Log removed for production
             setState((prev) => ({
               ...prev,
               connectionState: curState,
             }));
 
             if (curState === "DISCONNECTED") {
-              console.warn("[Agora] Disconnected from channel");
+              // Log removed for production
             }
 
             if (curState === "RECONNECTING") {
-              console.warn("[Agora] Reconnecting...");
+              // Log removed for production
             }
 
             if (curState === "CONNECTED" && prevState === "RECONNECTING") {
-              console.log("[Agora] Reconnected successfully");
+              // Log removed for production
             }
           },
         );
 
         // Handle token expiry — refresh token mid-call
         client.on("token-privilege-will-expire", async () => {
-          console.log("[Agora] Token privilege will expire, refreshing...");
+          // Log removed for production
           try {
             const info = channelInfoRef.current;
             if (info) {
@@ -217,17 +215,17 @@ export function useAgora() {
               const data = await res.json();
               if (data.success && data.data.token) {
                 await client.renewToken(data.data.token);
-                console.log("[Agora] Token refreshed successfully");
+                // Log removed for production
               }
             }
           } catch (err) {
-            console.error("[Agora] Failed to refresh token:", err);
+            // Error hidden for production
           }
         });
 
         // ─── Join the channel ─────────────────────────────────────
         await client.join(appId, channelName, token, uid);
-        console.log(`[Agora] Joined channel: ${channelName} as uid: ${uid}`);
+        // Log removed for production
 
         // ─── Create local tracks ──────────────────────────────────
         let audioTrack: IMicrophoneAudioTrack | null = null;
@@ -251,7 +249,7 @@ export function useAgora() {
 
         if (tracksToPublish.length > 0) {
           await client.publish(tracksToPublish);
-          console.log("[Agora] Published local tracks");
+          // Log removed for production
         }
 
         setState((prev) => ({
@@ -266,7 +264,7 @@ export function useAgora() {
 
         return true;
       } catch (error: any) {
-        console.error("[Agora] Join channel error:", error);
+        // Error hidden for production
         setState((prev) => ({
           ...prev,
           isConnecting: false,
@@ -300,7 +298,7 @@ export function useAgora() {
       if (clientRef.current) {
         clientRef.current.removeAllListeners();
         await clientRef.current.leave();
-        console.log("[Agora] Left channel");
+        // Log removed for production
       }
 
       channelInfoRef.current = null;
@@ -317,7 +315,7 @@ export function useAgora() {
         error: null,
       });
     } catch (error: any) {
-      console.error("[Agora] Leave channel error:", error);
+      // Error hidden for production
     }
   }, []);
 
@@ -382,7 +380,7 @@ export function useAgora() {
           }));
         }
       } catch (error) {
-        console.error("[Agora] Switch camera error:", error);
+        // Error hidden for production
       }
     }
   }, []);

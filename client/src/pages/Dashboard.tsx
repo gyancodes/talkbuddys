@@ -299,8 +299,8 @@ export default function Dashboard() {
 
     fetchData();
 
-    // Polling every 10 seconds for robustness
-    const interval = setInterval(fetchData, 10000);
+    // Polling every 30 seconds as a fallback (Agora RTM handles real-time)
+    const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
   }, [session?.user?.id]);
 

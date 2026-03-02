@@ -56,19 +56,19 @@ export class CallBillingService {
       );
     }
 
-    // Create billing interval - deduct every minute
+    // Create billing interval - deduct every 10 seconds
     const intervalId = setInterval(async () => {
       try {
-        await this.billMinute(sessionId);
+        await this.billInterval(sessionId);
       } catch (error) {
         logger.error(
           { error, sessionId },
-          "Error during minute billing, stopping billing",
+          "Error during interval billing, stopping billing",
         );
         // Stop billing on error
         await this.stopBillingAndEndCall(sessionId, "billing_error");
       }
-    }, 60000); // Every 60 seconds
+    }, 10000); // Every 10 seconds
 
     // Store active billing session
     this.activeBillingSessions.set(sessionId, {
@@ -77,34 +77,33 @@ export class CallBillingService {
       calleeId,
       ratePerMinute,
       startTime,
-      lastBilledMinute: -1, // Will be incremented to 0 on first billing
+      lastBilledMinute: -1,
       intervalId,
       totalBilled: 0,
     });
 
     logger.info(
       { sessionId, callerId, calleeId, ratePerMinute },
-      "Started real-time billing for call",
+      "Started real-time 10s billing for call",
     );
 
-    // Bill the first minute immediately (pro-rated)
-    // This ensures payment happens right away, not after 1 minute
+    // Bill the first 10-second chunk immediately
     try {
-      await this.billMinute(sessionId);
-      logger.info({ sessionId }, "Deducted first pro-rated minute");
+      await this.billInterval(sessionId);
+      logger.info({ sessionId }, "Deducted first 10s interval");
     } catch (err) {
-      logger.error({ err, sessionId }, "Failed to bill first minute");
+      logger.error({ err, sessionId }, "Failed to bill first interval");
     }
   }
 
   /**
-   * Bills one minute for the call session.
-   * Called every 60 seconds by the interval timer.
+   * Bills one 10-second interval for the call session.
+   * Called every 10 seconds by the interval timer.
    */
-  private static async billMinute(sessionId: string): Promise<void> {
+  private static async billInterval(sessionId: string): Promise<void> {
     const billingSession = this.activeBillingSessions.get(sessionId);
     if (!billingSession) {
-      logger.warn({ sessionId }, "Billing session not found");
+      logger.warn({ sessionId }, "Billing interval: session not found");
       return;
     }
 
@@ -113,15 +112,14 @@ export class CallBillingService {
     if (!session || session.state !== "active") {
       logger.info(
         { sessionId, state: session?.state },
-        "Session no longer active, stopping billing",
+        "Session no longer active, stopping interval billing",
       );
       this.stopBilling(sessionId);
       return;
     }
 
-    // Increment minute counter
-    billingSession.lastBilledMinute += 1;
-    const currentMinute = billingSession.lastBilledMinute;
+    // Amount to deduct for 10 seconds (1/6th of minute rate)
+    const deduction = billingSession.ratePerMinute / 6.0;
 
     // Check current balance before billing
     const walletBalance = await WalletService.getBalance(
@@ -129,16 +127,16 @@ export class CallBillingService {
     );
     const currentBalance = walletBalance.balance;
 
-    // If insufficient balance, end the call
-    if (currentBalance < billingSession.ratePerMinute) {
+    // If insufficient balance for even a 10s chunk, end the call
+    if (currentBalance < deduction) {
       logger.warn(
         {
           sessionId,
           callerId: billingSession.callerId,
           balance: currentBalance,
-          ratePerMinute: billingSession.ratePerMinute,
+          deduction,
         },
-        "Insufficient balance during call, ending call",
+        "Insufficient balance for next interval, ending call",
       );
 
       await this.stopBillingAndEndCall(
@@ -150,28 +148,29 @@ export class CallBillingService {
     }
 
     try {
-      // Deduct coins for this minute
+      // Deduct coins for this 10s chunk
+      const description = `Call charge - ${billingSession.ratePerMinute} coins/min (10s interval)`;
       const debitResult = await WalletService.debitCredits(
         billingSession.callerId,
-        billingSession.ratePerMinute,
-        `Call charge - ${billingSession.ratePerMinute} coins/min (minute ${currentMinute + 1})`,
+        deduction,
+        description,
         {
           sessionId,
           calleeId: billingSession.calleeId,
-          minute: currentMinute + 1,
+          interval: "10s",
           callType: session.callType,
         },
       );
 
       // Update total billed amount
-      billingSession.totalBilled += billingSession.ratePerMinute;
+      billingSession.totalBilled += deduction;
 
-      // Update companion earnings
+      // Update companion earnings (1/6th of rate)
       await db
         .update(profile)
         .set({
-          earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${billingSession.ratePerMinute}`,
-          earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${billingSession.ratePerMinute}`,
+          earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${deduction}`,
+          earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${deduction}`,
         })
         .where(eq(profile.userId, billingSession.calleeId));
 
@@ -180,7 +179,7 @@ export class CallBillingService {
         type: "walletBalanceUpdate",
         payload: {
           newBalance: debitResult.newBalance,
-          deducted: billingSession.ratePerMinute,
+          deducted: deduction,
           sessionId,
           timestamp: Date.now(),
         } as any,
@@ -204,22 +203,10 @@ export class CallBillingService {
           remainingMinutes,
         );
       }
-
-      logger.info(
-        {
-          sessionId,
-          callerId: billingSession.callerId,
-          minute: currentMinute + 1,
-          deducted: billingSession.ratePerMinute,
-          newBalance: debitResult.newBalance,
-        },
-        "Billed minute for call",
-      );
     } catch (error) {
-      // If debit fails (e.g., insufficient balance race condition), end call
       logger.error(
         { error, sessionId, callerId: billingSession.callerId },
-        "Failed to debit credits, ending call",
+        "Failed to debit interval credits, ending call",
       );
       await this.stopBillingAndEndCall(sessionId, "debit_failed");
       throw error;
