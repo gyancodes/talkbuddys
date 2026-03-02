@@ -1,9 +1,9 @@
 /**
  * useAgora Hook — Agora Video SDK for Web Integration
- * 
+ *
  * Follows the official Agora documentation:
  * https://docs.agora.io/en/video-calling/get-started/get-started-sdk?platform=web
- * 
+ *
  * Implements:
  * - createClient() with mode "rtc" and codec "vp8"
  * - join() with appId, channel, token, uid
@@ -42,7 +42,11 @@ export interface AgoraCallState {
   error: string | null;
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (typeof window !== "undefined"
+    ? window.location.origin
+    : "http://localhost:3001");
 
 export function useAgora() {
   const clientRef = useRef<IAgoraRTCClient | null>(null);
@@ -85,7 +89,7 @@ export function useAgora() {
 
   /**
    * Join an Agora channel with the provided credentials.
-   * 
+   *
    * Per Agora docs:
    * 1. client.join(appId, channel, token, uid)
    * 2. AgoraRTC.createMicrophoneAudioTrack()
@@ -198,15 +202,18 @@ export function useAgora() {
           try {
             const info = channelInfoRef.current;
             if (info) {
-              const res = await fetch(`${API_BASE}/api/sessions/refresh-token`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "include",
-                body: JSON.stringify({
-                  channelName: info.channelName,
-                  uid: info.uid,
-                }),
-              });
+              const res = await fetch(
+                `${API_BASE}/api/sessions/refresh-token`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  credentials: "include",
+                  body: JSON.stringify({
+                    channelName: info.channelName,
+                    uid: info.uid,
+                  }),
+                },
+              );
               const data = await res.json();
               if (data.success && data.data.token) {
                 await client.renewToken(data.data.token);
@@ -237,10 +244,11 @@ export function useAgora() {
         }
 
         // ─── Publish local tracks ─────────────────────────────────
-        const tracksToPublish = [audioTrack, videoTrack].filter(
-          Boolean,
-        ) as (IMicrophoneAudioTrack | ICameraVideoTrack)[];
-        
+        const tracksToPublish = [audioTrack, videoTrack].filter(Boolean) as (
+          | IMicrophoneAudioTrack
+          | ICameraVideoTrack
+        )[];
+
         if (tracksToPublish.length > 0) {
           await client.publish(tracksToPublish);
           console.log("[Agora] Published local tracks");

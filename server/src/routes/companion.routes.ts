@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, sql, or } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { db } from "../lib/db.js";
 import { profile, user } from "../db/schema.js";
@@ -37,17 +37,8 @@ router.get("/", async (req, res) => {
       conditions.push(sql`${profile.priceVoice} <= ${Number(maxPrice)}`);
     }
 
-    // Show companions: users with companion role, OR any user who has set prices,
-    // OR any online user with a profile (for newly registered companions)
-    // This ensures companions are visible even before they set up pricing
-    conditions.push(
-      or(
-        eq(user.role, "companion"),
-        sql`${profile.priceVoice} > 0`,
-        sql`${profile.priceVideo} > 0`,
-        eq(profile.isOnline, true),
-      )!,
-    );
+    // Only show users with the "companion" role
+    conditions.push(eq(user.role, "companion"));
 
     const companions = await db
       .select({
