@@ -62,6 +62,8 @@ export const auth = betterAuth({
                   verificationStatus: "approved",
                   presenceState: "offline",
                   isOnline: false,
+                  priceVoice: 10,
+                  priceVideo: 15,
                 })
                 .onConflictDoUpdate({
                   target: schema.profile.userId,

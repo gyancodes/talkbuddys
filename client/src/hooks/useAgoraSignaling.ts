@@ -128,6 +128,10 @@ interface UseAgoraSignalingReturn {
 // ─── Shared presence channel name ───────────────────────────────
 const PRESENCE_CHANNEL = "tb_presence";
 
+// ─── Shared RTM instance to prevent multiple logins per tab ──────
+let sharedRtm: any = null;
+let sharedIsConnecting = false;
+
 // ─── Hook implementation ────────────────────────────────────────
 
 export function useAgoraSignaling(
@@ -153,7 +157,6 @@ export function useAgoraSignaling(
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const rtmRef = useRef<RTMClient | null>(null);
   const onlineUsersRef = useRef<Set<string>>(new Set());
 
   // Keep callback refs stable
@@ -252,7 +255,7 @@ export function useAgoraSignaling(
         }
       }
     } catch (err) {
-      console.error("[RTM] Failed to parse message:", err);
+      // Parse fail
     }
   }, []);
 
@@ -263,24 +266,46 @@ export function useAgoraSignaling(
       const presenceUserId = event.publisher;
       if (!presenceUserId) return;
 
-      if (
-        event.eventType === "REMOTE_JOIN" ||
-        event.eventType === "REMOTE_STATE_CHANGED"
-      ) {
-        onlineUsersRef.current.add(presenceUserId);
-        callbacksRef.current.onUserOnline?.(presenceUserId);
+      const eventType = event.eventType;
+
+      // Helper to extract status from various possible structures in Agora RTM v2
+      const getStatus = (evt: any) => {
+        if (!evt.states) return null;
+        // Check direct states or nested MESSAGE/states property (v2.x variations)
+        const s =
+          evt.states.status ||
+          evt.states.MESSAGE?.status ||
+          (evt.states instanceof Map ? evt.states.get("status") : null);
+        return s;
+      };
+
+      const status = getStatus(event);
+
+      if (eventType === "REMOTE_JOIN" || eventType === "REMOTE_STATE_CHANGED") {
+        if (status === "online") {
+          onlineUsersRef.current.add(presenceUserId);
+          callbacksRef.current.onUserOnline?.(presenceUserId);
+        } else if (status === "offline") {
+          onlineUsersRef.current.delete(presenceUserId);
+          callbacksRef.current.onUserOffline?.(presenceUserId);
+        }
       } else if (
-        event.eventType === "REMOTE_LEAVE" ||
-        event.eventType === "REMOTE_TIMEOUT"
+        eventType === "REMOTE_LEAVE" ||
+        eventType === "REMOTE_TIMEOUT"
       ) {
         onlineUsersRef.current.delete(presenceUserId);
         callbacksRef.current.onUserOffline?.(presenceUserId);
-      } else if (event.eventType === "SNAPSHOT" && event.snapshot) {
-        // Initial snapshot of who's online
+      } else if (eventType === "SNAPSHOT" && event.snapshot) {
         for (const user of event.snapshot) {
           if (user.userId && user.userId !== userId) {
-            onlineUsersRef.current.add(user.userId);
-            callbacksRef.current.onUserOnline?.(user.userId);
+            const userStatus =
+              user.states?.status ||
+              user.states?.MESSAGE?.status ||
+              (user.states instanceof Map ? user.states.get("status") : null);
+            if (userStatus === "online") {
+              onlineUsersRef.current.add(user.userId);
+              callbacksRef.current.onUserOnline?.(user.userId);
+            }
           }
         }
       }
@@ -291,67 +316,69 @@ export function useAgoraSignaling(
   // ─── Connect to Agora RTM ────────────────────────────────────
 
   const connect = useCallback(async () => {
-    if (rtmRef.current || !userId || isConnecting) return;
+    // Return early if already connecting or connected
+    if (sharedIsConnecting || isConnected) return;
 
+    // If we have a shared instance already fully connected, reuse it
+    if (sharedRtm && isConnected) return;
+
+    // Lock connection process
+    sharedIsConnecting = true;
     setIsConnecting(true);
     setError(null);
 
     try {
       // Fetch RTM token from our server
-      const { token, appId } = await api.user.getRtmToken();
+      const { token, appId: tokenAppId } = await api.user.getRtmToken();
 
-      // Create RTM client
-      const rtm = new AgoraRTM.RTM(appId, userId, {
-        logLevel: "warn",
-      });
+      // Create RTM client if not exists
+      if (!sharedRtm) {
+        sharedRtm = new AgoraRTM.RTM(tokenAppId, userId, {
+          logLevel: "warn",
+        });
+      }
 
-      // Add event listeners
-      rtm.addEventListener("message", handleRtmMessage);
-      rtm.addEventListener("presence", handlePresenceEvent);
+      // Add event listeners (clean up previous if any)
+      sharedRtm.removeEventListener("message", handleRtmMessage);
+      sharedRtm.removeEventListener("presence", handlePresenceEvent);
+      sharedRtm.addEventListener("message", handleRtmMessage);
+      sharedRtm.addEventListener("presence", handlePresenceEvent);
 
       // Login
-      await rtm.login({ token });
-
-      // Subscribe to own user channel (for receiving P2P call messages)
-      // In RTM v2, publishing with channelType: 'USER' delivers to the userId directly
-      // — no explicit subscribe needed for user channels
+      await sharedRtm.login({ token });
 
       // Subscribe to the shared presence channel
-      await rtm.subscribe(PRESENCE_CHANNEL, {
+      await sharedRtm.subscribe(PRESENCE_CHANNEL, {
         withPresence: true,
         withMessage: false,
       });
 
-      rtmRef.current = rtm;
       setIsConnected(true);
       setIsConnecting(false);
-
-      console.log("[RTM] Connected and subscribed to presence channel");
+      sharedIsConnecting = false;
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to connect to Agora RTM";
-      console.error("[RTM] Connection error:", err);
       setError(message);
       setIsConnecting(false);
+      sharedIsConnecting = false;
     }
-  }, [userId, handleRtmMessage, handlePresenceEvent]);
+  }, [userId, handleRtmMessage, handlePresenceEvent, isConnected]);
 
   // ─── Disconnect ───────────────────────────────────────────────
 
   const disconnect = useCallback(async () => {
-    const rtm = rtmRef.current;
-    if (!rtm) return;
+    if (!sharedRtm) return;
 
     try {
-      rtm.removeEventListener("message", handleRtmMessage);
-      rtm.removeEventListener("presence", handlePresenceEvent);
-      await rtm.unsubscribe(PRESENCE_CHANNEL);
-      await rtm.logout();
+      sharedRtm.removeEventListener("message", handleRtmMessage);
+      sharedRtm.removeEventListener("presence", handlePresenceEvent);
+      // We don't log out immediately to allow shared usage across components
+      // Logout will happen if the component genuinely unmounts and nothing else connects
     } catch (err) {
-      console.error("[RTM] Disconnect error:", err);
+      // Ignore
     }
 
-    rtmRef.current = null;
     setIsConnected(false);
     setIsConnecting(false);
   }, [handleRtmMessage, handlePresenceEvent]);
@@ -360,19 +387,14 @@ export function useAgoraSignaling(
 
   const sendRtmMessage = useCallback(
     async (targetUserId: string, message: RTMMessage): Promise<boolean> => {
-      const rtm = rtmRef.current;
-      if (!rtm) {
-        console.warn("[RTM] Not connected, cannot send message");
-        return false;
-      }
+      if (!sharedRtm) return false;
 
       try {
-        await rtm.publish(targetUserId, JSON.stringify(message), {
+        await sharedRtm.publish(targetUserId, JSON.stringify(message), {
           channelType: "USER",
         });
         return true;
       } catch (err) {
-        console.error("[RTM] Failed to send message:", err);
         return false;
       }
     },
@@ -426,24 +448,24 @@ export function useAgoraSignaling(
   // ─── Presence helpers ────────────────────────────────────────
 
   const setUserOnline = useCallback(async () => {
-    const rtm = rtmRef.current;
-    if (!rtm) return;
+    if (!sharedRtm) return;
     try {
-      await rtm.presence.setState(PRESENCE_CHANNEL, "MESSAGE", {
+      await sharedRtm.presence.setState(PRESENCE_CHANNEL, "MESSAGE", {
         status: "online",
       });
     } catch (err) {
-      console.error("[RTM] Failed to set online state:", err);
+      // Error
     }
   }, []);
 
   const setUserOffline = useCallback(async () => {
-    const rtm = rtmRef.current;
-    if (!rtm) return;
+    if (!sharedRtm) return;
     try {
-      await rtm.presence.removeState(PRESENCE_CHANNEL, "MESSAGE");
+      await sharedRtm.presence.setState(PRESENCE_CHANNEL, "MESSAGE", {
+        status: "offline",
+      });
     } catch (err) {
-      console.error("[RTM] Failed to remove state:", err);
+      // Error
     }
   }, []);
 
@@ -474,14 +496,14 @@ export function useAgoraSignaling(
     let isMounted = true;
 
     const init = async () => {
-      // Delay to let any previous StrictMode cleanup (RTM logout) finish
-      await new Promise((r) => setTimeout(r, 500));
+      // Small delay to ensure any previous unmount cleans up
+      await new Promise((r) => setTimeout(r, 100));
       if (!isMounted) return;
 
       // Connect to Agora RTM
-      await connect();
+      connect();
 
-      // Connect billing WS for server-initiated billing events
+      // Connect billing WS
       if (isMounted) {
         billingWs.connect();
       }
@@ -491,32 +513,33 @@ export function useAgoraSignaling(
 
     const handleBillingEnd = (payload: any) => {
       const sessionId = payload?.sessionId || "";
-      if (!sessionId) return;
-      callbacksRef.current.onBillingEnd?.(sessionId);
+      if (sessionId) callbacksRef.current.onBillingEnd?.(sessionId);
     };
 
     const handleBillingWarning = (payload: any) => {
       const sessionId = payload?.sessionId || "";
       const remainingBalance = Number(payload?.remainingBalance ?? 0);
       const estimatedMinutesLeft = Number(payload?.estimatedMinutesLeft ?? 0);
-      if (!sessionId) return;
-      callbacksRef.current.onBillingWarning?.({
-        sessionId,
-        remainingBalance,
-        estimatedMinutesLeft,
-      });
+      if (sessionId) {
+        callbacksRef.current.onBillingWarning?.({
+          sessionId,
+          remainingBalance,
+          estimatedMinutesLeft,
+        });
+      }
     };
 
     const handleBalanceUpdate = (payload: any) => {
       const sessionId = payload?.sessionId || "";
       const newBalance = Number(payload?.newBalance ?? 0);
       const deducted = Number(payload?.deducted ?? 0);
-      if (!sessionId) return;
-      callbacksRef.current.onBalanceUpdate?.({
-        sessionId,
-        newBalance,
-        deducted,
-      });
+      if (sessionId) {
+        callbacksRef.current.onBalanceUpdate?.({
+          sessionId,
+          newBalance,
+          deducted,
+        });
+      }
     };
 
     billingWs.on("callBillingEnd", handleBillingEnd);

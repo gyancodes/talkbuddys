@@ -11,7 +11,11 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { BillingDisplay } from "./BillingDisplay";
-import type { IAgoraRTCRemoteUser, ICameraVideoTrack, IMicrophoneAudioTrack } from "agora-rtc-sdk-ng";
+import type {
+  IAgoraRTCRemoteUser,
+  ICameraVideoTrack,
+  IMicrophoneAudioTrack,
+} from "agora-rtc-sdk-ng";
 
 interface ActiveCallInterfaceProps {
   /** Whether the call is active */
@@ -89,7 +93,11 @@ export function ActiveCallInterface({
   // Play remote video track
   useEffect(() => {
     const remoteUser = remoteUsers[0];
-    if (remoteUser?.videoTrack && remoteVideoRef.current && callType === "video") {
+    if (
+      remoteUser?.videoTrack &&
+      remoteVideoRef.current &&
+      callType === "video"
+    ) {
       remoteUser.videoTrack.play(remoteVideoRef.current);
     }
     return () => {
@@ -203,7 +211,9 @@ export function ActiveCallInterface({
               </motion.div>
               <h2 className="text-2xl font-bold mb-2">{remoteName}</h2>
               <p className="text-gray-400">
-                {remoteUsers.length > 0 ? "Voice call connected" : "Connecting..."}
+                {remoteUsers.length > 0
+                  ? "Voice call connected"
+                  : "Connecting..."}
               </p>
 
               {/* Audio visualization placeholder */}
@@ -230,7 +240,7 @@ export function ActiveCallInterface({
 
           {/* Top bar with billing (only for paying user) */}
           <AnimatePresence>
-            {showControls && isCaller && ratePerMinute > 0 && (
+            {showControls && ratePerMinute > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -244,6 +254,7 @@ export function ActiveCallInterface({
                   callType={callType}
                   onLowBalance={onLowBalance}
                   onBalanceExhausted={onBalanceExhausted}
+                  hideCoins={!isCaller}
                 />
               </motion.div>
             )}

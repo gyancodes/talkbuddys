@@ -149,7 +149,6 @@ export default function Dashboard() {
           event.callType || callingType,
         );
       } catch (err) {
-        console.error("Failed to join accepted call:", err);
         toast({
           title: "Error",
           description: "Failed to join call",
@@ -207,7 +206,10 @@ export default function Dashboard() {
         variant: "destructive",
       });
 
-      api.wallet.getSummary().then(setWalletSummary).catch(console.error);
+      api.wallet
+        .getSummary()
+        .then(setWalletSummary)
+        .catch(() => {});
     },
     onBalanceUpdate: ({ newBalance }) => {
       setWalletSummary((prev) =>
@@ -256,72 +258,51 @@ export default function Dashboard() {
     });
   };
 
-  // ─── Fetch wallet ───────────────────────────────────────────
+  // ─── Fetch wallet and companions (with polling) ───────────────
   useEffect(() => {
-    if (session?.user) {
-      api.wallet.getSummary().then(setWalletSummary).catch(console.error);
-    }
-  }, [session]);
+    if (!session?.user?.id) return;
 
-  // ─── Fetch companions ───────────────────────────────────────
-  const fetchCompanions = useCallback(async () => {
-    try {
-      setIsLoadingCompanions(true);
-      // Fetch all companions (both online and offline) so offline ones show grayed out
-      const data = await api.companions.search({});
-      const rawList = data.companions || data || [];
-      const companionList: Companion[] = rawList
-        .map((c: Record<string, unknown>) => ({
-          id: c.id as string,
-          name: c.name as string,
-          avatar: (c.avatar || c.image) as string | undefined,
-          bio: c.bio as string | undefined,
-          tags: c.tags as string[] | undefined,
-          languages: c.languages as string[] | undefined,
-          priceVoice: c.priceVoice as number | undefined,
-          priceVideo: c.priceVideo as number | undefined,
-          priceChat: (c.priceChat as number) || 0,
-          rating: c.rating as number | undefined,
-          reviewCount: c.reviewCount as number | undefined,
-          isOnline: c.isOnline as boolean | undefined,
-          verified: c.verified as boolean | undefined,
-        }))
-        // Exclude the current user from the companion list
-        .filter((c: Companion) => c.id !== session?.user?.id);
-      setCompanions(companionList);
-    } catch (err) {
-      console.error("Failed to fetch companions:", err);
-    } finally {
-      setIsLoadingCompanions(false);
-    }
-  }, [session]);
+    const fetchData = async () => {
+      try {
+        const [compRes, walletRes] = await Promise.all([
+          api.companions.search({}),
+          api.wallet.getSummary(),
+        ]);
 
-  useEffect(() => {
-    if (session?.user) {
-      fetchCompanions();
-    }
-  }, [session, fetchCompanions]);
+        // Handle both possible response formats for companions
+        const rawList = compRes.companions || compRes || [];
+        const companionList: Companion[] = rawList
+          .map((c: Record<string, unknown>) => ({
+            id: c.id as string,
+            name: c.name as string,
+            avatar: (c.avatar || c.image) as string | undefined,
+            bio: c.bio as string | undefined,
+            tags: c.tags as string[] | undefined,
+            languages: c.languages as string[] | undefined,
+            priceVoice: c.priceVoice as number | undefined,
+            priceVideo: c.priceVideo as number | undefined,
+            priceChat: (c.priceChat as number) || 0,
+            rating: c.rating as number | undefined,
+            reviewCount: c.reviewCount as number | undefined,
+            isOnline: c.isOnline as boolean | undefined,
+            verified: c.verified as boolean | undefined,
+          }))
+          .filter((c: Companion) => c.id !== session.user?.id);
 
-  // ─── Agora Signaling listeners ──────────────────────────────
-  useEffect(() => {
-    if (!session?.user) return;
-
-    // Subscribe to presence updates for all companions
-    companions.forEach((companion) => {
-      if (companion.id !== session.user?.id) {
-        signaling.subscribeToUserPresence(companion.id);
+        setCompanions(companionList);
+        setWalletSummary(walletRes);
+        setIsLoadingCompanions(false);
+      } catch (err) {
+        // Log removed for production
       }
-    });
-
-    return () => {
-      // Unsubscribe from all presence updates
-      companions.forEach((companion) => {
-        if (companion.id !== session.user?.id) {
-          signaling.unsubscribeFromUserPresence(companion.id);
-        }
-      });
     };
-  }, [session, companions, signaling]);
+
+    fetchData();
+
+    // Polling every 10 seconds for robustness
+    const interval = setInterval(fetchData, 10000);
+    return () => clearInterval(interval);
+  }, [session?.user?.id]);
 
   // ─── Call actions ───────────────────────────────────────────
 

@@ -153,7 +153,7 @@ export const profile = pgTable("profile", {
   verificationStatus: verificationStatusEnum("verification_status").default(
     "pending",
   ),
-  balance: integer("balance").default(0),
+  balance: integer("balance").default(100),
   earningsTotal: integer("earnings_total").default(0),
   earningsPending: integer("earnings_pending").default(0),
   isOnline: boolean("is_online").default(false),
@@ -236,8 +236,8 @@ export const wallet = pgTable("wallet", {
     .notNull()
     .unique()
     .references(() => user.id, { onDelete: "cascade" }),
-  balance: integer("balance").notNull().default(0),
-  totalCredited: integer("total_credited").notNull().default(0),
+  balance: integer("balance").notNull().default(100),
+  totalCredited: integer("total_credited").notNull().default(100),
   totalDebited: integer("total_debited").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

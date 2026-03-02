@@ -224,10 +224,10 @@ export default function CompanionDashboard() {
             setTotalCalls(historyRes.data.total);
           }
         } catch (historyError) {
-          console.error("Failed to fetch session history", historyError);
+          // Error fetching history
         }
       } catch (error) {
-        console.error("Failed to fetch dashboard data", error);
+        // Error fetching dashboard
       }
     };
 
@@ -291,7 +291,7 @@ export default function CompanionDashboard() {
           : "You are now offline. Users cannot call you.",
       });
     } catch (err) {
-      console.error("Failed to toggle status:", err);
+      // Error toggling status
       toast({
         title: "Error",
         description: "Failed to update your status. Please try again.",
@@ -302,11 +302,14 @@ export default function CompanionDashboard() {
     }
   }, [isOnline, isTogglingStatus, toast, signaling]);
 
-  // ─── Agora Signaling listeners ──────────────────────────────
+  // Synchronize manual online toggle with Agora RTM
   useEffect(() => {
-    if (!session?.user) return;
-    return () => {};
-  }, [session, signaling]);
+    if (signaling.isConnected && isOnline) {
+      signaling.setUserOnline();
+    } else if (signaling.isConnected && !isOnline) {
+      signaling.setUserOffline();
+    }
+  }, [signaling.isConnected, isOnline]);
 
   // ─── Call handlers ──────────────────────────────────────────
 
@@ -823,7 +826,7 @@ function ReportUserDialog({
 
   const handleReport = () => {
     // Mock API call
-    console.log("Reporting user for session:", sessionId, reason, description);
+    // Log removed for production"Reporting user for session:", sessionId, reason, description);
 
     // Simulate success
     setTimeout(() => {

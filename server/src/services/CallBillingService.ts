@@ -89,7 +89,12 @@ export class CallBillingService {
 
     // Bill the first minute immediately (pro-rated)
     // This ensures payment happens right away, not after 1 minute
-    await this.billMinute(sessionId);
+    try {
+      await this.billMinute(sessionId);
+      logger.info({ sessionId }, "Deducted first pro-rated minute");
+    } catch (err) {
+      logger.error({ err, sessionId }, "Failed to bill first minute");
+    }
   }
 
   /**
@@ -119,7 +124,9 @@ export class CallBillingService {
     const currentMinute = billingSession.lastBilledMinute;
 
     // Check current balance before billing
-    const walletBalance = await WalletService.getBalance(billingSession.callerId);
+    const walletBalance = await WalletService.getBalance(
+      billingSession.callerId,
+    );
     const currentBalance = walletBalance.balance;
 
     // If insufficient balance, end the call
@@ -248,7 +255,10 @@ export class CallBillingService {
         );
       }
     } catch (error) {
-      logger.error({ error, sessionId }, "Failed to end session after billing stop");
+      logger.error(
+        { error, sessionId },
+        "Failed to end session after billing stop",
+      );
     }
   }
 
@@ -264,7 +274,10 @@ export class CallBillingService {
       this.completedBillingTotals.set(sessionId, billingSession.totalBilled);
       this.activeBillingSessions.delete(sessionId);
 
-      logger.info({ sessionId, totalBilled: billingSession.totalBilled }, "Stopped billing for call");
+      logger.info(
+        { sessionId, totalBilled: billingSession.totalBilled },
+        "Stopped billing for call",
+      );
     }
   }
 

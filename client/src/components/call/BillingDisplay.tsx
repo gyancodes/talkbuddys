@@ -15,6 +15,8 @@ interface BillingDisplayProps {
   onBalanceExhausted?: () => void;
   /** Call type label */
   callType: "video" | "voice" | "chat";
+  /** Whether to hide balance and cost (for companion view) */
+  hideCoins?: boolean;
 }
 
 export function BillingDisplay({
@@ -24,6 +26,7 @@ export function BillingDisplay({
   onLowBalance,
   onBalanceExhausted,
   callType,
+  hideCoins = false,
 }: BillingDisplayProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isLowBalance, setIsLowBalance] = useState(false);
@@ -43,12 +46,17 @@ export function BillingDisplay({
 
   // Check balance and notify
   useEffect(() => {
-    const remainingMinutes = ratePerMinute > 0
-      ? Math.floor(walletBalance / ratePerMinute)
-      : Infinity;
+    if (hideCoins) return;
+
+    const remainingMinutes =
+      ratePerMinute > 0 ? Math.floor(walletBalance / ratePerMinute) : Infinity;
 
     // Low balance warning (< 2 minutes remaining)
-    if (remainingMinutes <= 2 && remainingMinutes > 0 && !lowBalanceNotifiedRef.current) {
+    if (
+      remainingMinutes <= 2 &&
+      remainingMinutes > 0 &&
+      !lowBalanceNotifiedRef.current
+    ) {
       setIsLowBalance(true);
       lowBalanceNotifiedRef.current = true;
       onLowBalance?.(remainingMinutes);
@@ -59,7 +67,14 @@ export function BillingDisplay({
       exhaustedNotifiedRef.current = true;
       onBalanceExhausted?.();
     }
-  }, [walletBalance, ratePerMinute, onLowBalance, onBalanceExhausted, isActive]);
+  }, [
+    walletBalance,
+    ratePerMinute,
+    onLowBalance,
+    onBalanceExhausted,
+    isActive,
+    hideCoins,
+  ]);
 
   // Reset on new call
   useEffect(() => {
@@ -89,42 +104,48 @@ export function BillingDisplay({
     <div
       className={cn(
         "flex items-center gap-3 px-4 py-2 rounded-xl text-sm font-medium transition-colors",
-        isLowBalance
+        !hideCoins && isLowBalance
           ? "bg-red-100 border-2 border-red-300 text-red-700"
           : "bg-black/20 backdrop-blur-sm text-white border border-white/20",
       )}
     >
       {/* Duration */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 text-green-400">
         <Clock className="w-4 h-4" />
         <span className="font-mono font-bold tabular-nums">
           {formatDuration(elapsedSeconds)}
         </span>
       </div>
 
-      <div className="w-px h-4 bg-current opacity-30" />
+      {!hideCoins && (
+        <>
+          <div className="w-px h-4 bg-current opacity-30" />
 
-      {/* Cost */}
-      <div className="flex items-center gap-1.5">
-        <span className="text-xs opacity-70 capitalize">{callType}</span>
-        <span className="font-bold">₹{estimatedCostSoFar.toFixed(0)}</span>
-        <span className="text-xs opacity-70">@ ₹{ratePerMinute}/min</span>
-      </div>
+          {/* Cost */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs opacity-70 capitalize">{callType}</span>
+            <span className="font-bold">₹{estimatedCostSoFar.toFixed(0)}</span>
+            <span className="text-xs opacity-70">@ ₹{ratePerMinute}/min</span>
+          </div>
 
-      <div className="w-px h-4 bg-current opacity-30" />
+          <div className="w-px h-4 bg-current opacity-30" />
 
-      {/* Balance */}
-      <div className="flex items-center gap-1.5">
-        {isLowBalance ? (
-          <AlertTriangle className="w-4 h-4 text-red-500 animate-pulse" />
-        ) : (
-          <Wallet className="w-4 h-4" />
-        )}
-        <span className={cn("font-bold", walletBalance <= 0 && "text-red-500")}>
-          ₹{Math.max(0, walletBalance).toFixed(0)}
-        </span>
-        <span className="text-xs opacity-70">left</span>
-      </div>
+          {/* Balance */}
+          <div className="flex items-center gap-1.5">
+            {isLowBalance ? (
+              <AlertTriangle className="w-4 h-4 text-red-500 animate-pulse" />
+            ) : (
+              <Wallet className="w-4 h-4" />
+            )}
+            <span
+              className={cn("font-bold", walletBalance <= 0 && "text-red-500")}
+            >
+              ₹{Math.max(0, walletBalance).toFixed(0)}
+            </span>
+            <span className="text-xs opacity-70">left</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -149,7 +170,9 @@ export function useCallBilling(
     startTimeRef.current = Date.now();
     const interval = setInterval(() => {
       if (startTimeRef.current) {
-        setElapsedSeconds(Math.floor((Date.now() - startTimeRef.current) / 1000));
+        setElapsedSeconds(
+          Math.floor((Date.now() - startTimeRef.current) / 1000),
+        );
       }
     }, 1000);
 
@@ -159,9 +182,8 @@ export function useCallBilling(
   const minutes = Math.ceil(elapsedSeconds / 60);
   const currentCost = minutes * ratePerMinute;
   const remainingBalance = walletBalance - currentCost;
-  const remainingMinutes = ratePerMinute > 0
-    ? Math.floor(remainingBalance / ratePerMinute)
-    : Infinity;
+  const remainingMinutes =
+    ratePerMinute > 0 ? Math.floor(remainingBalance / ratePerMinute) : Infinity;
 
   return {
     elapsedSeconds,

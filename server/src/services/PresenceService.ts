@@ -28,7 +28,6 @@ export class PresenceService {
     }
 
     this.clients.set(userId, ws);
-    this.setUserPresence(userId, "online");
   }
 
   /**
@@ -36,7 +35,6 @@ export class PresenceService {
    */
   static removeClient(userId: string): void {
     this.clients.delete(userId);
-    this.setUserPresence(userId, "offline");
   }
 
   /**

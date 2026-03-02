@@ -31,8 +31,8 @@ export class WalletService {
 
     if (existing) return existing;
 
-    // Give demo coins for testing (500 coins = 500 INR equivalent)
-    const demoCoins = 500;
+    // Give demo coins for testing (100 coins = 100 INR equivalent)
+    const demoCoins = 100;
     const [newWallet] = await db
       .insert(wallet)
       .values({
@@ -524,7 +524,7 @@ export class WalletService {
    * Adds demo coins to a user's wallet for testing purposes.
    * Creates a bonus transaction record.
    */
-  static async addDemoCoins(userId: string, amount: number = 500) {
+  static async addDemoCoins(userId: string, amount: number = 100) {
     return await db.transaction(async (tx) => {
       const w = await this.getOrCreateWallet(userId);
 
