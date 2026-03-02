@@ -1,7 +1,30 @@
-// Client-side WebSocket helper
+// ─── One-time branded console splash ────────────────────────────
+if (typeof window !== "undefined" && !import.meta.env.DEV) {
+  console.log(
+    `%c
+
+  ████████╗ █████╗ ██╗     ██╗  ██╗
+  ╚══██╔══╝██╔══██╗██║     ██║ ██╔╝
+     ██║   ███████║██║     █████╔╝
+     ██║   ██╔══██║██║     ██╔═██╗
+     ██║   ██║  ██║███████╗██║  ██╗
+     ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+            B U D D Y S
+
+  %c🎙️ Talk to real people, anytime.
+  %c🔒 Built with ❤️ by the TalkBuddys team
+  `,
+    "color:#a78bfa;font-weight:bold;font-size:10px;line-height:1.2",
+    "color:#34d399;font-size:13px;font-weight:600;margin-top:4px",
+    "color:#64748b;font-size:11px;margin-top:2px",
+  );
+}
+
+// ─── Client-side WebSocket helper ───────────────────────────────
 export class WebSocketClient {
   private socket: WebSocket | null = null;
   private url: string;
+  private authToken: string | null = null;
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
   private listeners: Map<string, ((data: any) => void)[]> = new Map();
@@ -12,14 +35,28 @@ export class WebSocketClient {
     this.url = url;
   }
 
+  /**
+   * Set the auth token for WebSocket connections.
+   * The token is appended as a query parameter to bypass cross-origin cookie issues.
+   */
+  setAuthToken(token: string | null) {
+    this.authToken = token;
+  }
+
   connect() {
     if (this.socket?.readyState === WebSocket.OPEN) return;
     this.manualClose = false;
 
-    this.socket = new WebSocket(this.url);
+    // Build URL with auth token if available
+    let connectUrl = this.url;
+    if (this.authToken) {
+      const separator = connectUrl.includes("?") ? "&" : "?";
+      connectUrl = `${connectUrl}${separator}token=${encodeURIComponent(this.authToken)}`;
+    }
+
+    this.socket = new WebSocket(connectUrl);
 
     this.socket.onopen = () => {
-      console.log("WebSocket connected");
       this.reconnectAttempts = 0;
       if (this.reconnectTimeout) {
         clearTimeout(this.reconnectTimeout);
@@ -34,20 +71,18 @@ export class WebSocketClient {
     this.socket.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
-        // Supports both { type, payload } and direct messages if needed
         const type = message.type;
         const payload = message.payload || message;
 
         if (this.listeners.has(type)) {
           this.listeners.get(type)?.forEach((callback) => callback(payload));
         }
-      } catch (error) {
-        console.error("Failed to parse WebSocket message", error);
+      } catch {
+        // Silently ignore malformed messages in production
       }
     };
 
     this.socket.onclose = () => {
-      console.log("WebSocket disconnected");
       this.socket = null;
       if (this.listeners.has("disconnect")) {
         this.listeners.get("disconnect")?.forEach((callback) => callback(null));
@@ -57,10 +92,9 @@ export class WebSocketClient {
       }
     };
 
-    this.socket.onerror = (error) => {
-      console.error("WebSocket error", error);
+    this.socket.onerror = () => {
       if (this.listeners.has("error")) {
-        this.listeners.get("error")?.forEach((callback) => callback(error));
+        this.listeners.get("error")?.forEach((callback) => callback(null));
       }
       this.socket?.close();
     };
@@ -78,7 +112,6 @@ export class WebSocketClient {
         1000 * Math.pow(2, this.reconnectAttempts),
         10000,
       );
-      console.log(`Reconnecting in ${timeout}ms...`);
       this.reconnectTimeout = setTimeout(() => this.connect(), timeout);
     }
   }
@@ -86,11 +119,8 @@ export class WebSocketClient {
   send(type: string, payload: any) {
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify({ type, payload }));
-    } else {
-      console.warn(
-        "WebSocket is not connected, queuing message not implemented yet",
-      );
     }
+    // Silently drop messages when not connected — no console spam
   }
 
   on(type: string, callback: (data: any) => void) {

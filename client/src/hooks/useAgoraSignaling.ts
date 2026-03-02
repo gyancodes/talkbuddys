@@ -28,6 +28,8 @@ export interface CallDeclinedEvent {
 interface UseAgoraSignalingOptions {
   appId: string;
   userId: string;
+  /** Session token from better-auth for WebSocket authentication */
+  sessionToken?: string;
   displayName?: string;
   avatar?: string;
   onCallInvitation?: (invitation: CallInvitation) => void;
@@ -153,8 +155,12 @@ export function useAgoraSignaling(
     if (isConnectedRef.current || isConnectingRef.current) return;
     setError(null);
     setIsConnecting(true);
+    // Set auth token before connecting (for cross-origin production auth)
+    if (options.sessionToken) {
+      wsClient.setAuthToken(options.sessionToken);
+    }
     wsClient.connect();
-  }, []);
+  }, [options.sessionToken]);
 
   const disconnect = useCallback(async () => {
     wsClient.disconnect();

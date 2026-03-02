@@ -8,7 +8,9 @@ import { toNodeHandler } from "better-auth/node";
 import { fromNodeHeaders } from "better-auth/node";
 
 import { config, validateConfig } from "./config/index.js";
-import { verifyDatabaseConnection } from "./lib/db.js";
+import { db, verifyDatabaseConnection } from "./lib/db.js";
+import { eq } from "drizzle-orm";
+import * as schema from "./db/schema.js";
 import { auth } from "./lib/auth.js";
 import { logger } from "./lib/logger.js";
 import { PresenceService } from "./services/PresenceService.js";
@@ -266,20 +268,46 @@ const startServer = async () => {
       let userId: string | null = null;
 
       try {
-        // Authenticate via better-auth session (cookies from upgrade request)
-        const session = await auth.api.getSession({
-          headers: fromNodeHeaders(
-            req.headers as Record<string, string | string[] | undefined>,
-          ),
-        });
+        // 1. Try token-based auth from query param (production cross-origin)
+        const url = new URL(req.url || "", `http://${req.headers.host}`);
+        const queryToken = url.searchParams.get("token");
 
-        if (!session || !session.user) {
+        if (queryToken) {
+          const [dbSession] = await db
+            .select({
+              userId: schema.session.userId,
+              expiresAt: schema.session.expiresAt,
+            })
+            .from(schema.session)
+            .where(eq(schema.session.token, queryToken))
+            .limit(1);
+
+          if (dbSession && new Date(dbSession.expiresAt) > new Date()) {
+            userId = dbSession.userId;
+            logger.debug({ userId }, "WebSocket authenticated via token");
+          }
+        }
+
+        // 2. Fall back to cookie-based auth (local development)
+        if (!userId) {
+          const authSession = await auth.api.getSession({
+            headers: fromNodeHeaders(
+              req.headers as Record<string, string | string[] | undefined>,
+            ),
+          });
+
+          if (authSession?.user) {
+            userId = authSession.user.id;
+            logger.debug({ userId }, "WebSocket authenticated via cookie");
+          }
+        }
+
+        if (!userId) {
           logger.warn("WebSocket connection rejected — no valid session");
           ws.close(4001, "Unauthorized");
           return;
         }
 
-        userId = session.user.id;
         PresenceService.addClient(userId, ws);
 
         logger.info({ userId }, "WebSocket connected");

@@ -138,6 +138,7 @@ export default function CompanionDashboard() {
   const signaling = useAgoraSignaling({
     appId,
     userId: session?.user?.id || "",
+    sessionToken: (session as any)?.session?.token || "",
     displayName: session?.user?.name || session?.user?.email || "Companion",
     avatar: session?.user?.image || undefined,
     onCallInvitation: (invitation: CallInvitation) => {
@@ -238,7 +239,9 @@ export default function CompanionDashboard() {
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const savedTheme = window.localStorage.getItem("theme");
-    const shouldUseDark = savedTheme ? savedTheme === "dark" : mediaQuery.matches;
+    const shouldUseDark = savedTheme
+      ? savedTheme === "dark"
+      : mediaQuery.matches;
 
     document.documentElement.classList.toggle("dark", shouldUseDark);
     setIsDarkMode(shouldUseDark);
@@ -1107,4 +1110,3 @@ function ProfileTab({
     </div>
   );
 }
-

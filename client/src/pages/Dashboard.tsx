@@ -107,6 +107,7 @@ export default function Dashboard() {
   const signaling = useAgoraSignaling({
     appId,
     userId: session?.user?.id || "",
+    sessionToken: (session as any)?.session?.token || "",
     displayName: session?.user?.name || session?.user?.email || "User",
     avatar: session?.user?.image || undefined,
     onCallInvitation: (invitation: CallInvitation) => {
@@ -210,7 +211,9 @@ export default function Dashboard() {
       api.wallet.getSummary().then(setWalletSummary).catch(console.error);
     },
     onBalanceUpdate: ({ newBalance }) => {
-      setWalletSummary((prev) => (prev ? { ...prev, balance: newBalance } : prev));
+      setWalletSummary((prev) =>
+        prev ? { ...prev, balance: newBalance } : prev,
+      );
     },
   });
 
@@ -225,7 +228,9 @@ export default function Dashboard() {
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const savedTheme = window.localStorage.getItem("theme");
-    const shouldUseDark = savedTheme ? savedTheme === "dark" : mediaQuery.matches;
+    const shouldUseDark = savedTheme
+      ? savedTheme === "dark"
+      : mediaQuery.matches;
 
     document.documentElement.classList.toggle("dark", shouldUseDark);
     setIsDarkMode(shouldUseDark);
@@ -952,4 +957,3 @@ function ProfileTab({ user }: { user: UserData }) {
     </div>
   );
 }
-
