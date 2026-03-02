@@ -138,7 +138,6 @@ export default function CompanionDashboard() {
   const signaling = useAgoraSignaling({
     appId,
     userId: session?.user?.id || "",
-    sessionToken: (session as any)?.session?.token || "",
     displayName: session?.user?.name || session?.user?.email || "Companion",
     avatar: session?.user?.image || undefined,
     onCallInvitation: (invitation: CallInvitation) => {
@@ -315,7 +314,16 @@ export default function CompanionDashboard() {
     if (!incomingCall) return;
     try {
       const result = await api.sessions.accept(incomingCall.sessionId);
-      const { channelName, token, uid, appId, callType } = result.data;
+      const {
+        channelName,
+        token,
+        uid,
+        appId,
+        callType,
+        callerToken,
+        callerUid,
+        callerId,
+      } = result.data;
 
       setActiveCall({
         sessionId: incomingCall.sessionId,
@@ -331,6 +339,16 @@ export default function CompanionDashboard() {
 
       setIncomingCall(null);
 
+      // Relay caller's token via RTM so they can join the channel
+      await signaling.sendCallAccepted(callerId || incomingCall.callerId, {
+        sessionId: incomingCall.sessionId,
+        channelName,
+        token: callerToken,
+        uid: callerUid,
+        appId,
+        callType: callType || incomingCall.callType,
+      });
+
       await agora.joinChannel(
         appId,
         channelName,
@@ -344,17 +362,22 @@ export default function CompanionDashboard() {
       toast({ title: "Error", description: message, variant: "destructive" });
       setIncomingCall(null);
     }
-  }, [incomingCall, agora, toast]);
+  }, [incomingCall, agora, toast, signaling]);
 
   const handleDeclineCall = useCallback(async () => {
     if (!incomingCall) return;
     try {
       await api.sessions.decline(incomingCall.sessionId);
+      // Notify caller via RTM
+      await signaling.sendCallDeclined(
+        incomingCall.callerId,
+        incomingCall.sessionId,
+      );
     } catch {
       // ignore
     }
     setIncomingCall(null);
-  }, [incomingCall]);
+  }, [incomingCall, signaling]);
 
   const handleEndCall = useCallback(async () => {
     if (activeCall) {

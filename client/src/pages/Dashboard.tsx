@@ -107,7 +107,6 @@ export default function Dashboard() {
   const signaling = useAgoraSignaling({
     appId,
     userId: session?.user?.id || "",
-    sessionToken: (session as any)?.session?.token || "",
     displayName: session?.user?.name || session?.user?.email || "User",
     avatar: session?.user?.image || undefined,
     onCallInvitation: (invitation: CallInvitation) => {
@@ -351,7 +350,17 @@ export default function Dashboard() {
 
         // Create session through API
         const result = await api.sessions.create(companion.id, callType);
-        setCallingSessionId(result.data.sessionId);
+        const sessionId = result.data.sessionId;
+        setCallingSessionId(sessionId);
+
+        // Notify callee via RTM
+        await signaling.sendCallInvitation(companion.id, {
+          channelName: sessionId,
+          callerName: session.user.name || "User",
+          callerAvatar: session.user.image || undefined,
+          callType,
+          ratePerMinute: rate,
+        });
       } catch (err: unknown) {
         setIsCalling(false);
         setCallingCompanion(null);
@@ -364,13 +373,15 @@ export default function Dashboard() {
         });
       }
     },
-    [session, walletSummary, toast],
+    [session, walletSummary, toast, signaling],
   );
 
   const cancelCall = useCallback(async () => {
-    if (callingSessionId) {
+    if (callingSessionId && callingCompanion) {
       try {
         await api.sessions.end(callingSessionId);
+        // Notify callee that call was canceled via RTM
+        await signaling.sendCallEnded(callingCompanion.id, callingSessionId);
       } catch {
         // ignore
       }
@@ -378,7 +389,7 @@ export default function Dashboard() {
     setIsCalling(false);
     setCallingCompanion(null);
     setCallingSessionId(null);
-  }, [callingSessionId]);
+  }, [callingSessionId, callingCompanion, signaling]);
 
   const handleAcceptIncoming = useCallback(async () => {
     if (!incomingCall) return;
@@ -387,7 +398,16 @@ export default function Dashboard() {
       setIncomingCall(null);
 
       // Join Agora channel with the returned data
-      const { channelName, token, uid, appId, callType } = result.data;
+      const {
+        channelName,
+        token,
+        uid,
+        appId,
+        callType,
+        callerToken,
+        callerUid,
+        callerId,
+      } = result.data;
       setActiveCall({
         sessionId: incomingCall.sessionId,
         channelName,
@@ -398,6 +418,16 @@ export default function Dashboard() {
         remoteName: incomingCall.callerName,
         remoteAvatar: incomingCall.callerAvatar,
         ratePerMinute: 0, // Companion doesn't pay
+      });
+
+      // Relay caller's token via RTM so they can join the channel
+      await signaling.sendCallAccepted(callerId || incomingCall.callerId, {
+        sessionId: incomingCall.sessionId,
+        channelName,
+        token: callerToken,
+        uid: callerUid,
+        appId,
+        callType: callType || incomingCall.callType,
       });
 
       await agora.joinChannel(
@@ -413,22 +443,30 @@ export default function Dashboard() {
       toast({ title: "Error", description: message, variant: "destructive" });
       setIncomingCall(null);
     }
-  }, [incomingCall, agora, toast]);
+  }, [incomingCall, agora, toast, signaling]);
 
   const handleDeclineIncoming = useCallback(async () => {
     if (!incomingCall) return;
     try {
       await api.sessions.decline(incomingCall.sessionId);
+      // Notify caller via RTM
+      await signaling.sendCallDeclined(
+        incomingCall.callerId,
+        incomingCall.sessionId,
+      );
     } catch {
       // ignore
     }
     setIncomingCall(null);
-  }, [incomingCall]);
+  }, [incomingCall, signaling]);
 
   const handleEndCall = useCallback(async () => {
     if (activeCall) {
       try {
         await api.sessions.end(activeCall.sessionId);
+        // Notify the companion via RTM
+        // We don't know the other userId easily here, but callEnded is also
+        // triggered server-side via the billing WS — both sides handle it.
       } catch {
         // ignore
       }

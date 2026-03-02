@@ -310,10 +310,9 @@ const startServer = async () => {
 
         PresenceService.addClient(userId, ws);
 
-        logger.info({ userId }, "WebSocket connected");
+        logger.info({ userId }, "Billing WebSocket connected");
 
-        // Broadcast presence to other users
-        await PresenceService.broadcastPresenceUpdate(userId, "online");
+        // Presence broadcast is now handled by Agora RTM on the client side.
       } catch (error) {
         logger.warn({ error }, "WebSocket auth failed");
         ws.close(4001, "Unauthorized");
@@ -338,7 +337,7 @@ const startServer = async () => {
         isAlive = true;
       });
 
-      // ─── Message handler ─────────────────────────────────────
+      // ─── Message handler (billing WS — minimal) ──────────────
       ws.on("message", async (data) => {
         try {
           const message = JSON.parse(data.toString());
@@ -353,49 +352,12 @@ const startServer = async () => {
               );
               break;
 
-            case "status_update":
-              if (
-                message.payload &&
-                typeof message.payload.isOnline === "boolean"
-              ) {
-                const newState = message.payload.isOnline
-                  ? "online"
-                  : "offline";
-                await PresenceService.setUserPresence(userId!, newState);
-
-                // Broadcast presence change to all connected users
-                await PresenceService.broadcastPresenceUpdate(
-                  userId!,
-                  newState,
-                );
-
-                // Acknowledge update
-                ws.send(
-                  JSON.stringify({
-                    type: "status_updated",
-                    payload: {
-                      isOnline: message.payload.isOnline,
-                      timestamp: Date.now(),
-                    },
-                  }),
-                );
-              }
-              break;
-
             default:
-              logger.debug(
-                { userId, type: message.type },
-                "WebSocket message received",
-              );
+              // No other client messages expected on the billing WS
+              break;
           }
         } catch (error) {
-          logger.warn({ error, userId }, "Invalid WebSocket message");
-          ws.send(
-            JSON.stringify({
-              type: "error",
-              payload: { message: "Invalid message format" },
-            }),
-          );
+          logger.warn({ error, userId }, "Invalid billing WS message");
         }
       });
 
@@ -405,8 +367,7 @@ const startServer = async () => {
 
         if (userId) {
           PresenceService.removeClient(userId);
-          await PresenceService.broadcastPresenceUpdate(userId, "offline");
-          logger.info({ userId }, "WebSocket disconnected");
+          logger.info({ userId }, "Billing WebSocket disconnected");
         }
       });
 

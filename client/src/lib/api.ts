@@ -278,6 +278,14 @@ export const api = {
       if (!res.ok) throw new Error("Failed to update status");
       return res.json();
     },
+    getRtmToken: async (): Promise<{ token: string; appId: string }> => {
+      const res = await fetch(`${API_BASE}/api/users/me/rtm-token`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch RTM token");
+      const json = await res.json();
+      return json.data;
+    },
   },
   admin: {
     // ─── Users ────────────────────────────────────────────

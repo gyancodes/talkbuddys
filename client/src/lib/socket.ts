@@ -1,30 +1,10 @@
-// ─── One-time branded console splash ────────────────────────────
-if (typeof window !== "undefined" && !import.meta.env.DEV) {
-  console.log(
-    `%c
-
-  ████████╗ █████╗ ██╗     ██╗  ██╗
-  ╚══██╔══╝██╔══██╗██║     ██║ ██╔╝
-     ██║   ███████║██║     █████╔╝
-     ██║   ██╔══██║██║     ██╔═██╗
-     ██║   ██║  ██║███████╗██║  ██╗
-     ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
-            B U D D Y S
-
-  %c🎙️ Talk to real people, anytime.
-  %c🔒 Built with ❤️ by the TalkBuddys team
-  `,
-    "color:#a78bfa;font-weight:bold;font-size:10px;line-height:1.2",
-    "color:#34d399;font-size:13px;font-weight:600;margin-top:4px",
-    "color:#64748b;font-size:11px;margin-top:2px",
-  );
-}
-
-// ─── Client-side WebSocket helper ───────────────────────────────
-export class WebSocketClient {
+/**
+ * Lightweight WebSocket client — used ONLY for server-initiated billing events.
+ * All other real-time features (presence, call signaling) use Agora RTM.
+ */
+export class BillingWebSocket {
   private socket: WebSocket | null = null;
   private url: string;
-  private authToken: string | null = null;
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
   private listeners: Map<string, ((data: any) => void)[]> = new Map();
@@ -35,37 +15,20 @@ export class WebSocketClient {
     this.url = url;
   }
 
-  /**
-   * Set the auth token for WebSocket connections.
-   * The token is appended as a query parameter to bypass cross-origin cookie issues.
-   */
-  setAuthToken(token: string | null) {
-    this.authToken = token;
-  }
-
   connect() {
     if (this.socket?.readyState === WebSocket.OPEN) return;
     this.manualClose = false;
 
-    // Build URL with auth token if available
-    let connectUrl = this.url;
-    if (this.authToken) {
-      const separator = connectUrl.includes("?") ? "&" : "?";
-      connectUrl = `${connectUrl}${separator}token=${encodeURIComponent(this.authToken)}`;
-    }
-
-    this.socket = new WebSocket(connectUrl);
+    this.socket = new WebSocket(this.url);
 
     this.socket.onopen = () => {
+      console.log("[BillingWS] Connected");
       this.reconnectAttempts = 0;
       if (this.reconnectTimeout) {
         clearTimeout(this.reconnectTimeout);
         this.reconnectTimeout = null;
       }
-      // Notify listeners
-      if (this.listeners.has("connect")) {
-        this.listeners.get("connect")?.forEach((callback) => callback(null));
-      }
+      this.emit("connect", null);
     };
 
     this.socket.onmessage = (event) => {
@@ -73,36 +36,25 @@ export class WebSocketClient {
         const message = JSON.parse(event.data);
         const type = message.type;
         const payload = message.payload || message;
-
-        if (this.listeners.has(type)) {
-          this.listeners.get(type)?.forEach((callback) => callback(payload));
-        }
-      } catch {
-        // Silently ignore malformed messages in production
+        this.emit(type, payload);
+      } catch (error) {
+        console.error("[BillingWS] Failed to parse message", error);
       }
     };
 
     this.socket.onclose = () => {
+      console.log("[BillingWS] Disconnected");
       this.socket = null;
-      if (this.listeners.has("disconnect")) {
-        this.listeners.get("disconnect")?.forEach((callback) => callback(null));
-      }
+      this.emit("disconnect", null);
       if (!this.manualClose) {
         this.handleReconnect();
       }
     };
 
-    this.socket.onerror = () => {
-      if (this.listeners.has("error")) {
-        this.listeners.get("error")?.forEach((callback) => callback(null));
-      }
+    this.socket.onerror = (error) => {
+      console.error("[BillingWS] Error", error);
       this.socket?.close();
     };
-  }
-
-  // Alias for better readability or compatibility if needed
-  public open() {
-    this.connect();
   }
 
   private handleReconnect() {
@@ -116,11 +68,8 @@ export class WebSocketClient {
     }
   }
 
-  send(type: string, payload: any) {
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ type, payload }));
-    }
-    // Silently drop messages when not connected — no console spam
+  private emit(type: string, payload: any) {
+    this.listeners.get(type)?.forEach((cb) => cb(payload));
   }
 
   on(type: string, callback: (data: any) => void) {
@@ -153,34 +102,18 @@ export class WebSocketClient {
   }
 }
 
-// Singleton instance
-// Note: In production, URL should come from env
+// Singleton for billing events
 const getWsUrl = () => {
   if (import.meta.env.VITE_WS_URL) return import.meta.env.VITE_WS_URL;
 
-  if (typeof window !== "undefined") {
-    const hostname = window.location.hostname;
-
-    // Production: talkbuddys.com or www.talkbuddys.com
-    if (hostname.endsWith("talkbuddys.com")) {
-      return "wss://api.talkbuddys.com/ws";
-    }
-
-    // Render preview/direct URLs (e.g., talkbuddys-api.onrender.com)
-    if (hostname.endsWith(".onrender.com")) {
-      return `wss://${hostname}/ws`;
-    }
-
-    // Vercel preview URLs — use the API_URL if set
-    if (hostname.endsWith(".vercel.app")) {
-      const apiUrl = import.meta.env.VITE_API_URL;
-      if (apiUrl) {
-        return apiUrl.replace(/^http/, "ws") + "/ws";
-      }
-    }
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname === "talkbuddys.com"
+  ) {
+    return "wss://api.talkbuddys.com/ws";
   }
 
   return "ws://localhost:3001/ws";
 };
 
-export const wsClient = new WebSocketClient(getWsUrl());
+export const billingWs = new BillingWebSocket(getWsUrl());

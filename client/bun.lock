@@ -10,7 +10,7 @@
         "@tanstack/react-router": "^1.158.1",
         "@types/websocket": "^1.0.10",
         "agora-rtc-sdk-ng": "^4.24.2",
-        "agora-signaling-sdk": "^1.4.0",
+        "agora-rtm": "^2.2.3-2",
         "autoprefixer": "^10.4.24",
         "better-auth": "^1.4.18",
         "class-variance-authority": "^0.7.1",
@@ -496,7 +496,7 @@
 
     "agora-rte-extension": ["agora-rte-extension@1.2.4", "", {}, "sha512-0ovZz1lbe30QraG1cU+ji7EnQ8aUu+Hf3F+a8xPml3wPOyUQEK6CTdxV9kMecr9t+fIDrGeW7wgJTsM1DQE7Nw=="],
 
-    "agora-signaling-sdk": ["agora-signaling-sdk@1.4.0", "", {}, "sha512-UoLft6rA9eObYpw6it+T3YD3VmqLcXRf4YzNwGY2s0/VO3LMzYSZVDIUgNKE1Fs4iCSLHN5nNweuRwm/L0V56g=="],
+    "agora-rtm": ["agora-rtm@2.2.3-2", "", { "peerDependencies": { "agora-rtc-sdk-ng": "4.23.0" } }, "sha512-dcCHcw2MhY6sX6blUiswjV5HykWLpGvMZF+6kfe4VjfxFoeVay6kRNqh/6PwkvmzEanDK10/DhftF4XfHdKYmA=="],
 
     "ajv": ["ajv@6.12.6", "", { "dependencies": { "fast-deep-equal": "^3.1.1", "fast-json-stable-stringify": "^2.0.0", "json-schema-traverse": "^0.4.1", "uri-js": "^4.2.2" } }, "sha512-j3fVLgvTo527anyYyJOGTYJbG+vnnQYvE0m5mmkc1TK+nxAppkCLMIL0aZ4dblVCNoGShhm+kzE4ZUykBoMg4g=="],
 

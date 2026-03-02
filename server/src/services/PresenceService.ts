@@ -1,20 +1,29 @@
 import { WebSocket } from "ws";
 import { UserService } from "./UserService.js";
 import { logger } from "../lib/logger.js";
-import { PresenceState, WebSocketMessage, CallType } from "../types/index.js";
-import { AgoraTokenService } from "./AgoraTokenService.js";
+import { PresenceState, WebSocketMessage } from "../types/index.js";
 
+/**
+ * PresenceService
+ *
+ * Manages:
+ * - A lightweight WebSocket map for server-initiated billing events
+ * - User presence in PostgreSQL (persistent)
+ *
+ * Call signaling (invite, accept, decline, end) and real-time presence
+ * are now handled by the Agora RTM SDK on the client side.
+ */
 export class PresenceService {
   private static clients = new Map<string, WebSocket>();
 
   /**
-   * Registers a WebSocket client for a user.
+   * Registers a WebSocket client for a user (billing events only).
    * Closes any existing connection for the same user (single-session enforcement).
    */
   static addClient(userId: string, ws: WebSocket): void {
     const existing = this.clients.get(userId);
     if (existing && existing.readyState === WebSocket.OPEN) {
-      logger.info({ userId }, "Replacing existing WebSocket connection");
+      logger.info({ userId }, "Replacing existing billing WS connection");
       existing.close(4000, "Replaced by new connection");
     }
 
@@ -46,7 +55,7 @@ export class PresenceService {
 
   /**
    * Gets user presence from the in-memory WebSocket map.
-   * Returns 'online' if the user has an active WebSocket connection, 'offline' otherwise.
+   * Returns 'online' if the user has an active billing WS connection.
    */
   static getUserPresence(userId: string): PresenceState {
     const client = this.clients.get(userId);
@@ -57,7 +66,7 @@ export class PresenceService {
   }
 
   /**
-   * Sends a WebSocket message to a specific user.
+   * Sends a WebSocket message to a specific user (billing events only).
    */
   static async notifyUser(
     userId: string,
@@ -69,79 +78,7 @@ export class PresenceService {
     }
   }
 
-  /**
-   * Notifies the callee of an incoming call.
-   * Includes caller details for the incoming call modal.
-   */
-  static async notifyIncomingCall(
-    sessionId: string,
-    callerId: string,
-    calleeId: string,
-    callType: CallType = "voice",
-    callerName?: string,
-    callerAvatar?: string,
-  ): Promise<void> {
-    await this.notifyUser(calleeId, {
-      type: "call",
-      payload: {
-        sessionId,
-        callerId,
-        callerName,
-        callerAvatar,
-        callType,
-        timestamp: Date.now(),
-      },
-    });
-  }
-
-  /**
-   * Notifies BOTH users that the call was accepted, including
-   * Agora channel details and tokens for joining.
-   */
-  static async notifyCallAccepted(
-    sessionId: string,
-    callerId: string,
-    calleeId: string,
-    channelName: string,
-    callerToken: string,
-    calleeToken: string,
-    callerUid: number,
-    calleeUid: number,
-    appId: string,
-    callType: CallType = "voice",
-  ): Promise<void> {
-    await Promise.all([
-      this.notifyUser(callerId, {
-        type: "callAccepted",
-        payload: {
-          sessionId,
-          channelName,
-          token: callerToken,
-          uid: callerUid,
-          appId,
-          callType,
-          roomId: channelName, // backward compat
-          timestamp: Date.now(),
-        },
-      }),
-      this.notifyUser(calleeId, {
-        type: "callAccepted",
-        payload: {
-          sessionId,
-          channelName,
-          token: calleeToken,
-          uid: calleeUid,
-          appId,
-          callType,
-          roomId: channelName, // backward compat
-          timestamp: Date.now(),
-        },
-      }),
-    ]);
-
-    await this.setUserPresence(callerId, "busy");
-    await this.setUserPresence(calleeId, "busy");
-  }
+  // ─── Billing-only notifications ─────────────────────────────
 
   /**
    * Notifies a user about low wallet balance during a call.
@@ -187,68 +124,26 @@ export class PresenceService {
   }
 
   /**
-   * Notifies both users the call has ended and sets them back online.
+   * Notifies a user about real-time balance deduction during a call.
    */
-  static async notifyCallEnded(
+  static async notifyBalanceUpdate(
+    userId: string,
     sessionId: string,
-    callerId: string,
-    calleeId: string,
+    newBalance: number,
+    deducted: number,
   ): Promise<void> {
-    const message: WebSocketMessage = {
-      type: "callEnded",
+    await this.notifyUser(userId, {
+      type: "walletBalanceUpdate" as any,
       payload: {
         sessionId,
+        newBalance,
+        deducted,
         timestamp: Date.now(),
-      },
-    };
-
-    await Promise.all([
-      this.notifyUser(callerId, message),
-      this.notifyUser(calleeId, message),
-    ]);
-
-    await this.setUserPresence(callerId, "online");
-    await this.setUserPresence(calleeId, "online");
-  }
-
-  /**
-   * Notifies the caller that the callee declined.
-   */
-  static async notifyCallDeclined(
-    sessionId: string,
-    callerId: string,
-  ): Promise<void> {
-    await this.notifyUser(callerId, {
-      type: "callDeclined",
-      payload: {
-        sessionId,
-        timestamp: Date.now(),
-      },
+      } as any,
     });
   }
 
-  /**
-   * Broadcasts a presence update to all connected users except the originator.
-   */
-  static async broadcastPresenceUpdate(
-    userId: string,
-    state: PresenceState,
-  ): Promise<void> {
-    const message: WebSocketMessage = {
-      type: "presence",
-      payload: {
-        userId,
-        state,
-        timestamp: Date.now(),
-      },
-    };
-
-    for (const [id, client] of this.clients.entries()) {
-      if (id !== userId && client.readyState === WebSocket.OPEN) {
-        client.send(JSON.stringify(message));
-      }
-    }
-  }
+  // ─── Utility methods ────────────────────────────────────────
 
   /**
    * Returns the list of user IDs with active WebSocket connections.

@@ -148,18 +148,8 @@ router.post(
         callType,
       });
 
-      // Get caller details for the incoming call notification
-      const caller = await UserService.getUserById(callerId);
-
-      // Notify callee of incoming call with caller details
-      await PresenceService.notifyIncomingCall(
-        session.id,
-        callerId,
-        calleeId,
-        callType,
-        caller?.name,
-        caller?.avatar,
-      );
+      // NOTE: Incoming call notification is now sent via Agora RTM on the client side.
+      // The caller sends an RTM message to the callee after this API returns.
 
       res.json({
         success: true,
@@ -251,21 +241,14 @@ router.post(
         "Session accepted with Agora channel",
       );
 
-      // Notify both users with their respective Agora tokens
-      await PresenceService.notifyCallAccepted(
-        sessionId,
-        session.callerId,
-        session.calleeId,
-        channelName,
-        callerToken,
-        calleeToken,
-        callerUid,
-        calleeUid,
-        appId,
-        session.callType as any,
-      );
+      // NOTE: Call-accepted notification is now sent via Agora RTM on the client side.
+      // The callee relays the caller's token after this API returns.
 
-      // Return the callee's Agora details in the HTTP response
+      // Update presence to busy
+      await PresenceService.setUserPresence(session.callerId, "busy");
+      await PresenceService.setUserPresence(session.calleeId, "busy");
+
+      // Return Agora details in the HTTP response (includes caller token for RTM relay)
       res.json({
         success: true,
         data: {
@@ -274,8 +257,11 @@ router.post(
           channelName,
           token: calleeToken,
           uid: calleeUid,
+          callerToken,
+          callerUid,
           appId,
           callType: session.callType,
+          callerId: session.callerId,
           // Legacy field
           roomId: channelName,
         },
@@ -329,8 +315,7 @@ router.post(
 
       logger.info({ sessionId }, "Session declined");
 
-      // Notify the caller
-      await PresenceService.notifyCallDeclined(sessionId, session.callerId);
+      // NOTE: Call-declined notification is now sent via Agora RTM on the client side.
 
       res.json({
         success: true,
@@ -401,12 +386,11 @@ router.post(
         callType: session.callType,
       });
 
-      // Notify both users
-      await PresenceService.notifyCallEnded(
-        sessionId,
-        session.callerId,
-        session.calleeId,
-      );
+      // NOTE: Call-ended notification is now sent via Agora RTM on the client side.
+
+      // Restore presence to online
+      await PresenceService.setUserPresence(session.callerId, "online");
+      await PresenceService.setUserPresence(session.calleeId, "online");
 
       res.json({
         success: true,

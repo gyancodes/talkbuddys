@@ -2,8 +2,10 @@ import { Router, Request, Response } from "express";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { UserService } from "../services/UserService.js";
 import { PresenceService } from "../services/PresenceService.js";
+import { AgoraTokenService } from "../services/AgoraTokenService.js";
 import { logger } from "../lib/logger.js";
 import { AuthenticatedRequest } from "../types/express.js";
+import { config } from "../config/index.js";
 
 const router = Router();
 
@@ -208,6 +210,35 @@ router.get(
         error: {
           code: "INTERNAL_ERROR",
           message: "Failed to get user presence",
+        },
+      });
+    }
+  },
+);
+
+// ─── GET RTM TOKEN ────────────────────────────────────────────
+router.get(
+  "/me/rtm-token",
+  authMiddleware,
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const token = AgoraTokenService.generateRtmToken(user.id);
+
+      res.json({
+        success: true,
+        data: {
+          token,
+          appId: config.agora.appId,
+        },
+      });
+    } catch (error) {
+      logger.error({ error }, "Generate RTM token error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to generate RTM token",
         },
       });
     }

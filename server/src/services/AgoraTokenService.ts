@@ -1,5 +1,5 @@
 import agoraToken from "agora-token";
-const { RtcTokenBuilder, RtcRole } = agoraToken;
+const { RtcTokenBuilder, RtcRole, RtmTokenBuilder } = agoraToken;
 import { randomUUID } from "crypto";
 import { config } from "../config/index.js";
 import { logger } from "../lib/logger.js";
@@ -125,5 +125,32 @@ export class AgoraTokenService {
    */
   static refreshToken(channelName: string, uid: number): string {
     return this.generateRtcToken(channelName, uid);
+  }
+
+  /**
+   * Generates an RTM token for a user to login to Agora Signaling SDK v2.
+   * Uses the same appId/appCertificate as RTC.
+   */
+  static generateRtmToken(userId: string): string {
+    const { appId, appCertificate, tokenExpiry } = config.agora;
+
+    if (!appId || !appCertificate) {
+      logger.error("Agora App ID or App Certificate not configured");
+      throw new Error("Agora credentials not configured");
+    }
+
+    const token = RtmTokenBuilder.buildToken(
+      appId,
+      appCertificate,
+      userId,
+      tokenExpiry,
+    );
+
+    logger.debug(
+      { userId, expiresIn: tokenExpiry },
+      "Agora RTM token generated",
+    );
+
+    return token;
   }
 }
