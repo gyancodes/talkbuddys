@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { BrutalCard, BrutalButton } from "@/components/ui/brutal-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Heart, ArrowLeft, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { signIn, signUp } from "@/lib/auth";
+import { signIn, signUp, useSession } from "@/lib/auth";
 
 export default function AuthPage({
   mode = "login",
@@ -19,6 +19,18 @@ export default function AuthPage({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isCompanion, setIsCompanion] = useState(false);
+  const { data: session, isPending: isSessionLoading } = useSession();
+
+  // Auto-redirect if already logged in
+  useEffect(() => {
+    if (!isSessionLoading && session?.user) {
+      if ((session.user as any).role === "companion") {
+        navigate({ to: "/companion" });
+      } else {
+        navigate({ to: "/dashboard" });
+      }
+    }
+  }, [session, isSessionLoading, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,9 +91,9 @@ export default function AuthPage({
         // Redirect based on role in user object
         const user = data?.user as any;
         if (user?.role === "companion") {
-          navigate({ to: "/companion" });
+          window.location.href = "/companion";
         } else {
-          navigate({ to: "/dashboard" });
+          window.location.href = "/dashboard";
         }
       }
     } catch (err) {
@@ -234,14 +246,20 @@ export default function AuthPage({
                 {mode === "login" ? (
                   <p>
                     Don't have an account?{" "}
-                    <Link to="/signup" className="text-primary font-bold hover:underline">
+                    <Link
+                      to="/signup"
+                      className="text-primary font-bold hover:underline"
+                    >
                       Sign up
                     </Link>
                   </p>
                 ) : (
                   <p>
                     Already have an account?{" "}
-                    <Link to="/login" className="text-primary font-bold hover:underline">
+                    <Link
+                      to="/login"
+                      className="text-primary font-bold hover:underline"
+                    >
                       Log in
                     </Link>
                   </p>

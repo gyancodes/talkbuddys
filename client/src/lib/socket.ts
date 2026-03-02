@@ -125,5 +125,18 @@ export class WebSocketClient {
 
 // Singleton instance
 // Note: In production, URL should come from env
-const wsUrl = import.meta.env.VITE_WS_URL || "ws://localhost:3001/ws";
-export const wsClient = new WebSocketClient(wsUrl);
+const getWsUrl = () => {
+  if (import.meta.env.VITE_WS_URL) return import.meta.env.VITE_WS_URL;
+
+  // If we are on production (talkbuddys.com), we use the dedicated api subdomain for WS
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname === "talkbuddys.com"
+  ) {
+    return "wss://api.talkbuddys.com/ws";
+  }
+
+  return "ws://localhost:3001/ws";
+};
+
+export const wsClient = new WebSocketClient(getWsUrl());
