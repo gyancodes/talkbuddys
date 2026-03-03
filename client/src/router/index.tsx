@@ -22,49 +22,47 @@ import AnalyticsDashboard from "../pages/admin/AnalyticsDashboard";
 import AppMonitoring from "../pages/admin/AppMonitoring";
 import AdminSettings from "../pages/admin/AdminSettings";
 
-// Root route
+import { isAdminSubdomain } from "../lib/subdomain";
+
+// ─── Root route ──────────────────────────────────────────────
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
 });
 
-// Home route
+// ─── Main App Routes (only used on main domain) ─────────────
+
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   component: Home,
 });
 
-// Login route
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
   component: () => <AuthPage mode="login" />,
 });
 
-// Signup route
 const signupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/signup",
   component: () => <AuthPage mode="signup" />,
 });
 
-// Dashboard route
 const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dashboard",
   component: Dashboard,
 });
 
-// Companion Dashboard route
 const companionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/companion",
   component: CompanionDashboard,
 });
 
-// ─── Admin Routes ───────────────────────────────────────────────
+// ─── Admin Routes (nested under /admin on main domain) ──────
 
-// Admin layout route (parent for all admin pages)
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
@@ -75,21 +73,18 @@ const adminRoute = createRoute({
   ),
 });
 
-// Admin overview (index)
 const adminIndexRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/",
   component: AdminOverview,
 });
 
-// Admin users
 const adminUsersRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/users",
   component: UserManagement,
 });
 
-// Admin user detail
 const adminUserDetailRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/users/$userId",
@@ -99,14 +94,12 @@ const adminUserDetailRoute = createRoute({
   },
 });
 
-// Admin companions
 const adminCompanionsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/companions",
   component: CompanionManagement,
 });
 
-// Admin companion detail
 const adminCompanionDetailRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/companions/$companionId",
@@ -116,69 +109,174 @@ const adminCompanionDetailRoute = createRoute({
   },
 });
 
-// Admin revenue
 const adminRevenueRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/revenue",
   component: RevenueManagement,
 });
 
-// Admin verification
 const adminVerificationRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/verification",
   component: VerificationQueue,
 });
 
-// Admin analytics
 const adminAnalyticsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/analytics",
   component: AnalyticsDashboard,
 });
 
-// Admin monitoring
 const adminMonitoringRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/monitoring",
   component: AppMonitoring,
 });
 
-// Admin settings
 const adminSettingsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "/settings",
   component: AdminSettings,
 });
 
-// NotFound route
+const adminChildren = [
+  adminIndexRoute,
+  adminUsersRoute,
+  adminUserDetailRoute,
+  adminCompanionsRoute,
+  adminCompanionDetailRoute,
+  adminRevenueRoute,
+  adminVerificationRoute,
+  adminAnalyticsRoute,
+  adminMonitoringRoute,
+  adminSettingsRoute,
+];
+
+// ─── Subdomain Admin Routes (at root level on admin.*) ──────
+
+const subdomainAdminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  component: () => (
+    <AdminLayout>
+      <Outlet />
+    </AdminLayout>
+  ),
+});
+
+const subAdminIndexRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/",
+  component: AdminOverview,
+});
+
+const subAdminUsersRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/users",
+  component: UserManagement,
+});
+
+const subAdminUserDetailRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/users/$userId",
+  component: function SubAdminUserDetailPage() {
+    const { userId } = subAdminUserDetailRoute.useParams();
+    return <UserDetail userId={userId} />;
+  },
+});
+
+const subAdminCompanionsRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/companions",
+  component: CompanionManagement,
+});
+
+const subAdminCompanionDetailRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/companions/$companionId",
+  component: function SubAdminCompanionDetailPage() {
+    const { companionId } = subAdminCompanionDetailRoute.useParams();
+    return <UserDetail userId={companionId} />;
+  },
+});
+
+const subAdminRevenueRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/revenue",
+  component: RevenueManagement,
+});
+
+const subAdminVerificationRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/verification",
+  component: VerificationQueue,
+});
+
+const subAdminAnalyticsRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/analytics",
+  component: AnalyticsDashboard,
+});
+
+const subAdminMonitoringRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/monitoring",
+  component: AppMonitoring,
+});
+
+const subAdminSettingsRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/settings",
+  component: AdminSettings,
+});
+
+const subdomainAdminChildren = [
+  subAdminIndexRoute,
+  subAdminUsersRoute,
+  subAdminUserDetailRoute,
+  subAdminCompanionsRoute,
+  subAdminCompanionDetailRoute,
+  subAdminRevenueRoute,
+  subAdminVerificationRoute,
+  subAdminAnalyticsRoute,
+  subAdminMonitoringRoute,
+  subAdminSettingsRoute,
+];
+
+// ─── NotFound route ─────────────────────────────────────────
+
 const notFoundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/*",
   component: NotFound,
 });
 
-// Route tree
-const routeTree = rootRoute.addChildren([
-  indexRoute,
-  loginRoute,
-  signupRoute,
-  dashboardRoute,
-  companionRoute,
-  adminRoute.addChildren([
-    adminIndexRoute,
-    adminUsersRoute,
-    adminUserDetailRoute,
-    adminCompanionsRoute,
-    adminCompanionDetailRoute,
-    adminRevenueRoute,
-    adminVerificationRoute,
-    adminAnalyticsRoute,
-    adminMonitoringRoute,
-    adminSettingsRoute,
-  ]),
-  notFoundRoute,
-]);
+// ─── Build route tree based on subdomain ────────────────────
+
+function buildRouteTree() {
+  if (isAdminSubdomain()) {
+    // On admin.talkbuddys.com → admin routes at root level
+    return rootRoute.addChildren([
+      subdomainAdminRoute.addChildren(subdomainAdminChildren),
+      // Also include login so admin can authenticate
+      loginRoute,
+      notFoundRoute,
+    ]);
+  }
+
+  // On talkbuddys.com → normal app + admin nested under /admin
+  return rootRoute.addChildren([
+    indexRoute,
+    loginRoute,
+    signupRoute,
+    dashboardRoute,
+    companionRoute,
+    adminRoute.addChildren(adminChildren),
+    notFoundRoute,
+  ]);
+}
+
+const routeTree = buildRouteTree();
 
 // Create router
 const router = createRouter({

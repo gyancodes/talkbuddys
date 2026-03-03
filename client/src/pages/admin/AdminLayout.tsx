@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, Outlet, useLocation } from "@tanstack/react-router";
 import { useSession, signOut } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
+import { getAdminBasePath, isAdminSubdomain } from "@/lib/subdomain";
 import {
   LayoutDashboard,
   Users,
@@ -19,18 +20,29 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
+const base = getAdminBasePath();
+
 const navItems = [
-  { path: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-  { path: "/admin/users", label: "Users", icon: Users },
-  { path: "/admin/companions", label: "Companions", icon: UserCheck },
-  { path: "/admin/revenue", label: "Revenue", icon: DollarSign },
-  { path: "/admin/verification", label: "Verification", icon: ShieldCheck },
-  { path: "/admin/analytics", label: "Analytics", icon: BarChart3 },
-  { path: "/admin/monitoring", label: "Monitoring", icon: Activity },
-  { path: "/admin/settings", label: "Settings", icon: Settings },
+  {
+    path: `${base}` || "/",
+    label: "Overview",
+    icon: LayoutDashboard,
+    exact: true,
+  },
+  { path: `${base}/users`, label: "Users", icon: Users },
+  { path: `${base}/companions`, label: "Companions", icon: UserCheck },
+  { path: `${base}/revenue`, label: "Revenue", icon: DollarSign },
+  { path: `${base}/verification`, label: "Verification", icon: ShieldCheck },
+  { path: `${base}/analytics`, label: "Analytics", icon: BarChart3 },
+  { path: `${base}/monitoring`, label: "Monitoring", icon: Activity },
+  { path: `${base}/settings`, label: "Settings", icon: Settings },
 ];
 
-export default function AdminLayout({ children }: { children?: React.ReactNode }) {
+export default function AdminLayout({
+  children,
+}: {
+  children?: React.ReactNode;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
@@ -49,7 +61,11 @@ export default function AdminLayout({ children }: { children?: React.ReactNode }
           description: "Admin privileges required.",
           variant: "destructive",
         });
-        navigate({ to: "/dashboard" });
+        if (isAdminSubdomain()) {
+          window.location.href = "https://talkbuddys.com/dashboard";
+        } else {
+          navigate({ to: "/dashboard" });
+        }
       }
     }
   }, [session, isSessionLoading, navigate, toast]);
@@ -59,7 +75,11 @@ export default function AdminLayout({ children }: { children?: React.ReactNode }
     navigate({ to: "/" });
   };
 
-  if (isSessionLoading || !session?.user || (session.user as any).role !== "admin") {
+  if (
+    isSessionLoading ||
+    !session?.user ||
+    (session.user as any).role !== "admin"
+  ) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
         <div className="w-8 h-8 border-4 border-zinc-300 border-t-zinc-900 rounded-full animate-spin" />
@@ -93,7 +113,11 @@ export default function AdminLayout({ children }: { children?: React.ReactNode }
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
-            {sidebarOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            {sidebarOpen ? (
+              <X className="w-4 h-4" />
+            ) : (
+              <Menu className="w-4 h-4" />
+            )}
           </button>
         </div>
 
@@ -113,7 +137,9 @@ export default function AdminLayout({ children }: { children?: React.ReactNode }
               title={!sidebarOpen ? item.label : undefined}
             >
               <item.icon className="w-4 h-4 flex-shrink-0" />
-              {sidebarOpen && <span className="text-sm font-medium">{item.label}</span>}
+              {sidebarOpen && (
+                <span className="text-sm font-medium">{item.label}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -139,7 +165,9 @@ export default function AdminLayout({ children }: { children?: React.ReactNode }
             title={!sidebarOpen ? "Log Out" : undefined}
           >
             <LogOut className="w-4 h-4 flex-shrink-0" />
-            {sidebarOpen && <span className="text-sm font-medium">Log Out</span>}
+            {sidebarOpen && (
+              <span className="text-sm font-medium">Log Out</span>
+            )}
           </button>
         </div>
       </aside>
@@ -151,9 +179,7 @@ export default function AdminLayout({ children }: { children?: React.ReactNode }
           sidebarOpen ? "ml-64" : "ml-16",
         )}
       >
-        <div className="p-6 max-w-[1400px] mx-auto">
-          {children}
-        </div>
+        <div className="p-6 max-w-[1400px] mx-auto">{children}</div>
       </main>
     </div>
   );

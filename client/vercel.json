@@ -5,6 +5,11 @@
       "destination": "https://api.talkbuddys.com/api/:path*"
     },
     {
+      "has": [{ "type": "host", "value": "admin.talkbuddys.com" }],
+      "source": "/(.*)",
+      "destination": "/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
