@@ -142,12 +142,12 @@ export default function AuthPage({
             <BrutalCard className="p-8 md:p-10 shadow-[8px_8px_0px_0px_hsl(var(--border))]">
               <div className="text-center mb-8">
                 <h1 className="text-3xl font-display font-black mb-2">
-                  {mode === "login" ? "Welcome Back" : "Join the Waitlist"}
+                  {mode === "login" ? "Welcome Back" : "Create Your Account"}
                 </h1>
                 <p className="text-muted-foreground">
                   {mode === "login"
                     ? "Enter your credentials to access your account."
-                    : "Create an account to get early access when we launch."}
+                    : "Sign up to start connecting with real people."}
                 </p>
               </div>
 
