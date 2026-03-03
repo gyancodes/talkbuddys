@@ -23,14 +23,12 @@ const rootRoute = createRootRoute({
 // ─── Main App Routes (only used on main domain) ─────────────
 
 const indexRoute = createRoute({
-  id: "index",
   getParentRoute: () => rootRoute,
   path: "/",
   component: Home,
 });
 
 const loginRoute = createRoute({
-  id: "login",
   getParentRoute: () => rootRoute,
   path: "/login",
   component: () => <AuthPage mode="login" />,
@@ -158,7 +156,6 @@ const subdomainAdminRoute = createRoute({
 });
 
 const adminLoginRoute = createRoute({
-  id: "admin-login",
   getParentRoute: () => rootRoute,
   path: "/login",
   component: Admin.AdminLogin,
