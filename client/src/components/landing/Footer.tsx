@@ -1,5 +1,6 @@
 import { BrutalButton } from "@/components/ui/brutal-card";
 import { Heart, Instagram, Twitter, Linkedin } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 
 export function CTA() {
   return (
@@ -82,13 +83,15 @@ export function Footer() {
               Want to become a companion?
             </h3>
             <p className="text-lg font-medium opacity-90">
-              Earn money by having meaningful conversations. Flexible hours,
-              good pay.
+              Have meaningful conversations and help people feel heard. Flexible
+              hours, your own schedule.
             </p>
           </div>
-          <BrutalButton className="bg-card text-card-foreground hover:bg-secondary px-8 py-4 text-lg border-2 border-border shadow-[4px_4px_0px_0px_hsl(var(--border))]">
-            APPLY NOW
-          </BrutalButton>
+          <Link to="/signup">
+            <BrutalButton className="bg-card text-card-foreground hover:bg-secondary px-8 py-4 text-lg border-2 border-border shadow-[4px_4px_0px_0px_hsl(var(--border))]">
+              APPLY NOW
+            </BrutalButton>
+          </Link>
         </div>
       </div>
 

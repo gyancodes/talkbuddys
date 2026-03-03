@@ -222,7 +222,7 @@ export default function AuthPage({
                       htmlFor="companion-check"
                       className="font-bold cursor-pointer select-none"
                     >
-                      Join as a Companion (Earn Money)
+                      Join as a Companion
                     </Label>
                   </div>
                 )}
