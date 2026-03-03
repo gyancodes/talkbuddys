@@ -23,12 +23,14 @@ const rootRoute = createRootRoute({
 // ─── Main App Routes (only used on main domain) ─────────────
 
 const indexRoute = createRoute({
+  id: "index",
   getParentRoute: () => rootRoute,
   path: "/",
   component: Home,
 });
 
 const loginRoute = createRoute({
+  id: "login",
   getParentRoute: () => rootRoute,
   path: "/login",
   component: () => <AuthPage mode="login" />,
@@ -72,13 +74,13 @@ const adminIndexRoute = createRoute({
 
 const adminUsersRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/users",
+  path: "users",
   component: Admin.UserManagement,
 });
 
 const adminUserDetailRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/users/$userId",
+  path: "users/$userId",
   component: function AdminUserDetailPage() {
     const { userId } = adminUserDetailRoute.useParams();
     return <Admin.UserDetail userId={userId} />;
@@ -87,13 +89,13 @@ const adminUserDetailRoute = createRoute({
 
 const adminCompanionsRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/companions",
+  path: "companions",
   component: Admin.CompanionManagement,
 });
 
 const adminCompanionDetailRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/companions/$companionId",
+  path: "companions/$companionId",
   component: function AdminCompanionDetailPage() {
     const { companionId } = adminCompanionDetailRoute.useParams();
     return <Admin.UserDetail userId={companionId} />;
@@ -102,31 +104,31 @@ const adminCompanionDetailRoute = createRoute({
 
 const adminRevenueRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/revenue",
+  path: "revenue",
   component: Admin.RevenueManagement,
 });
 
 const adminVerificationRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/verification",
+  path: "verification",
   component: Admin.VerificationQueue,
 });
 
 const adminAnalyticsRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/analytics",
+  path: "analytics",
   component: Admin.AnalyticsDashboard,
 });
 
 const adminMonitoringRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/monitoring",
+  path: "monitoring",
   component: Admin.AppMonitoring,
 });
 
 const adminSettingsRoute = createRoute({
   getParentRoute: () => adminRoute,
-  path: "/settings",
+  path: "settings",
   component: Admin.AdminSettings,
 });
 
@@ -146,8 +148,8 @@ const adminChildren = [
 // ─── Subdomain Admin Routes (at root level on admin.*) ──────
 
 const subdomainAdminRoute = createRoute({
+  id: "subdomain-admin-layout",
   getParentRoute: () => rootRoute,
-  path: "/",
   component: () => (
     <Admin.AdminLayout>
       <Outlet />
@@ -156,6 +158,7 @@ const subdomainAdminRoute = createRoute({
 });
 
 const adminLoginRoute = createRoute({
+  id: "admin-login",
   getParentRoute: () => rootRoute,
   path: "/login",
   component: Admin.AdminLogin,
@@ -244,7 +247,7 @@ const subdomainAdminChildren = [
 
 const notFoundRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/*",
+  path: "*",
   component: NotFound,
 });
 
