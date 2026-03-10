@@ -17,7 +17,11 @@ export class BillingWebSocket {
   }
 
   connect() {
-    if (this.socket?.readyState === WebSocket.OPEN) return;
+    if (
+      this.socket?.readyState === WebSocket.OPEN ||
+      this.socket?.readyState === WebSocket.CONNECTING
+    )
+      return;
     this.manualClose = false;
 
     this.socket = new WebSocket(this.url);

@@ -1,8 +1,11 @@
 import { motion } from "framer-motion";
+import { useNavigate } from "@tanstack/react-router";
 import { BrutalButton } from "@/components/ui/brutal-card";
-import { ShieldCheck, ArrowRight } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
 export function Hero() {
+  const navigate = useNavigate();
+
   return (
     <section className="relative overflow-hidden bg-background pt-24 pb-12 md:pt-32 md:pb-20 lg:min-h-screen lg:flex lg:items-center">
       {/* Abstract Background Shapes */}
@@ -33,15 +36,18 @@ export function Hero() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 md:gap-5 justify-center lg:justify-start px-4 md:px-0">
-              <BrutalButton className="text-base md:text-lg py-3 md:py-4 px-6 md:px-8 bg-black text-white dark:bg-white dark:text-black hover:bg-black/90 dark:hover:bg-white/90 shadow-[6px_6px_0px_0px_rgba(255,0,128,1)] border-transparent hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[3px_3px_0px_0px_rgba(255,0,128,1)] w-full sm:w-auto">
+              <BrutalButton
+                onClick={() => void navigate({ to: "/signup" })}
+                className="text-base md:text-lg py-3 md:py-4 px-6 md:px-8 bg-black text-white dark:bg-white dark:text-black hover:bg-black/90 dark:hover:bg-white/90 shadow-[6px_6px_0px_0px_rgba(255,0,128,1)] border-transparent hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[3px_3px_0px_0px_rgba(255,0,128,1)] w-full sm:w-auto"
+              >
                 Sign Up
               </BrutalButton>
               <BrutalButton
                 variant="secondary"
-                className="text-base md:text-lg py-3 md:py-4 px-6 md:px-8 flex items-center justify-center gap-2 group w-full sm:w-auto"
+                onClick={() => void navigate({ to: "/login" })}
+                className="text-base md:text-lg py-3 md:py-4 px-6 md:px-8 flex items-center justify-center w-full sm:w-auto"
               >
-                Learn More{" "}
-                <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
+                Log In
               </BrutalButton>
             </div>
           </motion.div>

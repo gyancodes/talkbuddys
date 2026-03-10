@@ -131,6 +131,8 @@ const PRESENCE_CHANNEL = "tb_presence";
 // ─── Shared RTM instance to prevent multiple logins per tab ──────
 let sharedRtm: any = null;
 let sharedIsConnecting = false;
+let sharedIsConnected = false;
+let currentUserId: string | null = null;
 
 // ─── Hook implementation ────────────────────────────────────────
 
@@ -316,16 +318,33 @@ export function useAgoraSignaling(
   // ─── Connect to Agora RTM ────────────────────────────────────
 
   const connect = useCallback(async () => {
-    // Check shared and local state without adding them to dependencies if possible,
-    // but here we use the values at call-time.
-    // We check sharedIsConnecting which is a module-level variable (stable).
-    if (sharedIsConnecting) return;
+    if (!userId) return;
 
-    // Check current state via ref if we want to be absolutely stable,
-    // but checking isConnected here is okay as long as we don't trigger the effect.
-    // However, to fix the loop, connect MUST NOT depend on isConnected.
+    // If we're already connecting or already connected AS THIS USER, skip.
+    if (sharedIsConnecting) return;
+    if (sharedIsConnected && currentUserId === userId && sharedRtm) {
+      // Still need to ensure listeners are attached for THIS instance
+      sharedRtm.removeEventListener("message", handleRtmMessage);
+      sharedRtm.removeEventListener("presence", handlePresenceEvent);
+      sharedRtm.addEventListener("message", handleRtmMessage);
+      sharedRtm.addEventListener("presence", handlePresenceEvent);
+
+      setIsConnected(true);
+      return;
+    }
+
+    // If the user changed, we should probably logout and re-create.
+    // For now, let's just re-login if the ID differs, but v2 requires a new instance for a new ID.
+    if (sharedRtm && currentUserId !== userId) {
+      try {
+        await sharedRtm.logout();
+      } catch (err) {}
+      sharedRtm = null;
+      sharedIsConnected = false;
+    }
 
     sharedIsConnecting = true;
+    currentUserId = userId;
     setIsConnecting(true);
     setError(null);
 
@@ -343,12 +362,16 @@ export function useAgoraSignaling(
       sharedRtm.addEventListener("message", handleRtmMessage);
       sharedRtm.addEventListener("presence", handlePresenceEvent);
 
-      await sharedRtm.login({ token });
+      // Only login if not already connected
+      if (!sharedIsConnected) {
+        await sharedRtm.login({ token });
+        sharedIsConnected = true;
 
-      await sharedRtm.subscribe(PRESENCE_CHANNEL, {
-        withPresence: true,
-        withMessage: false,
-      });
+        await sharedRtm.subscribe(PRESENCE_CHANNEL, {
+          withPresence: true,
+          withMessage: false,
+        });
+      }
 
       setIsConnected(true);
       setIsConnecting(false);
@@ -358,8 +381,9 @@ export function useAgoraSignaling(
       setError(message);
       setIsConnecting(false);
       sharedIsConnecting = false;
+      sharedIsConnected = false;
     }
-  }, [userId, handleRtmMessage, handlePresenceEvent]); // Removed isConnected dependency
+  }, [userId, handleRtmMessage, handlePresenceEvent]);
 
   // ─── Disconnect ───────────────────────────────────────────────
 
