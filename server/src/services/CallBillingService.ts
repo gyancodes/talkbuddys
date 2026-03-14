@@ -22,6 +22,10 @@ interface ActiveBillingSession {
  * Service for real-time call billing.
  * Deducts coins from caller's wallet during active calls on a 10s cycle.
  * Automatically ends calls when balance is insufficient.
+ *
+ * Wallet balance is updated in real-time every 10s (so balance checks are accurate),
+ * but only a single consolidated wallet_transaction record is created when the call ends
+ * (so the user's wallet history is clean and shows per-call billing with duration).
  */
 export class CallBillingService {
   private static activeBillingSessions = new Map<
@@ -30,6 +34,11 @@ export class CallBillingService {
   >();
   // Store completed billing totals (for calls that ended)
   private static completedBillingTotals = new Map<string, number>();
+  // Store completed billing metadata for creating the final transaction
+  private static completedBillingMeta = new Map<
+    string,
+    { callerId: string; calleeId: string; ratePerMinute: number; startTime: Date }
+  >();
 
   /**
    * Starts real-time billing for an active call session.
@@ -102,6 +111,9 @@ export class CallBillingService {
   /**
    * Bills one 10-second interval for the call session.
    * Called every 10 seconds by the interval timer.
+   *
+   * Uses debitCreditsQuiet (no transaction record) — the consolidated
+   * transaction is recorded when the call ends via stopBilling().
    */
   private static async billInterval(
     sessionId: string,
@@ -165,18 +177,10 @@ export class CallBillingService {
     }
 
     try {
-      // Deduct coins for this interval.
-      const description = `Call charge - ${billingSession.ratePerMinute} coins/min (10s interval)`;
-      const debitResult = await WalletService.debitCredits(
+      // Deduct coins for this interval (no transaction record — recorded at call end).
+      const debitResult = await WalletService.debitCreditsQuiet(
         billingSession.callerId,
         chargeableCredits,
-        description,
-        {
-          sessionId,
-          calleeId: billingSession.calleeId,
-          interval: "10s",
-          callType: session.callType,
-        },
       );
 
       // Update total billed amount
@@ -256,7 +260,7 @@ export class CallBillingService {
     const callerId = billingSession?.callerId;
     const calleeId = billingSession?.calleeId;
 
-    // Stop billing first
+    // Stop billing first (this also records the consolidated transaction)
     this.stopBilling(sessionId);
 
     try {
@@ -266,6 +270,12 @@ export class CallBillingService {
       if (callerId && calleeId) {
         // Notify both users
         await PresenceService.notifyBillingEnd(sessionId, callerId, calleeId);
+
+        // Restore presence to online and broadcast
+        await PresenceService.setUserPresence(callerId, "online");
+        await PresenceService.setUserPresence(calleeId, "online");
+        PresenceService.broadcastPresenceUpdate(callerId, "online");
+        PresenceService.broadcastPresenceUpdate(calleeId, "online");
 
         logger.info(
           { sessionId, reason, remainingBalance },
@@ -282,18 +292,50 @@ export class CallBillingService {
 
   /**
    * Stops billing for a session (when call ends normally).
+   * Records a single consolidated wallet transaction for the entire call.
    * Does not end the call - assumes SessionService.endSession was already called.
    */
   static stopBilling(sessionId: string): void {
     const billingSession = this.activeBillingSessions.get(sessionId);
     if (billingSession) {
       clearInterval(billingSession.intervalId);
+
+      const totalBilled = billingSession.totalBilled;
+      const durationSeconds = Math.floor(
+        (Date.now() - billingSession.startTime.getTime()) / 1000,
+      );
+
       // Store total billed before deleting
-      this.completedBillingTotals.set(sessionId, billingSession.totalBilled);
+      this.completedBillingTotals.set(sessionId, totalBilled);
+      this.completedBillingMeta.set(sessionId, {
+        callerId: billingSession.callerId,
+        calleeId: billingSession.calleeId,
+        ratePerMinute: billingSession.ratePerMinute,
+        startTime: billingSession.startTime,
+      });
       this.activeBillingSessions.delete(sessionId);
 
+      // Record consolidated wallet transaction asynchronously
+      if (totalBilled > 0) {
+        WalletService.recordCallCharge(
+          billingSession.callerId,
+          totalBilled,
+          durationSeconds,
+          {
+            sessionId,
+            calleeId: billingSession.calleeId,
+            ratePerMinute: billingSession.ratePerMinute,
+          },
+        ).catch((err) => {
+          logger.error(
+            { err, sessionId, totalBilled },
+            "Failed to record consolidated call charge transaction",
+          );
+        });
+      }
+
       logger.info(
-        { sessionId, totalBilled: billingSession.totalBilled },
+        { sessionId, totalBilled, durationSeconds },
         "Stopped billing for call",
       );
     }

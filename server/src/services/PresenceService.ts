@@ -175,7 +175,7 @@ export class PresenceService {
    */
   static broadcastPresenceUpdate(
     userId: string,
-    state: "online" | "offline",
+    state: "online" | "offline" | "busy",
   ): void {
     const message = JSON.stringify({
       type: "presenceUpdate",

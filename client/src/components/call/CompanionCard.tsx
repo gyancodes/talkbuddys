@@ -14,6 +14,7 @@ export interface Companion {
   rating?: number;
   reviewCount?: number;
   isOnline?: boolean;
+  presenceState?: "online" | "busy" | "offline";
   verified?: boolean;
 }
 
@@ -32,8 +33,9 @@ export function CompanionCard({
   onChat,
   disabled = false,
 }: CompanionCardProps) {
+  const isBusy = companion.presenceState === "busy";
   const isOffline = !companion.isOnline;
-  const cardDisabled = disabled || isOffline;
+  const cardDisabled = disabled || isOffline || isBusy;
 
   return (
     <div
@@ -44,8 +46,15 @@ export function CompanionCard({
           : "hover:shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:-translate-y-1",
       )}
     >
-      {/* Online indicator */}
-      {companion.isOnline && (
+      {/* Status indicator */}
+      {isBusy ? (
+        <div className="absolute top-3 right-3 flex items-center gap-1.5">
+          <span className="relative flex h-3 w-3">
+            <span className="relative inline-flex rounded-full h-3 w-3 bg-yellow-500" />
+          </span>
+          <span className="text-xs font-semibold text-yellow-600">On Call</span>
+        </div>
+      ) : companion.isOnline ? (
         <div className="absolute top-3 right-3 flex items-center gap-1.5">
           <span className="relative flex h-3 w-3">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
@@ -53,7 +62,7 @@ export function CompanionCard({
           </span>
           <span className="text-xs font-semibold text-green-600">Online</span>
         </div>
-      )}
+      ) : null}
 
       {/* Profile section */}
       <div className="flex items-start gap-3 mb-3">

@@ -558,7 +558,7 @@ export function useAgoraSignaling(
       if (state === "online") {
         onlineUsersRef.current.add(presenceUserId);
         callbacksRef.current.onUserOnline?.(presenceUserId);
-      } else if (state === "offline") {
+      } else if (state === "offline" || state === "busy") {
         onlineUsersRef.current.delete(presenceUserId);
         callbacksRef.current.onUserOffline?.(presenceUserId);
       }

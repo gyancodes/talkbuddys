@@ -35,6 +35,7 @@ import {
 } from "@/components/call";
 import type { Companion } from "@/components/call";
 import { TransactionHistory } from "@/components/TransactionHistory";
+import { billingWs } from "@/lib/socket";
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -189,7 +190,7 @@ export default function Dashboard() {
     },
     onUserOnline: (userId: string) => {
       setCompanions((prev) =>
-        prev.map((c) => (c.id === userId ? { ...c, isOnline: true } : c)),
+        prev.map((c) => (c.id === userId ? { ...c, isOnline: true, presenceState: "online" as const } : c)),
       );
     },
     onUserOffline: (userId: string) => {
@@ -302,6 +303,7 @@ export default function Dashboard() {
             rating: c.rating as number | undefined,
             reviewCount: c.reviewCount as number | undefined,
             isOnline: c.isOnline as boolean | undefined,
+            presenceState: (c.presenceState as "online" | "busy" | "offline") || (c.isOnline ? "online" : "offline"),
             verified: c.verified as boolean | undefined,
           }))
           .filter((c: Companion) => c.id !== session.user?.id);
@@ -320,6 +322,32 @@ export default function Dashboard() {
     const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
   }, [session?.user?.id]);
+
+  // ─── Sync presenceState from WS updates (busy/online/offline) ────
+  useEffect(() => {
+    const handlePresenceState = (payload: any) => {
+      const userId = payload?.userId;
+      const state = payload?.state as "online" | "busy" | "offline" | undefined;
+      if (!userId || !state) return;
+
+      setCompanions((prev) =>
+        prev.map((c) =>
+          c.id === userId
+            ? {
+                ...c,
+                presenceState: state,
+                isOnline: state === "online",
+              }
+            : c,
+        ),
+      );
+    };
+
+    billingWs.on("presenceUpdate", handlePresenceState);
+    return () => {
+      billingWs.off("presenceUpdate", handlePresenceState);
+    };
+  }, []);
 
   // ─── Call actions ───────────────────────────────────────────
 

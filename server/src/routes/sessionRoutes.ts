@@ -248,6 +248,10 @@ router.post(
       await PresenceService.setUserPresence(session.callerId, "busy");
       await PresenceService.setUserPresence(session.calleeId, "busy");
 
+      // Broadcast busy status to all connected WS clients
+      PresenceService.broadcastPresenceUpdate(session.callerId, "busy");
+      PresenceService.broadcastPresenceUpdate(session.calleeId, "busy");
+
       // Return Agora details in the HTTP response (includes caller token for RTM relay)
       res.json({
         success: true,
@@ -396,6 +400,10 @@ router.post(
       // Restore presence to online
       await PresenceService.setUserPresence(session.callerId, "online");
       await PresenceService.setUserPresence(session.calleeId, "online");
+
+      // Broadcast online status to all connected WS clients
+      PresenceService.broadcastPresenceUpdate(session.callerId, "online");
+      PresenceService.broadcastPresenceUpdate(session.calleeId, "online");
 
       res.json({
         success: true,

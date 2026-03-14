@@ -518,6 +518,102 @@ export class WalletService {
     });
   }
 
+  /**
+   * Silently debit credits from a user's wallet WITHOUT creating a transaction record.
+   * Used for real-time 10s billing ticks — the consolidated transaction is recorded at call end.
+   */
+  static async debitCreditsQuiet(
+    userId: string,
+    credits: number,
+  ) {
+    return await db.transaction(async (tx) => {
+      const w = await tx.query.wallet.findFirst({
+        where: eq(wallet.userId, userId),
+      });
+
+      if (!w) {
+        throw new Error("Wallet not found");
+      }
+
+      if (w.balance < credits) {
+        throw new Error("Insufficient wallet balance");
+      }
+
+      // Update wallet balance (no transaction record)
+      const [updatedWallet] = await tx
+        .update(wallet)
+        .set({
+          balance: sql`${wallet.balance} - ${credits}`,
+          totalDebited: sql`${wallet.totalDebited} + ${credits}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(wallet.id, w.id))
+        .returning();
+
+      // Sync profile.balance
+      await tx
+        .update(profile)
+        .set({
+          balance: sql`GREATEST(COALESCE(${profile.balance}, 0) - ${credits}, 0)`,
+          updatedAt: new Date(),
+        })
+        .where(eq(profile.userId, userId));
+
+      return {
+        newBalance: updatedWallet.balance,
+      };
+    });
+  }
+
+  /**
+   * Record a single consolidated call charge transaction at end of call.
+   * This replaces the many per-10s transaction entries with one summary entry.
+   */
+  static async recordCallCharge(
+    userId: string,
+    totalCredits: number,
+    durationSeconds: number,
+    metadata: Record<string, unknown>,
+  ) {
+    if (totalCredits <= 0) return;
+
+    const w = await this.getOrCreateWallet(userId);
+    const minutes = Math.floor(durationSeconds / 60);
+    const seconds = durationSeconds % 60;
+    const durationStr = minutes > 0
+      ? `${minutes}m ${seconds}s`
+      : `${seconds}s`;
+
+    const description = `Call charge — ${totalCredits} coins for ${durationStr}`;
+
+    const [callTx] = await db
+      .insert(walletTransaction)
+      .values({
+        walletId: w.id,
+        userId,
+        amountInr: totalCredits / config.wallet.creditConversionRate,
+        credits: -totalCredits,
+        type: "debit_call",
+        status: "success",
+        description,
+        metadata: {
+          ...metadata,
+          durationSeconds,
+          totalCredits,
+        },
+      })
+      .returning();
+
+    logAudit("wallet_call_charge", userId, {
+      transactionId: callTx.id,
+      credits: totalCredits,
+      durationSeconds,
+      description,
+    });
+
+    return callTx;
+  }
+
   // ─── Demo Coins (for testing) ────────────────────────────────────
 
   /**
