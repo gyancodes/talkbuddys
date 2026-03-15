@@ -56,6 +56,7 @@ interface ActiveCallInfo {
   callType: "video" | "voice";
   remoteName: string;
   remoteAvatar?: string;
+  remoteUserId: string;
   ratePerMinute: number;
 }
 
@@ -139,6 +140,7 @@ export default function Dashboard() {
           callType: event.callType || callingType,
           remoteName: callingCompanion?.name || "Companion",
           remoteAvatar: callingCompanion?.avatar,
+          remoteUserId: callingCompanion?.id || "",
           ratePerMinute: rate,
         });
 
@@ -443,6 +445,7 @@ export default function Dashboard() {
         callType: callType || incomingCall.callType,
         remoteName: incomingCall.callerName,
         remoteAvatar: incomingCall.callerAvatar,
+        remoteUserId: callerId || incomingCall.callerId,
         ratePerMinute: 0, // Companion doesn't pay
       });
 
@@ -490,9 +493,10 @@ export default function Dashboard() {
     if (activeCall) {
       try {
         await api.sessions.end(activeCall.sessionId);
-        // Notify the companion via RTM
-        // We don't know the other userId easily here, but callEnded is also
-        // triggered server-side via the billing WS — both sides handle it.
+        // Notify the other party via RTM so their call UI closes instantly
+        if (activeCall.remoteUserId) {
+          await signaling.sendCallEnded(activeCall.remoteUserId, activeCall.sessionId);
+        }
       } catch {
         // ignore
       }
@@ -502,7 +506,7 @@ export default function Dashboard() {
     setCallingCompanion(null);
     setCallingSessionId(null);
     api.wallet.getSummary().then(setWalletSummary).catch(console.error);
-  }, [activeCall, agora]);
+  }, [activeCall, agora, signaling]);
 
   const handleLowBalance = useCallback(
     (remainingMinutes: number) => {

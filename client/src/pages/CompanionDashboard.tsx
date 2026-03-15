@@ -71,6 +71,7 @@ interface ActiveCallInfo {
   callType: "video" | "voice";
   remoteName: string;
   remoteAvatar?: string;
+  remoteUserId: string;
   ratePerMinute: number;
 }
 
@@ -347,6 +348,7 @@ export default function CompanionDashboard() {
         callType: callType || incomingCall.callType,
         remoteName: incomingCall.callerName,
         remoteAvatar: incomingCall.callerAvatar,
+        remoteUserId: callerId || incomingCall.callerId,
         ratePerMinute: 0,
       });
 
@@ -396,13 +398,17 @@ export default function CompanionDashboard() {
     if (activeCall) {
       try {
         await api.sessions.end(activeCall.sessionId);
+        // Notify the other party via RTM so their call UI closes instantly
+        if (activeCall.remoteUserId) {
+          await signaling.sendCallEnded(activeCall.remoteUserId, activeCall.sessionId);
+        }
       } catch {
         // ignore
       }
     }
     await agora.leaveChannel();
     setActiveCall(null);
-  }, [activeCall, agora]);
+  }, [activeCall, agora, signaling]);
 
   // ─── Loading state ──────────────────────────────────────────
 

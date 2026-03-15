@@ -310,6 +310,26 @@ const startServer = async () => {
 
         PresenceService.addClient(userId, ws);
 
+        // Broadcast presence immediately if this user was marked online
+        // (e.g. companion who toggled online before WS connected)
+        try {
+          const [userProfile] = await db
+            .select({
+              isOnline: schema.profile.isOnline,
+              role: schema.user.role,
+            })
+            .from(schema.profile)
+            .innerJoin(schema.user, eq(schema.user.id, schema.profile.userId))
+            .where(eq(schema.profile.userId, userId))
+            .limit(1);
+
+          if (userProfile?.isOnline) {
+            PresenceService.broadcastPresenceUpdate(userId, "online");
+          }
+        } catch (err) {
+          logger.warn({ err, userId }, "Failed to check profile for presence broadcast on connect");
+        }
+
         logger.info({ userId }, "Billing WebSocket connected");
       } catch (error) {
         logger.warn({ error }, "WebSocket auth failed");
@@ -364,6 +384,17 @@ const startServer = async () => {
         clearInterval(heartbeatInterval);
 
         if (userId) {
+          // Broadcast offline status BEFORE removing the client
+          // so all connected dashboards update instantly
+          PresenceService.broadcastPresenceUpdate(userId, "offline");
+
+          // Update persistent presence in DB
+          try {
+            await PresenceService.setUserPresence(userId, "offline");
+          } catch (err) {
+            logger.warn({ err, userId }, "Failed to set offline presence on WS close");
+          }
+
           PresenceService.removeClient(userId);
           logger.info({ userId }, "Billing WebSocket disconnected");
         }
