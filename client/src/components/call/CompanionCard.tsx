@@ -1,4 +1,4 @@
-import { Video, Phone, MessageCircle, Star } from "lucide-react";
+import { Phone, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface Companion {
@@ -30,171 +30,131 @@ export function CompanionCard({
   companion,
   onVideoCall,
   onVoiceCall,
-  onChat,
   disabled = false,
 }: CompanionCardProps) {
   const isBusy = companion.presenceState === "busy";
+  const isOnline = companion.isOnline && !isBusy;
   const isOffline = !companion.isOnline;
   const cardDisabled = disabled || isOffline || isBusy;
+
+  const imgSrc =
+    companion.avatar || `https://i.pravatar.cc/400?u=${companion.id}`;
 
   return (
     <div
       className={cn(
-        "relative rounded-2xl border-2 border-black bg-white p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all duration-200",
+        "group relative rounded-2xl overflow-hidden bg-[#1a1a2e] dark:bg-[#1a1a2e] border border-white/5 shadow-lg transition-all duration-300",
+        "bg-white dark:bg-[#1a1a2e]",
         cardDisabled
-          ? "opacity-50 grayscale"
-          : "hover:shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:-translate-y-1",
+          ? "opacity-60 grayscale-[50%]"
+          : "hover:scale-[1.02] hover:shadow-xl hover:shadow-purple-500/10",
       )}
     >
-      {/* Status indicator */}
-      {isBusy ? (
-        <div className="absolute top-3 right-3 flex items-center gap-1.5">
-          <span className="relative flex h-3 w-3">
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-yellow-500" />
-          </span>
-          <span className="text-xs font-semibold text-yellow-600">On Call</span>
-        </div>
-      ) : companion.isOnline ? (
-        <div className="absolute top-3 right-3 flex items-center gap-1.5">
-          <span className="relative flex h-3 w-3">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
-          </span>
-          <span className="text-xs font-semibold text-green-600">Online</span>
-        </div>
-      ) : null}
+      {/* Image Section */}
+      <div className="relative h-[200px] sm:h-[240px] overflow-hidden">
+        <img
+          src={imgSrc}
+          alt={companion.name}
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          loading="lazy"
+        />
 
-      {/* Profile section */}
-      <div className="flex items-start gap-3 mb-3">
-        <div className="relative">
-          <div className="w-16 h-16 rounded-xl border-2 border-black overflow-hidden bg-gradient-to-br from-purple-200 to-pink-200 flex-shrink-0">
-            {companion.avatar ? (
-              <img
-                src={companion.avatar}
-                alt={companion.name}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-2xl font-bold text-purple-600">
-                {companion.name.charAt(0).toUpperCase()}
-              </div>
-            )}
+        {/* Gradient Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+
+        {/* Status Badge */}
+        {isBusy ? (
+          <div className="absolute top-3 right-3">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-yellow-500/20 backdrop-blur-sm text-[11px] font-bold text-yellow-300 border border-yellow-500/30">
+              <span className="h-2 w-2 rounded-full bg-yellow-400" />
+              ON CALL
+            </span>
           </div>
-          {companion.verified && (
-            <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-blue-500 rounded-full border-2 border-white flex items-center justify-center">
-              <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+        ) : isOnline ? (
+          <div className="absolute top-3 right-3">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-sm text-[11px] font-bold text-white border border-white/10">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+              </span>
+              LIVE
+            </span>
+          </div>
+        ) : (
+          <div className="absolute top-3 right-3">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-sm text-[11px] font-bold text-gray-400 border border-white/5">
+              <span className="h-2 w-2 rounded-full bg-gray-500" />
+              OFFLINE
+            </span>
+          </div>
+        )}
+
+        {/* Verified Badge */}
+        {companion.verified && (
+          <div className="absolute top-3 left-3">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-blue-500/20 backdrop-blur-sm text-[10px] font-bold text-blue-300 border border-blue-500/30">
+              <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                 <path
                   fillRule="evenodd"
                   d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
                   clipRule="evenodd"
                 />
               </svg>
-            </div>
-          )}
-        </div>
+              Verified
+            </span>
+          </div>
+        )}
 
-        <div className="flex-1 min-w-0">
-          <h3 className="font-bold text-lg truncate">{companion.name}</h3>
-          {companion.rating !== undefined && companion.rating > 0 && (
-            <div className="flex items-center gap-1 mt-0.5">
-              <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-              <span className="text-sm font-semibold">{companion.rating.toFixed(1)}</span>
-              {companion.reviewCount !== undefined && companion.reviewCount > 0 && (
-                <span className="text-xs text-gray-500">({companion.reviewCount})</span>
-              )}
-            </div>
+        {/* Name & Bio Overlay */}
+        <div className="absolute bottom-3 left-3 right-3">
+          <h3 className="text-white font-bold text-lg leading-tight drop-shadow-lg truncate">
+            {companion.name}
+          </h3>
+          {companion.bio && (
+            <p className="text-white/60 text-xs mt-0.5 line-clamp-1 drop-shadow">
+              {companion.bio}
+            </p>
           )}
         </div>
       </div>
 
-      {/* Bio */}
-      {companion.bio && (
-        <p className="text-sm text-gray-600 mb-3 line-clamp-2">{companion.bio}</p>
-      )}
-
-      {/* Tags */}
-      {companion.tags && companion.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          {companion.tags.slice(0, 4).map((tag) => (
-            <span
-              key={tag}
-              className="px-2 py-0.5 text-xs font-medium rounded-full bg-purple-100 text-purple-700 border border-purple-200"
-            >
-              {tag}
-            </span>
-          ))}
-          {companion.tags.length > 4 && (
-            <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-gray-100 text-gray-500">
-              +{companion.tags.length - 4}
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Languages */}
-      {companion.languages && companion.languages.length > 0 && (
-        <div className="flex flex-wrap gap-1 mb-3">
-          {companion.languages.map((lang) => (
-            <span
-              key={lang}
-              className="px-2 py-0.5 text-xs font-medium rounded-full bg-blue-50 text-blue-600"
-            >
-              {lang}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Call action buttons */}
-      <div className="grid grid-cols-3 gap-2 mt-auto">
-        <button
-          onClick={() => onVideoCall(companion)}
-          disabled={cardDisabled}
-          className={cn(
-            "flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border-2 border-black font-semibold text-xs transition-all",
-            cardDisabled
-              ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-              : "bg-purple-500 text-white hover:bg-purple-600 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]",
-          )}
-        >
-          <Video className="w-4 h-4" />
-          <span>Video</span>
-          <span className="text-[10px] opacity-80">
-            ₹{companion.priceVideo || 0}/min
-          </span>
-        </button>
-
+      {/* Call Buttons */}
+      <div className="p-3 space-y-2 bg-[#12121f] dark:bg-[#12121f]">
         <button
           onClick={() => onVoiceCall(companion)}
           disabled={cardDisabled}
           className={cn(
-            "flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border-2 border-black font-semibold text-xs transition-all",
+            "w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all",
             cardDisabled
-              ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-              : "bg-green-500 text-white hover:bg-green-600 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]",
+              ? "bg-gray-800/50 text-gray-600 cursor-not-allowed"
+              : "bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400 active:scale-[0.98]",
           )}
         >
-          <Phone className="w-4 h-4" />
-          <span>Voice</span>
-          <span className="text-[10px] opacity-80">
+          <div className="w-7 h-7 rounded-lg bg-emerald-500/20 flex items-center justify-center flex-shrink-0">
+            <Phone className="w-3.5 h-3.5" />
+          </div>
+          <span>Voice Call</span>
+          <span className="ml-auto text-emerald-300/70 text-[12px]">
             ₹{companion.priceVoice || 0}/min
           </span>
         </button>
 
         <button
-          onClick={() => onChat?.(companion)}
+          onClick={() => onVideoCall(companion)}
           disabled={cardDisabled}
           className={cn(
-            "flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border-2 border-black font-semibold text-xs transition-all",
+            "w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all",
             cardDisabled
-              ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-              : "bg-blue-500 text-white hover:bg-blue-600 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]",
+              ? "bg-gray-800/50 text-gray-600 cursor-not-allowed"
+              : "bg-purple-500/15 hover:bg-purple-500/30 text-purple-400 active:scale-[0.98]",
           )}
         >
-          <MessageCircle className="w-4 h-4" />
-          <span>Chat</span>
-          <span className="text-[10px] opacity-80">
-            ₹{companion.priceChat || 0}/min
+          <div className="w-7 h-7 rounded-lg bg-purple-500/20 flex items-center justify-center flex-shrink-0">
+            <Video className="w-3.5 h-3.5" />
+          </div>
+          <span>Video Call</span>
+          <span className="ml-auto text-purple-300/70 text-[12px]">
+            ₹{companion.priceVideo || 0}/min
           </span>
         </button>
       </div>

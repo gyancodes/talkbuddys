@@ -219,3 +219,21 @@
     100% { background-position: 0% 50%; }
   }
 }
+
+/* ─── Marquee Animations ──────────────────────────────── */
+
+@keyframes marquee-scroll-left {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes marquee-scroll-right {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+
+.marquee-left {
+  animation: marquee-scroll-left linear infinite;
+}
+.marquee-right {
+  animation: marquee-scroll-right linear infinite;
+}

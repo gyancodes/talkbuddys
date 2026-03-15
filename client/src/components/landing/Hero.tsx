@@ -56,39 +56,87 @@ export function Hero() {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, delay: 0.2 }}
-            className="flex-1 relative w-full max-w-[400px] lg:max-w-none px-4 md:px-0"
+            className="hidden lg:block flex-1 relative w-full lg:h-[600px] px-4 md:px-0"
           >
-            {/* Main Visual Composition */}
-            <div className="relative mt-8 lg:mt-0 flex justify-center">
-              {/* Main Image Container */}
-              <div className="relative z-10 bg-white dark:bg-zinc-900 border-2 border-black dark:border-zinc-200 p-3 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] dark:shadow-[8px_8px_0px_0px_rgba(244,244,245,0.4)] md:shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] rotate-2 transition-transform hover:rotate-1 max-w-[320px] md:max-w-[400px] lg:max-w-[480px] w-full mx-auto">
-                <div className="absolute inset-0 bg-gradient-to-tr from-black/0 to-black/5 pointer-events-none z-10"></div>
-                <img
-                  src="/hero-people.png"
-                  alt="Real Connections"
-                  className="w-full aspect-[4/5] object-cover grayscale-[10%] contrast-110"
-                />
+            {/* Floating Avatars Composition */}
+            <div className="absolute inset-0 flex items-center justify-center scale-[0.6] sm:scale-75 md:scale-95 lg:scale-100 origin-center">
+               <div className="relative w-full max-w-[500px] h-full">
+                  {/* Center glowing element */}
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-primary/20 rounded-full blur-3xl animate-pulse" />
+                  
+                  {/* Floating Companion 1 */}
+                  <motion.div
+                    animate={{ y: [0, -15, 0] }}
+                    transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                    className="absolute top-[5%] left-[5%] md:left-[10%] bg-white dark:bg-zinc-900 border-2 border-black dark:border-zinc-300 rounded-2xl p-2.5 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] w-[150px] md:w-[170px] rotate-[-6deg]"
+                  >
+                     <div className="relative rounded-xl overflow-hidden aspect-[4/5] mb-2">
+                        <img src="https://i.pravatar.cc/300?img=47" alt="Priya" className="w-full h-full object-cover" />
+                        <div className="absolute top-2 right-2">
+                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-[10px] font-bold text-white border border-white/10">
+                             <span className="relative flex h-2 w-2">
+                               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                               <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+                             </span>
+                             LIVE
+                           </span>
+                        </div>
+                     </div>
+                     <div className="text-center pb-1">
+                       <p className="font-bold text-sm md:text-base text-black dark:text-white">Priya, 24</p>
+                       <p className="text-[11px] md:text-xs text-primary font-semibold">Video Call</p>
+                     </div>
+                  </motion.div>
 
-                {/* Overlay Tag */}
-                <div className="absolute bottom-4 left-4 right-4 md:bottom-6 md:left-6 md:right-6 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm border-2 border-black dark:border-zinc-200 p-3 md:p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] dark:shadow-[4px_4px_0px_0px_rgba(244,244,245,0.35)]">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-xs md:text-sm bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full border border-yellow-800 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-yellow-600 animate-pulse"></span>{" "}
-                      Beta
-                    </span>
-                    <ShieldCheck className="w-4 h-4 md:w-5 md:h-5 text-primary" />
-                  </div>
-                  <p className="font-bold text-base md:text-lg leading-tight">
-                    Sarah, 24
-                  </p>
-                  <p className="text-xs md:text-sm text-gray-600 dark:text-zinc-300 truncate">
-                    Looking for beta testers! 🚀
-                  </p>
-                </div>
-              </div>
+                  {/* Floating Companion 2 */}
+                  <motion.div
+                    animate={{ y: [0, 20, 0] }}
+                    transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+                    className="absolute top-[25%] right-[0%] md:right-[5%] bg-white dark:bg-zinc-900 border-2 border-black dark:border-zinc-300 rounded-2xl p-2.5 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] w-[160px] md:w-[190px] rotate-[4deg] z-20"
+                  >
+                     <div className="relative rounded-xl overflow-hidden aspect-[4/5] mb-2">
+                        <img src="https://i.pravatar.cc/300?img=44" alt="Ananya" className="w-full h-full object-cover" />
+                        <div className="absolute top-2 right-2">
+                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-[10px] font-bold text-white border border-white/10">
+                             <span className="relative flex h-2 w-2">
+                               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                               <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+                             </span>
+                             LIVE
+                           </span>
+                        </div>
+                     </div>
+                     <div className="text-center pb-1">
+                       <p className="font-bold text-sm md:text-base text-black dark:text-white">Ananya, 22</p>
+                       <p className="text-[11px] md:text-xs text-emerald-500 font-semibold">Voice Call</p>
+                     </div>
+                  </motion.div>
 
-              {/* Background Layer Element */}
-              <div className="absolute top-4 left-4 md:left-8 w-full h-full bg-primary border-2 border-black dark:border-zinc-200 -z-10 -rotate-1 max-w-[320px] md:max-w-[400px] lg:max-w-[480px]"></div>
+                  {/* Floating Companion 3 */}
+                  <motion.div
+                    animate={{ y: [0, -10, 0] }}
+                    transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+                    className="absolute bottom-[5%] md:bottom-[10%] left-[20%] md:left-[30%] bg-white dark:bg-zinc-900 border-2 border-black dark:border-zinc-300 rounded-2xl p-2.5 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] w-[140px] md:w-[160px] rotate-[-2deg] z-10"
+                  >
+                     <div className="relative rounded-xl overflow-hidden aspect-[4/5] mb-2">
+                        <img src="https://i.pravatar.cc/300?img=49" alt="Neha" className="w-full h-full object-cover" />
+                        <div className="absolute top-2 right-2">
+                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-[10px] font-bold text-white border border-white/10">
+                             <span className="relative flex h-2 w-2">
+                               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                               <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+                             </span>
+                             LIVE
+                           </span>
+                        </div>
+                     </div>
+                     <div className="text-center pb-1">
+                       <p className="font-bold text-sm md:text-base text-black dark:text-white">Neha, 25</p>
+                       <p className="text-[11px] md:text-xs text-purple-500 font-semibold">Ready to chat</p>
+                     </div>
+                  </motion.div>
+
+               </div>
             </div>
           </motion.div>
         </div>

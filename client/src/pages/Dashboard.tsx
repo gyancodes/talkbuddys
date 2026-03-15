@@ -717,22 +717,47 @@ function BrowseTab({
   onVideoCall,
   onVoiceCall,
 }: BrowseTabProps) {
+  const onlineCount = companions.filter(
+    (c) => c.isOnline || c.presenceState === "online",
+  ).length;
+
+  const sorted = [...companions].sort((a, b) => {
+    const order: Record<string, number> = { online: 0, busy: 1, offline: 2 };
+    const aState = a.presenceState || (a.isOnline ? "online" : "offline");
+    const bState = b.presenceState || (b.isOnline ? "online" : "offline");
+    return (order[aState] ?? 2) - (order[bState] ?? 2);
+  });
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Browse Companions
-        </h2>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">
-          {companions.length} companion{companions.length !== 1 ? "s" : ""}{" "}
-          available
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <span className="relative flex h-3 w-3">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
+          </span>
+          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Live Now
+          </h2>
+          {onlineCount > 0 && (
+            <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">
+              {onlineCount} online
+            </span>
+          )}
+        </div>
+        <p className="text-sm text-gray-500 dark:text-gray-400 font-medium hidden sm:block">
+          {companions.length} companion{companions.length !== 1 ? "s" : ""}
         </p>
       </div>
 
       {/* Companion Grid */}
       {isLoading ? (
-        <LoadingSpinner />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="h-[320px] rounded-2xl bg-gray-100 dark:bg-white/5 animate-pulse" />
+          ))}
+        </div>
       ) : companions.length === 0 ? (
         <div className="text-center py-20">
           <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center">
@@ -746,13 +771,13 @@ function BrowseTab({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
-          {companions.map((companion, i) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          {sorted.map((companion, i) => (
             <motion.div
               key={companion.id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
+              transition={{ delay: i * 0.03 }}
             >
               <CompanionCard
                 companion={companion}
