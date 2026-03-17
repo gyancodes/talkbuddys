@@ -141,6 +141,7 @@ export class SessionService {
         sessionId,
         activated.callerId,
         activated.calleeId,
+        activated.session.callType,
         activated.ratePerMinute,
         activated.startTime,
       );

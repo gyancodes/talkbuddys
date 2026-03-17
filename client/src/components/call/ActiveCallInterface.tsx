@@ -104,26 +104,7 @@ export function ActiveCallInterface({
     };
   }, [remoteUsers, callType]);
 
-  // Auto-hide controls after 5 seconds
-  const resetControlsTimeout = useCallback(() => {
-    setShowControls(true);
-    if (controlsTimeoutRef.current) {
-      clearTimeout(controlsTimeoutRef.current);
-    }
-    controlsTimeoutRef.current = setTimeout(() => {
-      setShowControls(false);
-    }, 5000);
-  }, []);
-
-  useEffect(() => {
-    resetControlsTimeout();
-    return () => {
-      if (controlsTimeoutRef.current) {
-        clearTimeout(controlsTimeoutRef.current);
-      }
-    };
-  }, [resetControlsTimeout]);
-
+  // Auto-hide controls removed
   const isReconnecting = connectionState === "RECONNECTING";
 
   return (

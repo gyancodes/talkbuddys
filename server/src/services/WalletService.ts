@@ -677,4 +677,63 @@ export class WalletService {
       };
     });
   }
+
+  // ─── Earnings Withdrawal ─────────────────────────────────────────
+
+  /**
+   * Withdraws companion earnings and creates a payout request.
+   */
+  static async withdrawEarnings(userId: string, amount: number, paymentMethod: string, paymentDetails: any) {
+    if (amount <= 0) {
+      throw new Error("Withdrawal amount must be greater than 0");
+    }
+
+    return await db.transaction(async (tx) => {
+      // 1. Check companion profile for earnings
+      const [userProfile] = await tx
+        .select()
+        .from(profile)
+        .where(eq(profile.userId, userId))
+        .limit(1);
+
+      if (!userProfile) {
+        throw new Error("User profile not found");
+      }
+
+      if ((userProfile.earningsPending || 0) < amount) {
+        throw new Error("Insufficient pending earnings");
+      }
+
+      // 2. Create a payout record
+      const schema = await import("../db/schema.js");
+
+      const [payoutRec] = await tx
+        .insert(schema.payout)
+        .values({
+          companionId: userId,
+          amount,
+          status: "pending",
+          paymentMethod,
+          paymentDetails,
+        } as any)
+        .returning();
+
+      // 3. Deduct from earningsPending
+      await tx
+        .update(profile)
+        .set({
+          earningsPending: sql`GREATEST(COALESCE(${profile.earningsPending}, 0) - ${amount}, 0)`,
+          updatedAt: new Date(),
+        })
+        .where(eq(profile.userId, userId));
+
+      logAudit("earnings_withdraw_requested", userId, {
+        payoutId: payoutRec.id,
+        amount,
+        paymentMethod,
+      });
+
+      return payoutRec;
+    });
+  }
 }

@@ -10,6 +10,7 @@ interface ActiveBillingSession {
   sessionId: string;
   callerId: string;
   calleeId: string;
+  callType: "video" | "voice";
   ratePerMinute: number;
   startTime: Date;
   lastBilledAt: Date;
@@ -37,7 +38,7 @@ export class CallBillingService {
   // Store completed billing metadata for creating the final transaction
   private static completedBillingMeta = new Map<
     string,
-    { callerId: string; calleeId: string; ratePerMinute: number; startTime: Date }
+    { callerId: string; calleeId: string; callType: "video" | "voice"; ratePerMinute: number; startTime: Date }
   >();
 
   /**
@@ -48,6 +49,7 @@ export class CallBillingService {
     sessionId: string,
     callerId: string,
     calleeId: string,
+    callType: "video" | "voice",
     ratePerMinute: number,
     startTime: Date,
   ): Promise<void> {
@@ -86,6 +88,7 @@ export class CallBillingService {
       sessionId,
       callerId,
       calleeId,
+      callType,
       ratePerMinute,
       startTime,
       lastBilledAt: new Date(),
@@ -310,6 +313,7 @@ export class CallBillingService {
       this.completedBillingMeta.set(sessionId, {
         callerId: billingSession.callerId,
         calleeId: billingSession.calleeId,
+        callType: billingSession.callType,
         ratePerMinute: billingSession.ratePerMinute,
         startTime: billingSession.startTime,
       });
@@ -324,6 +328,7 @@ export class CallBillingService {
           {
             sessionId,
             calleeId: billingSession.calleeId,
+            callType: billingSession.callType,
             ratePerMinute: billingSession.ratePerMinute,
           },
         ).catch((err) => {
