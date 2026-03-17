@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   Mic,
   MicOff,
@@ -284,13 +284,15 @@ export function ActiveCallInterface({
                     </button>
                   )}
 
-                  {/* End Call */}
-                  <button
-                    onClick={onEndCall}
-                    className="w-16 h-16 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-all shadow-lg"
-                  >
-                    <PhoneOff className="w-7 h-7" />
-                  </button>
+                  {/* End Call (only for caller) */}
+                  {isCaller && (
+                    <button
+                      onClick={onEndCall}
+                      className="w-16 h-16 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-all shadow-lg"
+                    >
+                      <PhoneOff className="w-7 h-7" />
+                    </button>
+                  )}
 
                   {/* Switch Camera (only for video calls) */}
                   {callType === "video" && (
