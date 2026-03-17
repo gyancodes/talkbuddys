@@ -80,6 +80,8 @@ interface CompanionProfile {
   avatar: string;
   languages: string[];
   tags: string[];
+  earningsTotal: number;
+  earningsPending: number;
 }
 
 interface SessionHistory {
@@ -119,6 +121,8 @@ export default function CompanionDashboard() {
     avatar: "",
     languages: [],
     tags: [],
+    earningsTotal: 0,
+    earningsPending: 0,
   });
 
   // Call state
@@ -208,6 +212,8 @@ export default function CompanionDashboard() {
             avatar: profileRes.data.avatar || "",
             languages: profileRes.data.languages || [],
             tags: profileRes.data.tags || [],
+            earningsTotal: profileRes.data.earningsTotal || 0,
+            earningsPending: profileRes.data.earningsPending || 0,
           });
           setIsOnline(profileRes.data.isOnline || false);
         }
@@ -534,6 +540,14 @@ export default function CompanionDashboard() {
               userName={session.user.name || "Companion"}
               totalCalls={totalCalls}
               sessionHistory={sessionHistory}
+              earningsTotal={profile.earningsTotal}
+              earningsPending={profile.earningsPending}
+              onWithdrawSuccess={(amount) => {
+                setProfile(prev => ({
+                  ...prev,
+                  earningsPending: Math.max(0, prev.earningsPending - amount)
+                }));
+              }}
             />
           )}
           {activeTab === "profile" && (
@@ -560,6 +574,9 @@ function DashboardTab({
   userName,
   totalCalls,
   sessionHistory,
+  earningsTotal,
+  earningsPending,
+  onWithdrawSuccess,
 }: {
   isOnline: boolean;
   onToggleStatus: () => void;
@@ -567,6 +584,9 @@ function DashboardTab({
   userName: string;
   totalCalls: number;
   sessionHistory: SessionHistory[];
+  earningsTotal: number;
+  earningsPending: number;
+  onWithdrawSuccess: (amount: number) => void;
 }) {
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -638,6 +658,31 @@ function DashboardTab({
                 {totalCalls}
               </p>
             </div>
+          </div>
+        </div>
+
+        {/* Earnings Card */}
+        <div className="bg-white dark:bg-white/5 rounded-2xl border border-slate-100 dark:border-white/5 p-6 md:col-span-2 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
+              <Sun className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Pending Earnings
+              </p>
+              <p className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                {earningsPending} <span className="text-sm font-normal text-slate-500">coins</span>
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="text-right">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Total Earned</p>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">{earningsTotal} coins</p>
+            </div>
+            <div className="w-px h-8 bg-slate-200 dark:bg-white/10 hidden md:block"></div>
+            <WithdrawDialog earningsPending={earningsPending} onSuccess={onWithdrawSuccess} />
           </div>
         </div>
 
@@ -888,6 +933,141 @@ function ReportUserDialog({
             Submit Report
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Withdraw Dialog ────────────────────────────────────────────
+
+function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }: { onChange?: () => void, earningsPending: number, onSuccess: (amount: number) => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { toast } = useToast();
+  const [amount, setAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("bank_transfer");
+  const [paymentDetails, setPaymentDetails] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    const withdrawAmount = Number(amount);
+    if (!withdrawAmount || withdrawAmount <= 0) {
+      toast({ title: "Error", description: "Please enter a valid amount.", variant: "destructive" });
+      return;
+    }
+
+    if (withdrawAmount > earningsPending) {
+      toast({ title: "Error", description: "You cannot withdraw more than your pending earnings.", variant: "destructive" });
+      return;
+    }
+
+    if (!paymentDetails.trim()) {
+      toast({ title: "Error", description: "Please enter your payment details.", variant: "destructive" });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await api.wallet.withdraw(withdrawAmount, paymentMethod, paymentDetails);
+      toast({
+        title: "Withdrawal Requested",
+        description: `Your request to withdraw ${withdrawAmount} coins has been submitted.`,
+      });
+      onSuccess(withdrawAmount);
+      setIsOpen(false);
+      setAmount("");
+      setPaymentDetails("");
+      onChange();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to submit withdrawal request.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button variant="default" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full px-6" disabled={earningsPending <= 0}>
+          Withdraw
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Withdraw Earnings</DialogTitle>
+          <DialogDescription>
+            Request a payout of your pending earnings. Minimum withdrawal is 100 coins.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label>Available to Withdraw</Label>
+            <div className="text-2xl font-bold text-emerald-600">{earningsPending} coins</div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="amount">Amount (Coins)</Label>
+            <Input
+              id="amount"
+              type="number"
+              placeholder="e.g. 500"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              min="100"
+              max={earningsPending}
+              disabled={isSubmitting}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="paymentMethod">Payment Method</Label>
+            <Select value={paymentMethod} onValueChange={setPaymentMethod} disabled={isSubmitting}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select method" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                <SelectItem value="upi">UPI</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="paymentDetails">Account Details</Label>
+            <Textarea
+              id="paymentDetails"
+              placeholder={paymentMethod === "upi" ? "Enter your UPI ID" : "Enter Bank Name, Account Number, and IFSC Code"}
+              value={paymentDetails}
+              onChange={(e) => setPaymentDetails(e.target.value)}
+              disabled={isSubmitting}
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsOpen(false)}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSubmitting} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                "Request Payout"
+              )}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

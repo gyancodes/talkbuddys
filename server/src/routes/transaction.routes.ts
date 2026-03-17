@@ -257,4 +257,40 @@ router.post("/webhook", async (req: any, res) => {
   }
 });
 
+// ─── POST /api/wallet/withdraw ──────────────────────────────────
+// Withdraw companion earnings
+
+router.post("/withdraw", requireAuth, async (req: any, res) => {
+  try {
+    const { amount, paymentMethod, paymentDetails } = req.body;
+
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ error: "Invalid amount" });
+    }
+    if (!paymentMethod) {
+      return res.status(400).json({ error: "Payment method is required" });
+    }
+    if (!paymentDetails) {
+      return res.status(400).json({ error: "Payment details are required" });
+    }
+
+    const result = await WalletService.withdrawEarnings(
+      req.user.id,
+      amount,
+      paymentMethod,
+      paymentDetails,
+    );
+
+    res.json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    logger.error({ error, userId: req.user?.id }, "Earnings withdrawal failed");
+    res.status(400).json({
+      error: error.message || "Earnings withdrawal failed",
+    });
+  }
+});
+
 export default router;

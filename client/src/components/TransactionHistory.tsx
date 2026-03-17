@@ -262,9 +262,14 @@ export function TransactionHistory({
               </div>
               <div>
                 <p
-                  className={`font-medium ${compact ? "text-sm" : "text-sm"} ${TX_TYPE_COLORS[tx.type]}`}
+                  className={`font-medium flex items-center gap-2 ${compact ? "text-sm" : "text-sm"} ${TX_TYPE_COLORS[tx.type]}`}
                 >
                   {tx.description || TX_TYPE_LABELS[tx.type]}
+                  {tx.type === "debit_call" && tx.metadata?.callType && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+                      {tx.metadata.callType === "video" ? "Video Call" : "Voice Call"}
+                    </span>
+                  )}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {formatDate(tx.createdAt)}

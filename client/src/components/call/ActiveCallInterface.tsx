@@ -77,8 +77,7 @@ export function ActiveCallInterface({
 }: ActiveCallInterfaceProps) {
   const localVideoRef = useRef<HTMLDivElement>(null);
   const remoteVideoRef = useRef<HTMLDivElement>(null);
-  const [showControls, setShowControls] = useState(true);
-  const controlsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Controls visibility removed - always show controls
 
   // Play local video track
   useEffect(() => {
@@ -135,7 +134,6 @@ export function ActiveCallInterface({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-50 bg-gray-900 flex flex-col"
-          onClick={resetControlsTimeout}
         >
           {/* Connection status banner */}
           {isReconnecting && (
@@ -240,7 +238,7 @@ export function ActiveCallInterface({
 
           {/* Top bar with billing (Duration only for companion, everything for caller) */}
           <AnimatePresence>
-            {showControls && (ratePerMinute > 0 || !isCaller) && (
+            {(ratePerMinute > 0 || !isCaller) && (
               <motion.div
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -262,7 +260,6 @@ export function ActiveCallInterface({
 
           {/* Bottom controls */}
           <AnimatePresence>
-            {showControls && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -325,7 +322,6 @@ export function ActiveCallInterface({
                   )}
                 </div>
               </motion.div>
-            )}
           </AnimatePresence>
         </motion.div>
       )}

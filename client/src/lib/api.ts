@@ -136,6 +136,20 @@ export const api = {
       if (!res.ok) throw new Error("Recharge failed");
       return res.json();
     },
+
+    withdraw: async (amount: number, paymentMethod: string, paymentDetails: any) => {
+      const res = await fetch(`${API_BASE}/api/wallet/withdraw`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ amount, paymentMethod, paymentDetails }),
+      });
+      if (!res.ok) {
+         const data = await res.json().catch(() => ({}));
+         throw new Error(data.error || "Withdrawal failed");
+      }
+      return res.json();
+    },
   },
   sessions: {
     create: async (calleeId: string, callType: "video" | "voice") => {
