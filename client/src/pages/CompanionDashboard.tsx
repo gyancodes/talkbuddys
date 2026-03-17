@@ -78,6 +78,7 @@ interface ActiveCallInfo {
 interface CompanionProfile {
   bio: string;
   avatar: string;
+  age: number | null;
   languages: string[];
   tags: string[];
   earningsTotal: number;
@@ -119,6 +120,7 @@ export default function CompanionDashboard() {
   const [profile, setProfile] = useState<CompanionProfile>({
     bio: "",
     avatar: "",
+    age: null,
     languages: [],
     tags: [],
     earningsTotal: 0,
@@ -210,6 +212,7 @@ export default function CompanionDashboard() {
           setProfile({
             bio: profileRes.data.bio || "",
             avatar: profileRes.data.avatar || "",
+            age: profileRes.data.dob ? new Date().getFullYear() - new Date(profileRes.data.dob).getFullYear() : null,
             languages: profileRes.data.languages || [],
             tags: profileRes.data.tags || [],
             earningsTotal: profileRes.data.earningsTotal || 0,
@@ -1098,6 +1101,8 @@ function ProfileTab({
         bio: profile.bio,
         languages: profile.languages,
         tags: profile.tags,
+        avatar: profile.avatar,
+        dob: profile.age ? new Date(new Date().getFullYear() - profile.age, 0, 1).toISOString() : undefined,
       });
       toast({
         title: "Profile Saved",
@@ -1143,6 +1148,21 @@ function ProfileTab({
     });
   };
 
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) {
+        toast({ title: "Error", description: "Image size should be less than 2MB", variant: "destructive" });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        onProfileChange({ ...profile, avatar: reader.result as string });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   return (
     <div className="max-w-3xl mx-auto space-y-8 animate-in slide-in-from-bottom-4 duration-500">
       <div>
@@ -1157,10 +1177,16 @@ function ProfileTab({
       <div className="bg-white dark:bg-white/5 rounded-3xl border border-slate-100 dark:border-white/10 p-8 space-y-8 shadow-sm">
         {/* Avatar & Name */}
         <div className="flex flex-col md:flex-row items-center md:items-start gap-6 pb-8 border-b border-slate-100 dark:border-white/10">
-          <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-white shadow-lg ring-1 ring-slate-100 dark:ring-white/10 bg-slate-100">
-            {userAvatar ? (
+          <div className="relative group w-24 h-24 rounded-full overflow-hidden border-4 border-white shadow-lg ring-1 ring-slate-100 dark:ring-white/10 bg-slate-100 cursor-pointer">
+            <input 
+              type="file" 
+              accept="image/*" 
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" 
+              onChange={handleAvatarUpload} 
+            />
+            {profile.avatar || userAvatar ? (
               <img
-                src={userAvatar}
+                src={profile.avatar || userAvatar}
                 alt={userName}
                 className="w-full h-full object-cover"
               />
@@ -1169,6 +1195,9 @@ function ProfileTab({
                 {userName.charAt(0).toUpperCase()}
               </div>
             )}
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <span className="text-white text-xs font-medium">Upload</span>
+            </div>
           </div>
           <div className="flex-1 text-center md:text-left space-y-1">
             <h3 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -1181,6 +1210,22 @@ function ProfileTab({
               </span>
             </div>
           </div>
+        </div>
+
+        {/* Age */}
+        <div className="space-y-3 max-w-[200px]">
+          <Label className="text-base font-semibold">Age</Label>
+          <Input
+            type="number"
+            min="18"
+            max="120"
+            value={profile.age || ""}
+            onChange={(e) =>
+              onProfileChange({ ...profile, age: e.target.value ? parseInt(e.target.value) : null })
+            }
+            placeholder="e.g. 25"
+            className="rounded-xl h-11"
+          />
         </div>
 
         {/* Bio */}

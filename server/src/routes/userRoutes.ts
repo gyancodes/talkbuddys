@@ -58,6 +58,7 @@ router.put(
         city,
         country,
         tags,
+        avatar,
         priceVoice,
         priceVideo,
       } = req.body;
@@ -84,6 +85,7 @@ router.put(
         city,
         country,
         tags,
+        avatar,
         priceVoice,
         priceVideo,
         // If updating profile, maybe set verificationStatus to 'pending' if it was rejected?
