@@ -14,6 +14,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
+  Video,
+  Phone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -266,8 +268,9 @@ export function TransactionHistory({
                 >
                   {tx.description || TX_TYPE_LABELS[tx.type]}
                   {tx.type === "debit_call" && (tx as any).metadata?.callType && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
-                      {(tx as any).metadata.callType === "video" ? "Video Call" : "Voice Call"}
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1 w-fit ${(tx as any).metadata.callType === 'video' ? 'bg-blue-100 text-blue-600 border border-blue-200 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-400' : 'bg-purple-100 text-purple-600 border border-purple-200 dark:bg-purple-900/30 dark:border-purple-800 dark:text-purple-400'}`}>
+                      {(tx as any).metadata.callType === 'video' ? <Video className="w-2.5 h-2.5" /> : <Phone className="w-2.5 h-2.5" />}
+                      {(tx as any).metadata.callType === "video" ? "Video Call" : "Audio Call"}
                     </span>
                   )}
                 </p>

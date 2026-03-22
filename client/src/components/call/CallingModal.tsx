@@ -24,7 +24,16 @@ export function CallingModal({
     const interval = setInterval(() => {
       setDots((prev) => (prev.length >= 3 ? "" : prev + "."));
     }, 500);
-    return () => clearInterval(interval);
+
+    const audio = new Audio("/ringtone.mp3");
+    audio.loop = true;
+    audio.play().catch(e => console.error("Error playing ringtone:", e));
+
+    return () => {
+      clearInterval(interval);
+      audio.pause();
+      audio.currentTime = 0;
+    };
   }, [isOpen]);
 
   return (
