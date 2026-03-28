@@ -29,6 +29,11 @@ export function IncomingCallModal({
       return;
     }
 
+    // Play ringing sound for the companion receiving the call
+    const audio = new Audio("/ringtone.mp3");
+    audio.loop = true;
+    audio.play().catch(e => console.error("Error playing ringtone:", e));
+
     const timer = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
@@ -40,7 +45,11 @@ export function IncomingCallModal({
       });
     }, 1000);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      audio.pause();
+      audio.currentTime = 0;
+    };
   }, [isOpen, timeoutSeconds, onDecline]);
 
   return (

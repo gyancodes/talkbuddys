@@ -13,10 +13,12 @@ import {
   Sun,
   Loader2,
   ShieldCheck,
+  Search,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useSession, signOut } from "@/lib/auth";
 import { api } from "@/lib/api";
 import type { WalletSummary } from "@/lib/api";
@@ -77,6 +79,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const isMobile = useIsMobile();
 
   // Auth
   const { data: session, isPending: isSessionLoading } = useSession();
@@ -657,8 +660,8 @@ export default function Dashboard() {
           </div>
         </nav>
 
-        {/* Tab Navigation */}
-        <div className="max-w-7xl mx-auto px-4 md:px-8 pt-4">
+        {/* Tab Navigation — hidden on mobile (bottom nav used instead) */}
+        <div className="max-w-7xl mx-auto px-4 md:px-8 pt-4 hidden md:block">
           <div className="flex gap-1 bg-gray-100 dark:bg-white/5 p-1 rounded-2xl w-fit">
             {(["browse", "profile", "wallet"] as const).map((tab) => (
               <button
@@ -685,7 +688,7 @@ export default function Dashboard() {
         </div>
 
         {/* Tab Content */}
-        <div className="max-w-7xl mx-auto px-4 md:px-8 py-6">
+        <div className={cn("max-w-7xl mx-auto px-4 md:px-8 py-6", isMobile && "pb-24")}>
           {activeTab === "browse" && (
             <BrowseTab
               companions={companions}
@@ -697,6 +700,36 @@ export default function Dashboard() {
           {activeTab === "wallet" && <WalletTab user={userData} />}
           {activeTab === "profile" && <ProfileTab user={userData} />}
         </div>
+
+        {/* Mobile Bottom Navigation */}
+        {isMobile && (
+          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/90 dark:bg-[#0a0a0a]/90 backdrop-blur-xl border-t border-gray-200 dark:border-white/10">
+            <div className="flex items-center justify-around h-16 max-w-md mx-auto">
+              {([
+                { key: "browse" as const, icon: Search, label: "Browse" },
+                { key: "profile" as const, icon: User, label: "Profile" },
+                { key: "wallet" as const, icon: Wallet, label: "Wallet" },
+              ]).map(({ key, icon: Icon, label }) => (
+                <button
+                  key={key}
+                  onClick={() => setActiveTab(key)}
+                  className={cn(
+                    "relative flex flex-col items-center justify-center gap-1 w-16 h-full transition-all",
+                    activeTab === key
+                      ? "text-purple-600 dark:text-purple-400"
+                      : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300",
+                  )}
+                >
+                  <Icon className={cn("w-5 h-5 transition-transform", activeTab === key && "scale-110")} />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider">{label}</span>
+                  {activeTab === key && (
+                    <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-purple-600 dark:bg-purple-400" />
+                  )}
+                </button>
+              ))}
+            </div>
+          </nav>
+        )}
       </div>
     </>
   );

@@ -8,7 +8,7 @@ import {
   SwitchCamera,
   AlertTriangle,
   Volume2,
-  Volume1,
+  PhoneCall,
 } from "lucide-react";
 import AgoraRTC from "agora-rtc-sdk-ng";
 import { motion, AnimatePresence } from "framer-motion";
@@ -80,7 +80,8 @@ export function ActiveCallInterface({
 }: ActiveCallInterfaceProps) {
   const localVideoRef = useRef<HTMLDivElement>(null);
   const remoteVideoRef = useRef<HTMLDivElement>(null);
-  const [isSpeaker, setIsSpeaker] = useState(true);
+  // Voice calls default to earpiece (handheld), video calls default to speaker
+  const [isSpeaker, setIsSpeaker] = useState(callType === "video");
 
   const toggleSpeaker = async () => {
     try {
@@ -311,24 +312,23 @@ export function ActiveCallInterface({
                     </button>
                   )}
 
-                  {/* Speaker Toggle (only for voice calls) */}
-                  {callType === "voice" && (
-                    <button
-                      onClick={toggleSpeaker}
-                      className={cn(
-                        "w-14 h-14 rounded-full flex items-center justify-center transition-all",
-                        isSpeaker
-                          ? "bg-white/20 text-white hover:bg-white/30"
-                          : "bg-gray-600 text-white",
-                      )}
-                    >
-                      {isSpeaker ? (
-                        <Volume2 className="w-6 h-6" />
-                      ) : (
-                        <Volume1 className="w-6 h-6" />
-                      )}
-                    </button>
-                  )}
+                  {/* Speaker / Earpiece Toggle */}
+                  <button
+                    onClick={toggleSpeaker}
+                    className={cn(
+                      "w-14 h-14 rounded-full flex items-center justify-center transition-all",
+                      isSpeaker
+                        ? "bg-white/20 text-white hover:bg-white/30"
+                        : "bg-purple-600 text-white",
+                    )}
+                    title={isSpeaker ? "Switch to earpiece" : "Switch to speaker"}
+                  >
+                    {isSpeaker ? (
+                      <Volume2 className="w-6 h-6" />
+                    ) : (
+                      <PhoneCall className="w-6 h-6" />
+                    )}
+                  </button>
 
                   {/* End Call (only for caller) */}
                   {isCaller && (
