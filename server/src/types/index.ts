@@ -186,16 +186,38 @@ export interface WalletTransaction {
   id: string;
   walletId: string;
   userId: string;
+  gatewayProvider?: string;
   gatewayOrderId?: string;
   gatewayPaymentId?: string;
+  gatewaySignature?: string;
+  gatewayCurrency?: string;
+  gatewayAmountSubunit?: number;
+  gatewayReceipt?: string;
+  gatewayStatus?: string;
   amountInr: number;
   credits: number;
   type: WalletTxType;
   status: WalletTxStatus;
   description?: string;
   metadata?: Record<string, unknown>;
+  verifiedAt?: Date;
+  failedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface PaymentGatewayEvent {
+  id: string;
+  walletTransactionId?: string | null;
+  userId?: string | null;
+  provider: string;
+  eventType: string;
+  gatewayOrderId?: string | null;
+  gatewayPaymentId?: string | null;
+  gatewaySignature?: string | null;
+  gatewayStatus?: string | null;
+  payload?: Record<string, unknown> | null;
+  createdAt: Date;
 }
 
 export interface GatewayOrder {

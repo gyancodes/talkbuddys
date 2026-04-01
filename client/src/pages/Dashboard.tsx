@@ -22,6 +22,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useSession, signOut } from "@/lib/auth";
 import { api } from "@/lib/api";
 import type { WalletSummary } from "@/lib/api";
+import { openRazorpayCheckout } from "@/lib/razorpay";
 import { useAgora } from "@/hooks/useAgora";
 import {
   useAgoraSignaling,
@@ -282,14 +283,19 @@ export default function Dashboard() {
   };
 
   // ─── Fetch wallet and companions (with polling) ───────────────
+  const refreshWalletSummary = useCallback(async () => {
+    const walletRes = await api.wallet.getSummary();
+    setWalletSummary(walletRes);
+  }, []);
+
   useEffect(() => {
     if (!session?.user?.id) return;
 
     const fetchData = async () => {
       try {
-        const [compRes, walletRes] = await Promise.all([
+        const [compRes] = await Promise.all([
           api.companions.search({}),
-          api.wallet.getSummary(),
+          refreshWalletSummary(),
         ]);
 
         // Handle both possible response formats for companions
@@ -314,7 +320,6 @@ export default function Dashboard() {
           .filter((c: Companion) => c.id !== session.user?.id);
 
         setCompanions(companionList);
-        setWalletSummary(walletRes);
         setIsLoadingCompanions(false);
       } catch (err) {
         // Log removed for production
@@ -326,7 +331,7 @@ export default function Dashboard() {
     // Polling every 30 seconds as a fallback (Agora RTM handles real-time)
     const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
-  }, [session?.user?.id]);
+  }, [session?.user?.id, refreshWalletSummary]);
 
   // ─── Sync presenceState from WS updates (busy/online/offline) ────
   useEffect(() => {
@@ -697,7 +702,12 @@ export default function Dashboard() {
               onVoiceCall={(c) => initiateCall(c, "voice")}
             />
           )}
-          {activeTab === "wallet" && <WalletTab user={userData} />}
+          {activeTab === "wallet" && (
+            <WalletTab
+              user={userData}
+              onWalletUpdated={refreshWalletSummary}
+            />
+          )}
           {activeTab === "profile" && <ProfileTab user={userData} />}
         </div>
 
@@ -841,7 +851,13 @@ interface UserData {
   memberSince: string;
 }
 
-function WalletTab({ user }: { user: UserData }) {
+function WalletTab({
+  user,
+  onWalletUpdated,
+}: {
+  user: UserData;
+  onWalletUpdated: () => Promise<void>;
+}) {
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
@@ -856,24 +872,27 @@ function WalletTab({ user }: { user: UserData }) {
       });
 
       const order = await api.wallet.createOrder(Number(amount));
-      await new Promise((resolve) => setTimeout(resolve, 800));
-
-      const mockPaymentId = `pay_mock_${Date.now()}`;
+      const payment = await openRazorpayCheckout(order, {
+        name: user.name,
+        email: user.email,
+      });
       const result = await api.wallet.verifyPayment(
-        order.orderId,
-        mockPaymentId,
-        "mock_signature",
+        payment.razorpay_order_id,
+        payment.razorpay_payment_id,
+        payment.razorpay_signature,
       );
 
       toast({
         title: "Credits Added!",
         description: `+${result.credits} credits added. New balance: ${result.newBalance}`,
       });
-      window.location.reload();
-    } catch {
+      await onWalletUpdated();
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Payment failed. Please try again.";
       toast({
         title: "Error",
-        description: "Payment failed. Please try again.",
+        description: message,
         variant: "destructive",
       });
     } finally {

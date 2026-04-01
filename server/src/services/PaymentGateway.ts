@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import Razorpay from "razorpay";
 import { GatewayOrder } from "../types/index.js";
 import { config } from "../config/index.js";
 import { logger } from "../lib/logger.js";
@@ -29,6 +30,115 @@ export interface PaymentGateway {
 
   /** Get the public key for client-side SDK initialization */
   getPublicKey(): string;
+}
+
+// ─── Real Razorpay Payment Gateway ──────────────────────────────
+// Uses the official Razorpay Node.js SDK for production/test payments.
+
+export class RazorpayGateway implements PaymentGateway {
+  private razorpay: InstanceType<typeof Razorpay>;
+  private keySecret: string;
+
+  constructor() {
+    this.keySecret = config.razorpay.keySecret;
+
+    this.razorpay = new Razorpay({
+      key_id: config.razorpay.keyId,
+      key_secret: this.keySecret,
+    });
+
+    logger.info(
+      { keyId: config.razorpay.keyId.substring(0, 12) + "..." },
+      "RazorpayGateway initialized",
+    );
+  }
+
+  async createOrder(
+    amount: number,
+    currency: string,
+    receipt: string,
+  ): Promise<GatewayOrder> {
+    // Razorpay expects amount in paise (smallest currency subunit)
+    // amount param is in INR, so multiply by 100
+    const amountInPaise = Math.round(amount * 100);
+
+    const order = await this.razorpay.orders.create({
+      amount: amountInPaise,
+      currency,
+      receipt,
+      payment_capture: true, // Auto-capture on successful payment
+    });
+
+    logger.info(
+      { orderId: order.id, amount, amountInPaise, currency, receipt },
+      "Razorpay order created",
+    );
+
+    return {
+      orderId: order.id,
+      amount,
+      currency,
+      receipt,
+      status: order.status || "created",
+    };
+  }
+
+  async verifyPayment(
+    orderId: string,
+    paymentId: string,
+    signature: string,
+  ): Promise<boolean> {
+    // Verify signature using HMAC SHA256 as per Razorpay docs:
+    // generated_signature = hmac_sha256(order_id + "|" + razorpay_payment_id, key_secret)
+    const body = `${orderId}|${paymentId}`;
+    const expectedSignature = crypto
+      .createHmac("sha256", this.keySecret)
+      .update(body)
+      .digest("hex");
+
+    if (signature.length !== expectedSignature.length) {
+      logger.warn({ orderId, paymentId }, "Razorpay signature length mismatch");
+      return false;
+    }
+
+    const isValid = crypto.timingSafeEqual(
+      Buffer.from(signature),
+      Buffer.from(expectedSignature),
+    );
+
+    logger.info(
+      { orderId, paymentId, isValid },
+      "Razorpay payment signature verification",
+    );
+
+    return isValid;
+  }
+
+  verifyWebhookSignature(body: string, signature: string): boolean {
+    const expectedSignature = crypto
+      .createHmac("sha256", config.razorpay.webhookSecret)
+      .update(body)
+      .digest("hex");
+
+    // Webhook signatures can differ in length if invalid, so handle gracefully
+    if (signature.length !== expectedSignature.length) {
+      logger.warn("Webhook signature length mismatch");
+      return false;
+    }
+
+    const isValid = crypto.timingSafeEqual(
+      Buffer.from(signature),
+      Buffer.from(expectedSignature),
+    );
+
+    logger.info({ isValid }, "Razorpay webhook signature verification");
+
+    return isValid;
+  }
+
+  getPublicKey(): string {
+    return config.razorpay.keyId;
+  }
 }
 
 // ─── Mock Payment Gateway ───────────────────────────────────────
@@ -73,20 +183,12 @@ export class MockPaymentGateway implements PaymentGateway {
     // Simulate network delay
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    // In mock mode, generate the expected signature and compare
-    const expectedSignature = this.generateSignature(
-      `${orderId}|${paymentId}`,
-    );
-
-    const isValid = signature === expectedSignature;
-
     logger.info(
-      { orderId, paymentId, isValid },
-      "Mock gateway: payment verification",
+      { orderId, paymentId },
+      "Mock gateway: payment verification (auto-approved)",
     );
 
-    // In mock mode, always return true for convenience
-    // (signature check is for demonstrating the pattern)
+    // In mock mode, always return true
     return true;
   }
 
@@ -110,10 +212,6 @@ export class MockPaymentGateway implements PaymentGateway {
     return config.razorpay.keyId;
   }
 
-  /**
-   * Generate a mock signature for a given payload.
-   * Clients can use this to create valid signatures in mock mode.
-   */
   generateSignature(payload: string): string {
     return crypto
       .createHmac("sha256", this.secret)
@@ -123,30 +221,25 @@ export class MockPaymentGateway implements PaymentGateway {
 }
 
 // ─── Gateway Factory ────────────────────────────────────────────
-// Returns the appropriate gateway based on config.
-// When Razorpay is ready, add: case "razorpay": return new RazorpayGateway();
+// Returns the appropriate gateway based on configured keys.
 
 let gatewayInstance: PaymentGateway | null = null;
 
 export function getPaymentGateway(): PaymentGateway {
   if (!gatewayInstance) {
-    // Check if real Razorpay keys are configured
     const isRealGateway =
       config.razorpay.keyId !== "mock_key_id" &&
       config.razorpay.keySecret !== "mock_key_secret";
 
     if (isRealGateway) {
-      // TODO: Replace with RazorpayGateway when SDK is integrated
-      // gatewayInstance = new RazorpayGateway();
-      logger.warn(
-        "Real Razorpay keys detected but RazorpayGateway not yet implemented. Using MockPaymentGateway.",
-      );
-      gatewayInstance = new MockPaymentGateway();
+      logger.info("Using RazorpayGateway (real/test keys detected)");
+      gatewayInstance = new RazorpayGateway();
     } else {
-      logger.info("Using MockPaymentGateway (development mode)");
+      logger.info("Using MockPaymentGateway (development mode — mock keys)");
       gatewayInstance = new MockPaymentGateway();
     }
   }
 
   return gatewayInstance;
 }
+

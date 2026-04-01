@@ -13,6 +13,18 @@ function optionalEnv(key: string, defaultValue: string): string {
   return process.env[key] || defaultValue;
 }
 
+function razorpayEnv(
+  testKey: string,
+  liveKey: string,
+  defaultValue: string,
+): string {
+  const preferTestKeys = process.env.NODE_ENV !== "production";
+  const primaryKey = preferTestKeys ? testKey : liveKey;
+  const fallbackKey = preferTestKeys ? liveKey : testKey;
+
+  return process.env[primaryKey] || process.env[fallbackKey] || defaultValue;
+}
+
 function numberEnv(key: string, defaultValue: number): number {
   const raw = process.env[key];
   if (!raw) return defaultValue;
@@ -85,9 +97,18 @@ export const config = {
   },
 
   razorpay: {
-    keyId: optionalEnv("RAZORPAY_KEY_ID", "mock_key_id"),
-    keySecret: optionalEnv("RAZORPAY_KEY_SECRET", "mock_key_secret"),
-    webhookSecret: optionalEnv(
+    keyId: razorpayEnv(
+      "RAZORPAY_TEST_KEY_ID",
+      "RAZORPAY_KEY_ID",
+      "mock_key_id",
+    ),
+    keySecret: razorpayEnv(
+      "RAZORPAY_TEST_KEY_SECRET",
+      "RAZORPAY_KEY_SECRET",
+      "mock_key_secret",
+    ),
+    webhookSecret: razorpayEnv(
+      "RAZORPAY_TEST_WEBHOOK_SECRET",
       "RAZORPAY_WEBHOOK_SECRET",
       "mock_webhook_secret",
     ),

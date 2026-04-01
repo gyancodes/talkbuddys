@@ -1,6 +1,11 @@
 import { eq, desc, asc, sql, and } from "drizzle-orm";
 import { db } from "../lib/db.js";
-import { wallet, walletTransaction, profile } from "../db/schema.js";
+import {
+  wallet,
+  walletTransaction,
+  profile,
+  paymentGatewayEvent,
+} from "../db/schema.js";
 import { config } from "../config/index.js";
 import { logger } from "../lib/logger.js";
 import { logAudit } from "../lib/logger.js";
@@ -8,6 +13,31 @@ import { getPaymentGateway } from "./PaymentGateway.js";
 import type { GatewayOrder, GatewayWebhookEvent } from "../types/index.js";
 
 export class WalletService {
+  private static async logPaymentGatewayEvent(
+    executor: typeof db | any,
+    event: {
+      walletTransactionId?: string | null;
+      userId?: string | null;
+      eventType: string;
+      gatewayOrderId?: string | null;
+      gatewayPaymentId?: string | null;
+      gatewaySignature?: string | null;
+      gatewayStatus?: string | null;
+      payload?: Record<string, unknown> | null;
+    },
+  ) {
+    await executor.insert(paymentGatewayEvent).values({
+      walletTransactionId: event.walletTransactionId ?? null,
+      userId: event.userId ?? null,
+      provider: "razorpay",
+      eventType: event.eventType,
+      gatewayOrderId: event.gatewayOrderId ?? null,
+      gatewayPaymentId: event.gatewayPaymentId ?? null,
+      gatewaySignature: event.gatewaySignature ?? null,
+      gatewayStatus: event.gatewayStatus ?? null,
+      payload: event.payload ?? null,
+    });
+  }
   // ─── Credit Conversion ──────────────────────────────────────────
 
   /**
@@ -92,6 +122,7 @@ export class WalletService {
 
     // Create order with gateway
     const receipt = `wallet_${userId}_${Date.now()}`;
+    const amountInSubunit = Math.round(amountInr * 100);
     const order: GatewayOrder = await gateway.createOrder(
       amountInr,
       "INR",
@@ -104,7 +135,12 @@ export class WalletService {
       .values({
         walletId: w.id,
         userId,
+        gatewayProvider: "razorpay",
         gatewayOrderId: order.orderId,
+        gatewayCurrency: "INR",
+        gatewayAmountSubunit: amountInSubunit,
+        gatewayReceipt: receipt,
+        gatewayStatus: order.status,
         amountInr,
         credits,
         type: "credit_purchase",
@@ -113,6 +149,21 @@ export class WalletService {
         metadata: { receipt, gatewayStatus: order.status },
       })
       .returning();
+
+    await this.logPaymentGatewayEvent(db, {
+      walletTransactionId: tx.id,
+      userId,
+      eventType: "order_created",
+      gatewayOrderId: order.orderId,
+      gatewayStatus: order.status,
+      payload: {
+        amountInr,
+        amountInSubunit,
+        currency: "INR",
+        credits,
+        receipt,
+      },
+    });
 
     logger.info(
       { userId, orderId: order.orderId, amountInr, credits },
@@ -129,6 +180,8 @@ export class WalletService {
         key: gateway.getPublicKey(),
         name: "TalkBuddys",
         description: `Add ${credits} credits`,
+        amount: amountInSubunit,
+        currency: "INR",
         prefill: {},
       },
     };
@@ -147,6 +200,11 @@ export class WalletService {
     signature: string,
   ) {
     const gateway = getPaymentGateway();
+    const [existingTx] = await db
+      .select()
+      .from(walletTransaction)
+      .where(eq(walletTransaction.gatewayOrderId, orderId))
+      .limit(1);
 
     // 1. Verify with gateway
     const isValid = await gateway.verifyPayment(orderId, paymentId, signature);
@@ -157,16 +215,42 @@ export class WalletService {
         .set({
           status: "failed",
           gatewayPaymentId: paymentId,
+          gatewaySignature: signature,
+          gatewayStatus: "signature_verification_failed",
           metadata: sql`COALESCE(metadata, '{}'::jsonb) || '{"failureReason": "signature_mismatch"}'::jsonb`,
+          failedAt: new Date(),
           updatedAt: new Date(),
         })
         .where(eq(walletTransaction.gatewayOrderId, orderId));
 
+      await this.logPaymentGatewayEvent(db, {
+        walletTransactionId: existingTx?.id ?? null,
+        userId,
+        eventType: "signature_verification_failed",
+        gatewayOrderId: orderId,
+        gatewayPaymentId: paymentId,
+        gatewaySignature: signature,
+        gatewayStatus: "signature_verification_failed",
+        payload: {
+          reason: "signature_mismatch",
+        },
+      });
+
       throw new Error("Payment verification failed — invalid signature");
     }
 
+    await this.logPaymentGatewayEvent(db, {
+      walletTransactionId: existingTx?.id ?? null,
+      userId,
+      eventType: "signature_verified",
+      gatewayOrderId: orderId,
+      gatewayPaymentId: paymentId,
+      gatewaySignature: signature,
+      gatewayStatus: "signature_verified",
+    });
+
     // 2. Credit wallet atomically
-    return await this.creditWalletForOrder(userId, orderId, paymentId);
+    return await this.creditWalletForOrder(userId, orderId, paymentId, signature);
   }
 
   /**
@@ -177,6 +261,7 @@ export class WalletService {
     userId: string,
     orderId: string,
     paymentId: string,
+    signature?: string,
   ) {
     // Use a DB transaction for atomicity
     return await db.transaction(async (tx) => {
@@ -220,9 +305,26 @@ export class WalletService {
         .set({
           status: "success",
           gatewayPaymentId: paymentId,
+          gatewaySignature: signature ?? pendingTx.gatewaySignature ?? null,
+          gatewayStatus: "verified",
+          verifiedAt: new Date(),
           updatedAt: new Date(),
         })
         .where(eq(walletTransaction.id, pendingTx.id));
+
+      await this.logPaymentGatewayEvent(tx, {
+        walletTransactionId: pendingTx.id,
+        userId,
+        eventType: "wallet_credited",
+        gatewayOrderId: orderId,
+        gatewayPaymentId: paymentId,
+        gatewaySignature: signature ?? pendingTx.gatewaySignature ?? null,
+        gatewayStatus: "verified",
+        payload: {
+          credits: pendingTx.credits,
+          amountInr: pendingTx.amountInr,
+        },
+      });
 
       // Credit wallet balance
       const [updatedWallet] = await tx
@@ -299,6 +401,16 @@ export class WalletService {
       .where(eq(walletTransaction.gatewayOrderId, orderId))
       .limit(1);
 
+    await this.logPaymentGatewayEvent(db, {
+      walletTransactionId: tx?.id ?? null,
+      userId: tx?.userId ?? null,
+      eventType: `webhook_${event.event}`,
+      gatewayOrderId: orderId,
+      gatewayPaymentId: paymentId,
+      gatewayStatus: status,
+      payload: event as unknown as Record<string, unknown>,
+    });
+
     if (!tx) {
       logger.warn({ orderId }, "Webhook: no transaction found for order");
       return { processed: false, reason: "transaction_not_found" };
@@ -320,6 +432,13 @@ export class WalletService {
           orderId,
           paymentId,
         );
+        await db
+          .update(walletTransaction)
+          .set({
+            gatewayStatus: status,
+            updatedAt: new Date(),
+          })
+          .where(eq(walletTransaction.id, tx.id));
         return { processed: true, result };
       }
 
@@ -329,7 +448,9 @@ export class WalletService {
           .set({
             status: "failed",
             gatewayPaymentId: paymentId,
+            gatewayStatus: status,
             metadata: sql`COALESCE(metadata, '{}'::jsonb) || ${JSON.stringify({ failureReason: "payment_failed", gatewayStatus: status })}::jsonb`,
+            failedAt: new Date(),
             updatedAt: new Date(),
           })
           .where(eq(walletTransaction.id, tx.id));
@@ -686,6 +807,9 @@ export class WalletService {
   static async withdrawEarnings(userId: string, amount: number, paymentMethod: string, paymentDetails: any) {
     if (amount <= 0) {
       throw new Error("Withdrawal amount must be greater than 0");
+    }
+    if (amount < 100) {
+      throw new Error("Minimum withdrawal amount is 100 coins");
     }
 
     return await db.transaction(async (tx) => {

@@ -43,6 +43,36 @@ export interface PaginatedTransactions {
   hasMore: boolean;
 }
 
+export interface WalletGatewayConfig {
+  key: string;
+  name: string;
+  description: string;
+  amount: number;
+  currency: string;
+  prefill?: {
+    name?: string;
+    email?: string;
+    contact?: string;
+  };
+}
+
+export interface CreateWalletOrderResponse {
+  orderId: string;
+  amount: number;
+  currency: string;
+  credits: number;
+  transactionId: string;
+  gatewayConfig: WalletGatewayConfig;
+}
+
+export interface VerifyWalletPaymentResponse {
+  success: boolean;
+  credits: number;
+  newBalance: number;
+  transactionId: string;
+  alreadyProcessed: boolean;
+}
+
 // ─── API Client ─────────────────────────────────────────────────
 
 const API_BASE =
@@ -73,7 +103,7 @@ export const api = {
       return res.json();
     },
 
-    createOrder: async (amount: number) => {
+    createOrder: async (amount: number): Promise<CreateWalletOrderResponse> => {
       const res = await fetch(`${API_BASE}/api/wallet/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -91,7 +121,7 @@ export const api = {
       orderId: string,
       paymentId: string,
       signature: string,
-    ) => {
+    ): Promise<VerifyWalletPaymentResponse> => {
       const res = await fetch(`${API_BASE}/api/wallet/verify-payment`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

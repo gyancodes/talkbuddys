@@ -12,6 +12,8 @@ import {
   Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSession } from "@/lib/auth";
+import { openRazorpayCheckout } from "@/lib/razorpay";
 import {
   Dialog,
   DialogContent,
@@ -55,6 +57,7 @@ const RECHARGE_OPTIONS = [
 ];
 
 export function Wallet() {
+  const { data: session } = useSession();
   const [summary, setSummary] = useState<WalletSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -87,15 +90,15 @@ export function Wallet() {
 
     try {
       const order = await api.wallet.createOrder(amount);
-      await new Promise((resolve) => setTimeout(resolve, 800));
-
-      const mockPaymentId = `pay_mock_${Date.now()}`;
-      const mockSignature = "mock_signature";
+      const payment = await openRazorpayCheckout(order, {
+        name: session?.user?.name || undefined,
+        email: session?.user?.email || undefined,
+      });
 
       const result = await api.wallet.verifyPayment(
-        order.orderId,
-        mockPaymentId,
-        mockSignature,
+        payment.razorpay_order_id,
+        payment.razorpay_payment_id,
+        payment.razorpay_signature,
       );
 
       setPaymentResult({

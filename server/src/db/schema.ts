@@ -255,16 +255,45 @@ export const walletTransaction = pgTable("wallet_transaction", {
   userId: text("user_id")
     .notNull()
     .references(() => user.id),
+  gatewayProvider: text("gateway_provider").notNull().default("razorpay"),
   gatewayOrderId: text("gateway_order_id").unique(),
   gatewayPaymentId: text("gateway_payment_id"),
+  gatewaySignature: text("gateway_signature"),
+  gatewayCurrency: text("gateway_currency").notNull().default("INR"),
+  gatewayAmountSubunit: integer("gateway_amount_subunit"),
+  gatewayReceipt: text("gateway_receipt"),
+  gatewayStatus: text("gateway_status"),
   amountInr: real("amount_inr").notNull(),
   credits: integer("credits").notNull(),
   type: walletTxTypeEnum("type").notNull(),
   status: walletTxStatusEnum("status").notNull().default("pending"),
   description: text("description"),
   metadata: jsonb("metadata"),
+  verifiedAt: timestamp("verified_at"),
+  failedAt: timestamp("failed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * Payment gateway events - append-only audit trail for every observed
+ * gateway lifecycle event tied to wallet recharge transactions.
+ */
+export const paymentGatewayEvent = pgTable("payment_gateway_event", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  walletTransactionId: uuid("wallet_transaction_id").references(
+    () => walletTransaction.id,
+    { onDelete: "set null" },
+  ),
+  userId: text("user_id").references(() => user.id),
+  provider: text("provider").notNull().default("razorpay"),
+  eventType: text("event_type").notNull(),
+  gatewayOrderId: text("gateway_order_id"),
+  gatewayPaymentId: text("gateway_payment_id"),
+  gatewaySignature: text("gateway_signature"),
+  gatewayStatus: text("gateway_status"),
+  payload: jsonb("payload"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 // ─── Admin Tables ────────────────────────────────────────────────
