@@ -15,6 +15,20 @@
       "when": 1771432750802,
       "tag": "0001_warm_major_mapleleaf",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1772461146487,
+      "tag": "0002_yielding_toad",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1774760411965,
+      "tag": "0003_steep_crusher_hogan",
+      "breakpoints": true
     }
   ]
 }
