@@ -44,7 +44,7 @@ export const profileCompat = pgTable("profile", {
   verificationStatus: verificationStatusEnum("verification_status").default(
     "pending",
   ),
-  balance: real("balance").default(100),
+  balance: real("balance").default(0),
   earningsTotal: real("earnings_total").default(0),
   earningsPending: real("earnings_pending").default(0),
   isOnline: boolean("is_online").default(false),

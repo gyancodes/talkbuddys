@@ -66,14 +66,12 @@ export class WalletService {
 
     if (existing) return existing;
 
-    // Give demo coins for testing (100 coins = 100 INR equivalent)
-    const demoCoins = 100;
     const [newWallet] = await db
       .insert(wallet)
       .values({
         userId,
-        balance: demoCoins,
-        totalCredited: demoCoins,
+        balance: 0,
+        totalCredited: 0,
         totalDebited: 0,
       })
       .onConflictDoNothing({ target: wallet.userId })
