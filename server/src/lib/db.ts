@@ -76,4 +76,5 @@ export async function verifyDatabaseConnection(
 }
 
 export const db = drizzle(pool, { schema });
+export const compatDb = drizzle(pool);
 export { pool };

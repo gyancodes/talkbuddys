@@ -1,6 +1,7 @@
 import { eq, and } from "drizzle-orm";
-import { db } from "../lib/db.js";
+import { compatDb, db } from "../lib/db.js";
 import { user, profile, block } from "../db/schema.js";
+import { profileCompat } from "../db/compatSchema.js";
 import { logger } from "../lib/logger.js";
 import { User, PresenceState } from "../types/index.js";
 
@@ -123,15 +124,15 @@ export class UserService {
     isOnline: boolean,
   ): Promise<void> {
     try {
-      await db
-        .insert(profile)
+      await compatDb
+        .insert(profileCompat)
         .values({
           userId,
           isOnline,
           presenceState: isOnline ? "online" : "offline",
         })
         .onConflictDoUpdate({
-          target: profile.userId,
+          target: profileCompat.userId,
           set: {
             isOnline,
             presenceState: isOnline ? "online" : "offline",
@@ -152,15 +153,15 @@ export class UserService {
     state: PresenceState,
   ): Promise<void> {
     try {
-      await db
-        .insert(profile)
+      await compatDb
+        .insert(profileCompat)
         .values({
           userId,
           presenceState: state,
           isOnline: state !== "offline",
         })
         .onConflictDoUpdate({
-          target: profile.userId,
+          target: profileCompat.userId,
           set: {
             presenceState: state,
             isOnline: state !== "offline",
@@ -179,11 +180,11 @@ export class UserService {
         (key) => data[key] === undefined && delete data[key],
       );
 
-      await db
-        .insert(profile)
+      await compatDb
+        .insert(profileCompat)
         .values({ userId, ...data })
         .onConflictDoUpdate({
-          target: profile.userId,
+          target: profileCompat.userId,
           set: { ...data, updatedAt: new Date() },
         });
     } catch (error) {

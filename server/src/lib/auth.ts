@@ -1,15 +1,19 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { db } from "./db.js";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { compatDb, pool } from "./db.js";
 import { config } from "../config/index.js";
 import { logger } from "./logger.js";
 import * as schema from "../db/schema.js";
+import { authUserCompat, profileCompat } from "../db/compatSchema.js";
+
+const authDb = drizzle(pool);
 
 export const auth = betterAuth({
-  database: drizzleAdapter(db, {
+  database: drizzleAdapter(authDb, {
     provider: "pg",
     schema: {
-      user: schema.user,
+      user: authUserCompat,
       session: schema.session,
       account: schema.account,
       verification: schema.verification,
@@ -54,8 +58,8 @@ export const auth = betterAuth({
           const userRole = (user as any).role;
           if (userRole === "companion") {
             try {
-              await db
-                .insert(schema.profile)
+              await compatDb
+                .insert(profileCompat)
                 .values({
                   userId: user.id,
                   verified: true,
@@ -66,7 +70,7 @@ export const auth = betterAuth({
                   priceVideo: 15,
                 })
                 .onConflictDoUpdate({
-                  target: schema.profile.userId,
+                  target: profileCompat.userId,
                   set: {
                     verified: true,
                     verificationStatus: "approved",
@@ -86,15 +90,15 @@ export const auth = betterAuth({
           } else {
             // Create a basic profile for regular users too
             try {
-              await db
-                .insert(schema.profile)
+              await compatDb
+                .insert(profileCompat)
                 .values({
                   userId: user.id,
                   presenceState: "offline",
                   isOnline: false,
                 })
                 .onConflictDoUpdate({
-                  target: schema.profile.userId,
+                  target: profileCompat.userId,
                   set: { updatedAt: new Date() },
                 });
             } catch (error) {
