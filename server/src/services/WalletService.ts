@@ -13,6 +13,11 @@ import { getPaymentGateway } from "./PaymentGateway.js";
 import type { GatewayOrder, GatewayWebhookEvent } from "../types/index.js";
 
 export class WalletService {
+  private static createGatewayReceipt(userId: string): string {
+    // Razorpay receipts must be 40 chars or fewer.
+    return `w_${userId.slice(0, 12)}_${Date.now().toString(36)}`;
+  }
+
   private static async logPaymentGatewayEvent(
     executor: typeof db | any,
     event: {
@@ -121,7 +126,7 @@ export class WalletService {
     const gateway = getPaymentGateway();
 
     // Create order with gateway
-    const receipt = `wallet_${userId}_${Date.now()}`;
+    const receipt = this.createGatewayReceipt(userId);
     const amountInSubunit = Math.round(amountInr * 100);
     const order: GatewayOrder = await gateway.createOrder(
       amountInr,
