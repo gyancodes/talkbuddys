@@ -3,7 +3,7 @@ import { auth } from "../lib/auth.js";
 import { logAudit, logSecurity } from "../lib/logger.js";
 import { logger } from "../lib/logger.js";
 import { WalletService } from "../services/WalletService.js";
-import { getPaymentGateway } from "../services/PaymentGateway.js";
+import { GatewayError, getPaymentGateway } from "../services/PaymentGateway.js";
 import {
   createOrderSchema,
   verifyPaymentSchema,
@@ -88,7 +88,16 @@ router.post("/create-order", requireAuth, async (req: any, res) => {
     res.json(result);
   } catch (error: any) {
     logger.error({ error, userId: req.user?.id }, "Failed to create order");
-    res.status(400).json({ error: error.message || "Failed to create order" });
+    const message = error?.message || "Failed to create order";
+    const statusCode =
+      error instanceof GatewayError
+        ? error.statusCode
+        : message.includes("Minimum recharge amount") ||
+            message.includes("Maximum recharge amount")
+          ? 400
+          : 500;
+
+    res.status(statusCode).json({ error: message });
   }
 });
 
