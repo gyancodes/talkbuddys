@@ -13,16 +13,20 @@ function optionalEnv(key: string, defaultValue: string): string {
   return process.env[key] || defaultValue;
 }
 
+/**
+ * Razorpay key resolver — LIVE keys are always preferred.
+ * Falls back to the generic key name, then to defaultValue.
+ *
+ * To switch back to TEST mode, swap the primary/fallback order
+ * or set the generic env vars to test values.
+ */
 function razorpayEnv(
-  testKey: string,
   liveKey: string,
+  fallbackKey: string,
   defaultValue: string,
 ): string {
-  const preferTestKeys = process.env.NODE_ENV !== "production";
-  const primaryKey = preferTestKeys ? testKey : liveKey;
-  const fallbackKey = preferTestKeys ? liveKey : testKey;
-
-  return process.env[primaryKey] || process.env[fallbackKey] || defaultValue;
+  // Always prefer live keys — test keys are kept commented out in .env
+  return process.env[liveKey] || process.env[fallbackKey] || defaultValue;
 }
 
 function numberEnv(key: string, defaultValue: number): number {
@@ -97,21 +101,26 @@ export const config = {
   },
 
   razorpay: {
+    // ── LIVE keys (active) ──────────────────────────────────────
     keyId: razorpayEnv(
-      "RAZORPAY_TEST_KEY_ID",
       "RAZORPAY_KEY_ID",
-      "mock_key_id",
+      "RAZORPAY_LIVE_KEY_ID",
+      "",
     ),
     keySecret: razorpayEnv(
-      "RAZORPAY_TEST_KEY_SECRET",
       "RAZORPAY_KEY_SECRET",
-      "mock_key_secret",
+      "RAZORPAY_LIVE_KEY_SECRET",
+      "",
     ),
     webhookSecret: razorpayEnv(
-      "RAZORPAY_TEST_WEBHOOK_SECRET",
       "RAZORPAY_WEBHOOK_SECRET",
-      "mock_webhook_secret",
+      "RAZORPAY_LIVE_WEBHOOK_SECRET",
+      "",
     ),
+    // ── TEST keys (uncomment below & comment above to revert) ──
+    // keyId: razorpayEnv("RAZORPAY_TEST_KEY_ID", "RAZORPAY_KEY_ID", ""),
+    // keySecret: razorpayEnv("RAZORPAY_TEST_KEY_SECRET", "RAZORPAY_KEY_SECRET", ""),
+    // webhookSecret: razorpayEnv("RAZORPAY_TEST_WEBHOOK_SECRET", "RAZORPAY_WEBHOOK_SECRET", ""),
   },
 
   wallet: {
