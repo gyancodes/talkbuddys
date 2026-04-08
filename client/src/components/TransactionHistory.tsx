@@ -14,8 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
-  Video,
-  Phone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,29 +59,78 @@ function formatDate(dateStr: string): string {
   });
 }
 
-function getStatusBadge(status: WalletTransaction["status"]) {
-  switch (status) {
-    case "success":
-      return (
-        <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 font-medium">
-          Success
-        </span>
-      );
-    case "pending":
-      return (
-        <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 font-medium">
-          Pending
-        </span>
-      );
-    case "failed":
-      return (
-        <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 font-medium">
-          Failed
-        </span>
-      );
-    default:
-      return null;
+function formatDuration(durationSeconds?: number): string | null {
+  if (!durationSeconds || durationSeconds <= 0) {
+    return null;
   }
+
+  const minutes = Math.floor(durationSeconds / 60);
+  const seconds = durationSeconds % 60;
+
+  if (minutes <= 0) {
+    return `${seconds}s`;
+  }
+
+  if (seconds === 0) {
+    return `${minutes}m`;
+  }
+
+  return `${minutes}m ${seconds}s`;
+}
+
+function getTransactionTitle(tx: WalletTransaction): string {
+  if (tx.type === "debit_call") {
+    const callType = (tx.metadata as { callType?: "video" | "voice" } | null)
+      ?.callType;
+
+    if (callType === "video") {
+      return "Video call";
+    }
+
+    if (callType === "voice") {
+      return "Voice call";
+    }
+  }
+
+  switch (tx.type) {
+    case "credit_purchase":
+      return "Wallet top-up";
+    case "debit_call":
+      return "Call charge";
+    case "payout":
+      return "Payout";
+    case "bonus":
+      return "Bonus credits";
+    case "refund":
+      return "Refund";
+    default:
+      return TX_TYPE_LABELS[tx.type];
+  }
+}
+
+function getTransactionMeta(tx: WalletTransaction): string {
+  const parts: string[] = [];
+
+  if (tx.type === "debit_call") {
+    const duration = formatDuration(
+      (tx.metadata as { durationSeconds?: number } | null)?.durationSeconds,
+    );
+
+    if (duration) {
+      parts.push(duration);
+    }
+  }
+
+  parts.push(formatDate(tx.createdAt));
+  return parts.join(" • ");
+}
+
+function getStatusText(status: WalletTransaction["status"]): string | null {
+  if (status === "success") {
+    return null;
+  }
+
+  return status === "pending" ? "Pending" : "Failed";
 }
 
 interface TransactionHistoryProps {
@@ -246,11 +293,11 @@ export function TransactionHistory({
         {data?.transactions.map((tx) => (
           <div
             key={tx.id}
-            className={`flex items-center justify-between ${compact ? "py-2" : "p-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800"}`}
+            className={`flex items-center justify-between gap-3 ${compact ? "py-2" : "p-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800"}`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center ${
                   tx.credits > 0
                     ? "bg-green-100 dark:bg-green-900/30"
                     : "bg-red-100 dark:bg-red-900/30"
@@ -262,26 +309,19 @@ export function TransactionHistory({
                   <ArrowUpCircle className="h-4 w-4 text-red-500 dark:text-red-400" />
                 )}
               </div>
-              <div>
+              <div className="min-w-0">
                 <p
-                  className={`font-medium flex items-center gap-2 ${compact ? "text-sm" : "text-sm"} ${TX_TYPE_COLORS[tx.type]}`}
+                  className={`truncate font-medium ${compact ? "text-sm" : "text-sm"} ${TX_TYPE_COLORS[tx.type]}`}
                 >
-                  {tx.description || TX_TYPE_LABELS[tx.type]}
-                  {tx.type === "debit_call" && (tx as any).metadata?.callType && (
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1 w-fit ${(tx as any).metadata.callType === 'video' ? 'bg-blue-100 text-blue-600 border border-blue-200 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-400' : 'bg-purple-100 text-purple-600 border border-purple-200 dark:bg-purple-900/30 dark:border-purple-800 dark:text-purple-400'}`}>
-                      {(tx as any).metadata.callType === 'video' ? <Video className="w-2.5 h-2.5" /> : <Phone className="w-2.5 h-2.5" />}
-                      {(tx as any).metadata.callType === "video" ? "Video Call" : "Audio Call"}
-                    </span>
-                  )}
+                  {getTransactionTitle(tx)}
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  {formatDate(tx.createdAt)}
+                <p className="truncate text-xs text-muted-foreground">
+                  {getTransactionMeta(tx)}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              {getStatusBadge(tx.status)}
-              <div className="text-right">
+            <div className="shrink-0 text-right">
+              <div>
                 <p
                   className={`font-semibold text-sm ${
                     tx.credits > 0 ? "text-green-600" : "text-red-500"
@@ -291,7 +331,7 @@ export function TransactionHistory({
                   {tx.credits} credits
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {formatCurrency(tx.amountInr)}
+                  {getStatusText(tx.status) || formatCurrency(tx.amountInr)}
                 </p>
               </div>
             </div>

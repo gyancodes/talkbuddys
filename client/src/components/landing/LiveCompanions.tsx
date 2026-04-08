@@ -2,6 +2,11 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Phone, Video } from "lucide-react";
 import { api } from "@/lib/api";
+import {
+  DEFAULT_VIDEO_CALL_RATE,
+  DEFAULT_VOICE_CALL_RATE,
+  getDisplayedRate,
+} from "@/lib/callRates";
 
 interface LiveCompanion {
   id: string;
@@ -32,6 +37,8 @@ function LiveCard({
     companion.avatar ||
     companion.image ||
     `https://i.pravatar.cc/400?u=${companion.id}`;
+  const voiceRate = getDisplayedRate("voice", companion.priceVoice);
+  const videoRate = getDisplayedRate("video", companion.priceVideo);
 
   return (
     <div className="group relative flex-shrink-0 w-[180px] sm:w-[200px] rounded-2xl overflow-hidden bg-[#1a1a2e] border border-white/5 shadow-lg transition-transform duration-300 hover:scale-[1.03]">
@@ -75,7 +82,7 @@ function LiveCard({
           <Phone className="w-3.5 h-3.5" />
           <span>Voice Call</span>
           <span className="ml-auto text-emerald-300/80 text-[12px]">
-            • ₹{companion.priceVoice || 0}/min
+            • ₹{voiceRate}/min
           </span>
         </button>
         <button
@@ -85,7 +92,7 @@ function LiveCard({
           <Video className="w-3.5 h-3.5" />
           <span>Video Call</span>
           <span className="ml-auto text-purple-300/80 text-[12px]">
-            • ₹{companion.priceVideo || 0}/min
+            • ₹{videoRate}/min
           </span>
         </button>
       </div>
@@ -174,14 +181,14 @@ export function LiveCompanions() {
   };
 
   const dummyCompanions: LiveCompanion[] = [
-    { id: "dummy-1", name: "Aisha", image: "https://i.pravatar.cc/400?img=47", priceVoice: 15, priceVideo: 30, isOnline: true },
-    { id: "dummy-2", name: "Rohan", image: "https://i.pravatar.cc/400?img=11", priceVoice: 12, priceVideo: 25, isOnline: true },
-    { id: "dummy-3", name: "Priya", image: "https://i.pravatar.cc/400?img=44", priceVoice: 20, priceVideo: 40, isOnline: true },
-    { id: "dummy-4", name: "Kabir", image: "https://i.pravatar.cc/400?img=53", priceVoice: 18, priceVideo: 35, isOnline: true },
-    { id: "dummy-5", name: "Neha", image: "https://i.pravatar.cc/400?img=49", priceVoice: 10, priceVideo: 20, isOnline: true },
-    { id: "dummy-6", name: "Arjun", image: "https://i.pravatar.cc/400?img=60", priceVoice: 15, priceVideo: 28, isOnline: true },
-    { id: "dummy-7", name: "Simran", image: "https://i.pravatar.cc/400?img=32", priceVoice: 22, priceVideo: 45, isOnline: true },
-    { id: "dummy-8", name: "Vikram", image: "https://i.pravatar.cc/400?img=68", priceVoice: 14, priceVideo: 26, isOnline: true },
+    { id: "dummy-1", name: "Aisha", image: "https://i.pravatar.cc/400?img=47", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-2", name: "Rohan", image: "https://i.pravatar.cc/400?img=11", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-3", name: "Priya", image: "https://i.pravatar.cc/400?img=44", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-4", name: "Kabir", image: "https://i.pravatar.cc/400?img=53", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-5", name: "Neha", image: "https://i.pravatar.cc/400?img=49", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-6", name: "Arjun", image: "https://i.pravatar.cc/400?img=60", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-7", name: "Simran", image: "https://i.pravatar.cc/400?img=32", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-8", name: "Vikram", image: "https://i.pravatar.cc/400?img=68", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
   ];
 
   const onlineCompanions = companions.filter(

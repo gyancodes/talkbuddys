@@ -39,6 +39,7 @@ import {
 import type { Companion } from "@/components/call";
 import { TransactionHistory } from "@/components/TransactionHistory";
 import { billingWs } from "@/lib/socket";
+import { getDisplayedRate } from "@/lib/callRates";
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -129,10 +130,12 @@ export default function Dashboard() {
 
       setIsCalling(false);
 
-      const rate =
+      const rate = getDisplayedRate(
+        callingType,
         callingType === "video"
-          ? callingCompanion?.priceVideo || 0
-          : callingCompanion?.priceVoice || 0;
+          ? callingCompanion?.priceVideo
+          : callingCompanion?.priceVoice,
+      );
 
       try {
         setActiveCall({
@@ -365,10 +368,10 @@ export default function Dashboard() {
     async (companion: Companion, callType: "video" | "voice") => {
       if (!session?.user) return;
 
-      const rate =
-        callType === "video"
-          ? companion.priceVideo || 0
-          : companion.priceVoice || 0;
+      const rate = getDisplayedRate(
+        callType,
+        callType === "video" ? companion.priceVideo : companion.priceVoice,
+      );
       if (walletSummary && walletSummary.balance < rate) {
         toast({
           title: "Insufficient Balance",

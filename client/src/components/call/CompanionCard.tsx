@@ -1,5 +1,6 @@
 import { Phone, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getDisplayedRate } from "@/lib/callRates";
 
 export interface Companion {
   id: string;
@@ -39,6 +40,8 @@ export function CompanionCard({
 
   const imgSrc =
     companion.avatar || `https://i.pravatar.cc/400?u=${companion.id}`;
+  const voiceRate = getDisplayedRate("voice", companion.priceVoice);
+  const videoRate = getDisplayedRate("video", companion.priceVideo);
 
   return (
     <div
@@ -135,7 +138,7 @@ export function CompanionCard({
           </div>
           <span>Voice Call</span>
           <span className="ml-auto text-emerald-300/70 text-[12px]">
-            ₹{companion.priceVoice || 0}/min
+            ₹{voiceRate}/min
           </span>
         </button>
 
@@ -154,7 +157,7 @@ export function CompanionCard({
           </div>
           <span>Video Call</span>
           <span className="ml-auto text-purple-300/70 text-[12px]">
-            ₹{companion.priceVideo || 0}/min
+            ₹{videoRate}/min
           </span>
         </button>
       </div>
