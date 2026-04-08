@@ -14,6 +14,10 @@ import {
   adminSettings,
 } from "../db/schema.js";
 import { logger } from "../lib/logger.js";
+import {
+  DEFAULT_VIDEO_CALL_RATE,
+  DEFAULT_VOICE_CALL_RATE,
+} from "../constants/callRates.js";
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -186,6 +190,8 @@ export class AdminService {
 
     return {
       ...userRow,
+      priceVoice: DEFAULT_VOICE_CALL_RATE,
+      priceVideo: DEFAULT_VIDEO_CALL_RATE,
       sessions,
       transactions,
       activity,
@@ -299,7 +305,11 @@ export class AdminService {
     ]);
 
     return {
-      companions,
+      companions: companions.map((companion) => ({
+        ...companion,
+        priceVoice: DEFAULT_VOICE_CALL_RATE,
+        priceVideo: DEFAULT_VIDEO_CALL_RATE,
+      })),
       total: totalResult[0]?.count || 0,
       limit,
       offset,

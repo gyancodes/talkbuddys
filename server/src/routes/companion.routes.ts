@@ -3,6 +3,10 @@ import { eq, and, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { db } from "../lib/db.js";
 import { profile, user } from "../db/schema.js";
+import {
+  DEFAULT_VIDEO_CALL_RATE,
+  DEFAULT_VOICE_CALL_RATE,
+} from "../constants/callRates.js";
 
 const router = Router();
 
@@ -62,7 +66,13 @@ router.get("/", async (req, res) => {
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .limit(50);
 
-    res.json(companions);
+    res.json(
+      companions.map((companion) => ({
+        ...companion,
+        priceVoice: DEFAULT_VOICE_CALL_RATE,
+        priceVideo: DEFAULT_VIDEO_CALL_RATE,
+      })),
+    );
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to fetch companions" });
@@ -103,7 +113,11 @@ router.get("/:id", async (req, res) => {
       return res.status(404).json({ error: "Companion not found" });
     }
 
-    res.json(companion[0]);
+    res.json({
+      ...companion[0],
+      priceVoice: DEFAULT_VOICE_CALL_RATE,
+      priceVideo: DEFAULT_VIDEO_CALL_RATE,
+    });
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch companion details" });
   }

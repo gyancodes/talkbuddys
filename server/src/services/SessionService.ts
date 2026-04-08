@@ -1,11 +1,12 @@
 import { randomUUID } from "crypto";
 import { eq, and, or, inArray, lt, sql, desc } from "drizzle-orm";
 import { db } from "../lib/db.js";
-import { callSession, profile, user } from "../db/schema.js";
+import { callSession, user } from "../db/schema.js";
 import { logger } from "../lib/logger.js";
 import { Session, SessionState, CallType } from "../types/index.js";
 import { CallBillingService } from "./CallBillingService.js";
 import { WalletService } from "./WalletService.js";
+import { getCallRate } from "../constants/callRates.js";
 
 export class SessionService {
   /**
@@ -73,24 +74,7 @@ export class SessionService {
         );
       }
 
-      // Get callee profile for pricing
-      const [calleeProfile] = await tx
-        .select()
-        .from(profile)
-        .where(eq(profile.userId, existing.calleeId))
-        .limit(1);
-
-      // Calculate rate per minute
-      let ratePerMinute = 9; // Default: 9 coins per minute (requested by user)
-      if (calleeProfile) {
-        const profileRate =
-          existing.callType === "video"
-            ? calleeProfile.priceVideo
-            : calleeProfile.priceVoice;
-        if (profileRate && profileRate > 0) {
-          ratePerMinute = profileRate;
-        }
-      }
+      const ratePerMinute = getCallRate(existing.callType);
 
       // Check caller has sufficient balance for at least 1 minute
       const walletBalance = await WalletService.getBalance(existing.callerId);

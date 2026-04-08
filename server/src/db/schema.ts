@@ -9,6 +9,10 @@ import {
   pgEnum,
   jsonb,
 } from "drizzle-orm/pg-core";
+import {
+  DEFAULT_VIDEO_CALL_RATE,
+  DEFAULT_VOICE_CALL_RATE,
+} from "../constants/callRates.js";
 
 // ─── Enums ──────────────────────────────────────────────────────
 export const presenceStateEnum = pgEnum("presence_state", [
@@ -144,8 +148,8 @@ export const profile = pgTable("profile", {
   city: text("city"),
   country: text("country"),
   tags: text("tags").array(),
-  priceVoice: integer("price_voice").default(0),
-  priceVideo: integer("price_video").default(0),
+  priceVoice: integer("price_voice").default(DEFAULT_VOICE_CALL_RATE),
+  priceVideo: integer("price_video").default(DEFAULT_VIDEO_CALL_RATE),
   priceChat: integer("price_chat").default(0),
   rating: real("rating").default(0),
   reviewCount: integer("review_count").default(0),

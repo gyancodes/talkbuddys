@@ -148,7 +148,7 @@ export class WalletService {
         credits,
         type: "credit_purchase",
         status: "pending",
-        description: `Add ${credits} credits for ₹${amountInr}`,
+        description: "Wallet top-up",
         metadata: { receipt, gatewayStatus: order.status },
       })
       .returning();
@@ -702,13 +702,12 @@ export class WalletService {
     if (totalCredits <= 0) return;
 
     const w = await this.getOrCreateWallet(userId);
-    const minutes = Math.floor(durationSeconds / 60);
-    const seconds = durationSeconds % 60;
-    const durationStr = minutes > 0
-      ? `${minutes}m ${seconds}s`
-      : `${seconds}s`;
-
-    const description = `Call charge — ${totalCredits} coins for ${durationStr}`;
+    const description =
+      metadata.callType === "video"
+        ? "Video call"
+        : metadata.callType === "voice"
+          ? "Voice call"
+          : "Call charge";
 
     const [callTx] = await db
       .insert(walletTransaction)
@@ -758,7 +757,7 @@ export class WalletService {
           credits: amount,
           type: "bonus",
           status: "success",
-          description: `Demo coins added for testing - ${amount} coins`,
+          description: "Bonus credits",
           metadata: { source: "demo", amount },
         })
         .returning();

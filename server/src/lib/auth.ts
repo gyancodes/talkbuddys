@@ -6,6 +6,10 @@ import { config } from "../config/index.js";
 import { logger } from "./logger.js";
 import * as schema from "../db/schema.js";
 import { authUserCompat, profileCompat } from "../db/compatSchema.js";
+import {
+  DEFAULT_VIDEO_CALL_RATE,
+  DEFAULT_VOICE_CALL_RATE,
+} from "../constants/callRates.js";
 
 const authDb = drizzle(pool);
 
@@ -66,8 +70,8 @@ export const auth = betterAuth({
                   verificationStatus: "approved",
                   presenceState: "offline",
                   isOnline: false,
-                  priceVoice: 10,
-                  priceVideo: 15,
+                  priceVoice: DEFAULT_VOICE_CALL_RATE,
+                  priceVideo: DEFAULT_VIDEO_CALL_RATE,
                 })
                 .onConflictDoUpdate({
                   target: profileCompat.userId,

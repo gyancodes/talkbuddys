@@ -15,9 +15,7 @@ import {
   endSessionSchema,
   declineSessionSchema,
 } from "../validators/session.validators.js";
-import { eq } from "drizzle-orm";
-import { db } from "../lib/db.js";
-import { profile } from "../db/schema.js";
+import { getCallRate } from "../constants/callRates.js";
 
 const router = Router();
 
@@ -98,23 +96,7 @@ router.post(
       }
 
       // Check wallet balance before creating call
-      // Get callee profile to determine pricing
-      const [calleeProfile] = await db
-        .select()
-        .from(profile)
-        .where(eq(profile.userId, calleeId))
-        .limit(1);
-
-      let ratePerMinute = 1; // Default: 1 coin per minute
-      if (calleeProfile) {
-        const profileRate =
-          callType === "video"
-            ? calleeProfile.priceVideo
-            : calleeProfile.priceVoice;
-        if (profileRate && profileRate > 0) {
-          ratePerMinute = profileRate;
-        }
-      }
+      const ratePerMinute = getCallRate(callType);
 
       // Check caller has sufficient balance for at least 1 minute
       const walletBalance = await WalletService.getBalance(callerId);

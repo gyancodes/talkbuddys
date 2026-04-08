@@ -7,6 +7,10 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import { presenceStateEnum, userRoleEnum, verificationStatusEnum } from "./schema.js";
+import {
+  DEFAULT_VIDEO_CALL_RATE,
+  DEFAULT_VOICE_CALL_RATE,
+} from "../constants/callRates.js";
 
 // Compatibility tables for environments where the database schema is older
 // than the current Drizzle model. These let critical auth/profile writes work
@@ -36,8 +40,8 @@ export const profileCompat = pgTable("profile", {
   city: text("city"),
   country: text("country"),
   tags: text("tags").array(),
-  priceVoice: integer("price_voice").default(0),
-  priceVideo: integer("price_video").default(0),
+  priceVoice: integer("price_voice").default(DEFAULT_VOICE_CALL_RATE),
+  priceVideo: integer("price_video").default(DEFAULT_VIDEO_CALL_RATE),
   rating: real("rating").default(0),
   reviewCount: integer("review_count").default(0),
   verified: boolean("verified").default(false),
