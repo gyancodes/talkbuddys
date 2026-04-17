@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Wallet,
   User,
@@ -21,7 +20,7 @@ import { motion } from "framer-motion";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSession, signOut } from "@/lib/auth";
 import { api } from "@/lib/api";
-import type { WalletSummary } from "@/lib/api";
+import type { UserProfile, WalletSummary } from "@/lib/api";
 import { openRazorpayCheckout } from "@/lib/razorpay";
 import { useAgora } from "@/hooks/useAgora";
 import {
@@ -40,6 +39,10 @@ import type { Companion } from "@/components/call";
 import { TransactionHistory } from "@/components/TransactionHistory";
 import { billingWs } from "@/lib/socket";
 import { getDisplayedRate } from "@/lib/callRates";
+import {
+  SimpleProfileEditor,
+  type SimpleProfileForm,
+} from "@/components/profile/SimpleProfileEditor";
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -72,6 +75,32 @@ const LoadingSpinner = () => (
   </div>
 );
 
+const createUserProfileForm = (
+  profile?: Partial<UserProfile>,
+  session?: {
+    id?: string;
+    name?: string | null;
+    email?: string | null;
+    image?: string | null;
+  },
+): SimpleProfileForm => ({
+  name: profile?.name ?? session?.name ?? "",
+  email: profile?.email ?? session?.email ?? "",
+  avatar:
+    profile?.avatar ??
+    session?.image ??
+    (session?.id ? `https://i.pravatar.cc/150?u=${session.id}` : ""),
+  bio: profile?.bio ?? "",
+  gender: profile?.gender ?? "",
+  phone: profile?.phone ?? "",
+  city: profile?.city ?? "",
+  country: profile?.country ?? "",
+  age: "",
+  interests: profile?.interests ?? [],
+  languages: [],
+  tags: [],
+});
+
 // ─── Main Dashboard ─────────────────────────────────────────────
 
 export default function Dashboard() {
@@ -90,6 +119,10 @@ export default function Dashboard() {
   const [walletSummary, setWalletSummary] = useState<WalletSummary | null>(
     null,
   );
+  const [profileForm, setProfileForm] = useState<SimpleProfileForm>(
+    createUserProfileForm(),
+  );
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Companions
   const [companions, setCompanions] = useState<Companion[]>([]);
@@ -252,6 +285,26 @@ export default function Dashboard() {
     }
   }, [session, isSessionLoading, navigate]);
 
+  useEffect(() => {
+    if (!session?.user) return;
+
+    setProfileForm((current) =>
+      current.email || current.name
+        ? current
+        : createUserProfileForm(undefined, {
+            id: session.user.id,
+            name: session.user.name,
+            email: session.user.email,
+            image: session.user.image,
+          }),
+    );
+  }, [
+    session?.user?.email,
+    session?.user?.id,
+    session?.user?.image,
+    session?.user?.name,
+  ]);
+
   // ─── Dark mode ──────────────────────────────────────────────
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -296,9 +349,10 @@ export default function Dashboard() {
 
     const fetchData = async () => {
       try {
-        const [compRes] = await Promise.all([
+        const [compRes, , profileRes] = await Promise.all([
           api.companions.search({}),
           refreshWalletSummary(),
+          api.user.getProfile(),
         ]);
 
         // Handle both possible response formats for companions
@@ -323,6 +377,16 @@ export default function Dashboard() {
           .filter((c: Companion) => c.id !== session.user?.id);
 
         setCompanions(companionList);
+        if (profileRes.data) {
+          setProfileForm(
+            createUserProfileForm(profileRes.data, {
+              id: session.user.id,
+              name: session.user.name,
+              email: session.user.email,
+              image: session.user.image,
+            }),
+          );
+        }
         setIsLoadingCompanions(false);
       } catch (err) {
         // Log removed for production
@@ -335,6 +399,59 @@ export default function Dashboard() {
     const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
   }, [session?.user?.id, refreshWalletSummary]);
+
+  const handleSaveProfile = useCallback(async () => {
+    if (!session?.user) return;
+
+    if (!profileForm.name.trim()) {
+      toast({
+        title: "Name is required",
+        description: "Please enter your name before saving.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSavingProfile(true);
+
+    try {
+      const response = await api.user.updateProfile({
+        name: profileForm.name,
+        avatar: profileForm.avatar,
+        bio: profileForm.bio,
+        gender: profileForm.gender,
+        phone: profileForm.phone,
+        city: profileForm.city,
+        country: profileForm.country,
+        interests: profileForm.interests,
+      });
+
+      if (response.data) {
+        setProfileForm(
+          createUserProfileForm(response.data, {
+            id: session.user.id,
+            name: profileForm.name,
+            email: session.user.email,
+            image: profileForm.avatar,
+          }),
+        );
+      }
+
+      toast({
+        title: "Profile updated",
+        description: "Your profile has been saved.",
+      });
+    } catch (error: unknown) {
+      toast({
+        title: "Unable to save profile",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }, [profileForm, session?.user, toast]);
 
   // ─── Sync presenceState from WS updates (busy/online/offline) ────
   useEffect(() => {
@@ -561,15 +678,14 @@ export default function Dashboard() {
   if (!session?.user) return null;
 
   const userData = {
-    name: session.user.name || "User",
-    email: session.user.email || "",
+    name: profileForm.name || session.user.name || "User",
+    email: profileForm.email || session.user.email || "",
     balance: walletSummary?.balance || 0,
     totalCredited: walletSummary?.totalCredited || 0,
     totalDebited: walletSummary?.totalDebited || 0,
     lastTransactionAt: walletSummary?.lastTransactionAt || null,
-    bio: "",
-    avatar:
-      session.user.image || `https://i.pravatar.cc/150?u=${session.user.id}`,
+    bio: profileForm.bio,
+    avatar: profileForm.avatar,
     totalCalls: 0,
     totalHours: 0,
     memberSince: "",
@@ -711,7 +827,19 @@ export default function Dashboard() {
               onWalletUpdated={refreshWalletSummary}
             />
           )}
-          {activeTab === "profile" && <ProfileTab user={userData} />}
+          {activeTab === "profile" && (
+            <SimpleProfileEditor
+              title="Your profile"
+              description="Keep it simple and up to date."
+              form={profileForm}
+              onChange={setProfileForm}
+              onSave={handleSaveProfile}
+              isSaving={isSavingProfile}
+              saveLabel="Save profile"
+              accent="purple"
+              showInterests={true}
+            />
+          )}
         </div>
 
         {/* Mobile Bottom Navigation */}
@@ -1020,88 +1148,3 @@ function WalletTab({
 
 // ─── Profile Tab ────────────────────────────────────────────────
 
-function ProfileTab({ user }: { user: UserData }) {
-  const [bio, setBio] = useState(user.bio);
-  const { toast } = useToast();
-
-  const handleSave = () => {
-    toast({
-      title: "Profile Updated",
-      description: "Your changes have been saved.",
-    });
-  };
-
-  return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      <div>
-        <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Profile
-        </h2>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Manage your personal information.
-        </p>
-      </div>
-
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-gray-100 dark:border-slate-800">
-        <div className="flex flex-col md:flex-row gap-8">
-          <div className="flex-shrink-0">
-            <div className="w-32 h-32 rounded-2xl overflow-hidden border-4 border-gray-100 dark:border-slate-800">
-              <img
-                src={user.avatar}
-                alt={user.name}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          </div>
-
-          <div className="flex-1 space-y-6">
-            <div className="space-y-2">
-              <Label htmlFor="name" className="font-semibold">
-                Full Name
-              </Label>
-              <Input
-                id="name"
-                value={user.name}
-                readOnly
-                className="h-12 rounded-xl bg-gray-50 dark:bg-slate-800"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email" className="font-semibold">
-                Email
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                value={user.email}
-                readOnly
-                className="h-12 rounded-xl bg-gray-50 dark:bg-slate-800"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="bio" className="font-semibold">
-                Bio
-              </Label>
-              <Textarea
-                id="bio"
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                placeholder="Tell us about yourself..."
-                className="min-h-[120px] rounded-xl bg-gray-50 dark:bg-slate-800"
-              />
-            </div>
-
-            <button
-              onClick={handleSave}
-              className="h-12 px-8 rounded-xl bg-purple-600 text-white font-bold hover:bg-purple-700 transition-all"
-            >
-              Save Changes
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}

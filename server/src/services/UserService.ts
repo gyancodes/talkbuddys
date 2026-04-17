@@ -1,7 +1,7 @@
 import { eq, and } from "drizzle-orm";
 import { compatDb, db } from "../lib/db.js";
 import { user, profile, block } from "../db/schema.js";
-import { profileCompat } from "../db/compatSchema.js";
+import { authUserCompat, profileCompat } from "../db/compatSchema.js";
 import { logger } from "../lib/logger.js";
 import { User, PresenceState } from "../types/index.js";
 
@@ -173,20 +173,95 @@ export class UserService {
     }
   }
 
-  static async updateProfile(userId: string, data: any): Promise<void> {
+  static async updateProfile(userId: string, data: any): Promise<User | null> {
     try {
-      // Remove undefined fields
-      Object.keys(data).forEach(
-        (key) => data[key] === undefined && delete data[key],
-      );
+      const normalizeText = (value: unknown) => {
+        if (typeof value !== "string") return undefined;
+        const trimmed = value.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      };
 
-      await compatDb
-        .insert(profileCompat)
-        .values({ userId, ...data })
-        .onConflictDoUpdate({
-          target: profileCompat.userId,
-          set: { ...data, updatedAt: new Date() },
-        });
+      const normalizeArray = (value: unknown) => {
+        if (!Array.isArray(value)) return undefined;
+
+        return Array.from(
+          new Set(
+            value
+              .filter((item): item is string => typeof item === "string")
+              .map((item) => item.trim())
+              .filter(Boolean),
+          ),
+        );
+      };
+
+      const normalizedName =
+        typeof data.name === "string" && data.name.trim().length > 0
+          ? data.name.trim()
+          : undefined;
+      const normalizedAvatar = normalizeText(data.avatar);
+
+      const userData = {
+        ...(normalizedName !== undefined ? { name: normalizedName } : {}),
+        ...(normalizedAvatar !== undefined ? { image: normalizedAvatar } : {}),
+      };
+
+      const profileData = {
+        ...(normalizeText(data.bio) !== undefined
+          ? { bio: normalizeText(data.bio) }
+          : {}),
+        ...(normalizeText(data.gender) !== undefined
+          ? { gender: normalizeText(data.gender) }
+          : {}),
+        ...(normalizeArray(data.languages) !== undefined
+          ? { languages: normalizeArray(data.languages) }
+          : {}),
+        ...(normalizeArray(data.interests) !== undefined
+          ? { interests: normalizeArray(data.interests) }
+          : {}),
+        ...(data.dob !== undefined ? { dob: data.dob ?? null } : {}),
+        ...(normalizeText(data.address) !== undefined
+          ? { address: normalizeText(data.address) }
+          : {}),
+        ...(normalizeText(data.phone) !== undefined
+          ? { phone: normalizeText(data.phone) }
+          : {}),
+        ...(normalizeText(data.city) !== undefined
+          ? { city: normalizeText(data.city) }
+          : {}),
+        ...(normalizeText(data.country) !== undefined
+          ? { country: normalizeText(data.country) }
+          : {}),
+        ...(normalizeArray(data.tags) !== undefined
+          ? { tags: normalizeArray(data.tags) }
+          : {}),
+        ...(normalizedAvatar !== undefined ? { avatar: normalizedAvatar } : {}),
+        ...(data.priceVoice !== undefined ? { priceVoice: data.priceVoice } : {}),
+        ...(data.priceVideo !== undefined ? { priceVideo: data.priceVideo } : {}),
+      };
+
+      await compatDb.transaction(async (tx) => {
+        if (Object.keys(userData).length > 0) {
+          await tx
+            .update(authUserCompat)
+            .set({
+              ...userData,
+              updatedAt: new Date(),
+            })
+            .where(eq(authUserCompat.id, userId));
+        }
+
+        if (Object.keys(profileData).length > 0) {
+          await tx
+            .insert(profileCompat)
+            .values({ userId, ...profileData })
+            .onConflictDoUpdate({
+              target: profileCompat.userId,
+              set: { ...profileData, updatedAt: new Date() },
+            });
+        }
+      });
+
+      return this.getUserById(userId);
     } catch (error) {
       logger.error({ error, userId }, "Failed to update profile");
       throw error;

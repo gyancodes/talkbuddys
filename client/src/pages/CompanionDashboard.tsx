@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useSession, signOut } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import type { UserProfile } from "@/lib/api";
 import { useAgora } from "@/hooks/useAgora";
 import {
   useAgoraSignaling,
@@ -52,6 +53,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import {
+  SimpleProfileEditor,
+  type SimpleProfileForm,
+} from "@/components/profile/SimpleProfileEditor";
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -77,9 +82,16 @@ interface ActiveCallInfo {
 }
 
 interface CompanionProfile {
+  name: string;
+  email: string;
   bio: string;
   avatar: string;
-  age: number | null;
+  gender: string;
+  phone: string;
+  city: string;
+  country: string;
+  age: string;
+  interests: string[];
   languages: string[];
   tags: string[];
   earningsTotal: number;
@@ -100,6 +112,41 @@ interface SessionHistory {
   startTime: string;
 }
 
+const createCompanionProfileForm = (
+  profile?: Partial<UserProfile>,
+  session?: {
+    id?: string;
+    name?: string | null;
+    email?: string | null;
+    image?: string | null;
+  },
+): CompanionProfile => ({
+  name: profile?.name ?? session?.name ?? "",
+  email: profile?.email ?? session?.email ?? "",
+  bio: profile?.bio ?? "",
+  avatar:
+    profile?.avatar ??
+    session?.image ??
+    (session?.id ? `https://i.pravatar.cc/150?u=${session.id}` : ""),
+  gender: profile?.gender ?? "",
+  phone: profile?.phone ?? "",
+  city: profile?.city ?? "",
+  country: profile?.country ?? "",
+  age: profile?.dob
+    ? String(
+        Math.max(
+          18,
+          new Date().getFullYear() - new Date(profile.dob).getFullYear(),
+        ),
+      )
+    : "",
+  interests: profile?.interests ?? [],
+  languages: profile?.languages ?? [],
+  tags: profile?.tags ?? [],
+  earningsTotal: profile?.earningsTotal ?? 0,
+  earningsPending: profile?.earningsPending ?? 0,
+});
+
 // ─── Main Component ─────────────────────────────────────────────
 
 export default function CompanionDashboard() {
@@ -119,15 +166,10 @@ export default function CompanionDashboard() {
   const [isTogglingStatus, setIsTogglingStatus] = useState(false);
 
   // Profile
-  const [profile, setProfile] = useState<CompanionProfile>({
-    bio: "",
-    avatar: "",
-    age: null,
-    languages: [],
-    tags: [],
-    earningsTotal: 0,
-    earningsPending: 0,
-  });
+  const [profile, setProfile] = useState<CompanionProfile>(
+    createCompanionProfileForm(),
+  );
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Call state
   const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
@@ -195,6 +237,26 @@ export default function CompanionDashboard() {
     }
   }, [session, isSessionLoading, navigate]);
 
+  useEffect(() => {
+    if (!session?.user) return;
+
+    setProfile((current) =>
+      current.email || current.name
+        ? current
+        : createCompanionProfileForm(undefined, {
+            id: session.user.id,
+            name: session.user.name,
+            email: session.user.email,
+            image: session.user.image,
+          }),
+    );
+  }, [
+    session?.user?.email,
+    session?.user?.id,
+    session?.user?.image,
+    session?.user?.name,
+  ]);
+
   // ─── Calls Helper ───────────────────────────────────────────
   const formatDuration = (seconds?: number) => {
     if (!seconds) return "0m";
@@ -211,15 +273,14 @@ export default function CompanionDashboard() {
         // Fetch profile
         const profileRes = await api.user.getProfile();
         if (profileRes.data) {
-          setProfile({
-            bio: profileRes.data.bio || "",
-            avatar: profileRes.data.avatar || "",
-            age: profileRes.data.dob ? new Date().getFullYear() - new Date(profileRes.data.dob).getFullYear() : null,
-            languages: profileRes.data.languages || [],
-            tags: profileRes.data.tags || [],
-            earningsTotal: profileRes.data.earningsTotal || 0,
-            earningsPending: profileRes.data.earningsPending || 0,
-          });
+          setProfile(
+            createCompanionProfileForm(profileRes.data, {
+              id: session.user.id,
+              name: session.user.name,
+              email: session.user.email,
+              image: session.user.image,
+            }),
+          );
           setIsOnline(profileRes.data.isOnline || false);
         }
 
@@ -255,6 +316,68 @@ export default function CompanionDashboard() {
 
     fetchData();
   }, [session]);
+
+  const handleSaveProfile = useCallback(async () => {
+    if (!session?.user) return;
+
+    if (!profile.name.trim()) {
+      toast({
+        title: "Name is required",
+        description: "Please enter your name before saving.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSavingProfile(true);
+
+    try {
+      const response = await api.user.updateProfile({
+        name: profile.name,
+        avatar: profile.avatar,
+        bio: profile.bio,
+        gender: profile.gender,
+        phone: profile.phone,
+        city: profile.city,
+        country: profile.country,
+        interests: profile.interests,
+        languages: profile.languages,
+        tags: profile.tags,
+        dob: profile.age
+          ? new Date(
+              new Date().getFullYear() - Number(profile.age),
+              0,
+              1,
+            ).toISOString()
+          : undefined,
+      });
+
+      if (response.data) {
+        setProfile(
+          createCompanionProfileForm(response.data, {
+            id: session.user.id,
+            name: profile.name,
+            email: session.user.email,
+            image: profile.avatar,
+          }),
+        );
+      }
+
+      toast({
+        title: "Profile saved",
+        description: "Your profile has been saved.",
+      });
+    } catch (error: unknown) {
+      toast({
+        title: "Unable to save profile",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }, [profile, session?.user, toast]);
 
   // ─── Dark mode ──────────────────────────────────────────────
   useEffect(() => {
@@ -542,7 +665,7 @@ export default function CompanionDashboard() {
               isOnline={isOnline}
               onToggleStatus={toggleOnlineStatus}
               isTogglingStatus={isTogglingStatus}
-              userName={session.user.name || "Companion"}
+              userName={profile.name || session.user.name || "Companion"}
               totalCalls={totalCalls}
               sessionHistory={sessionHistory}
               earningsTotal={profile.earningsTotal}
@@ -556,12 +679,24 @@ export default function CompanionDashboard() {
             />
           )}
           {activeTab === "profile" && (
-            <ProfileTab
-              profile={profile}
-              onProfileChange={setProfile}
-              userName={session.user.name || ""}
-              userEmail={session.user.email || ""}
-              userAvatar={session.user.image || ""}
+            <SimpleProfileEditor
+              title="Companion profile"
+              description="Keep your profile clean and clear for users."
+              form={profile as SimpleProfileForm}
+              onChange={(nextForm) =>
+                setProfile((current) => ({
+                  ...current,
+                  ...nextForm,
+                }))
+              }
+              onSave={handleSaveProfile}
+              isSaving={isSavingProfile}
+              saveLabel="Save profile"
+              accent="indigo"
+              showAge={true}
+              showLanguages={true}
+              showTags={true}
+              showInterests={true}
             />
           )}
         </div>
@@ -1109,273 +1244,3 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
 
 // ─── Profile Tab ────────────────────────────────────────────────
 
-function ProfileTab({
-  profile,
-  onProfileChange,
-  userName,
-  userEmail,
-  userAvatar,
-}: {
-  profile: CompanionProfile;
-  onProfileChange: (p: CompanionProfile) => void;
-  userName: string;
-  userEmail: string;
-  userAvatar: string;
-}) {
-  const { toast } = useToast();
-  const [tagInput, setTagInput] = useState("");
-  const [langInput, setLangInput] = useState("");
-
-  const handleSave = async () => {
-    try {
-      await api.user.updateProfile({
-        bio: profile.bio,
-        languages: profile.languages,
-        tags: profile.tags,
-        avatar: profile.avatar,
-        dob: profile.age ? new Date(new Date().getFullYear() - profile.age, 0, 1).toISOString() : undefined,
-      });
-      toast({
-        title: "Profile Saved",
-        description: "Your profile has been updated.",
-      });
-    } catch {
-      toast({
-        title: "Error",
-        description: "Failed to save profile.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const addTag = () => {
-    if (tagInput.trim() && !profile.tags.includes(tagInput.trim())) {
-      onProfileChange({ ...profile, tags: [...profile.tags, tagInput.trim()] });
-      setTagInput("");
-    }
-  };
-
-  const removeTag = (tag: string) => {
-    onProfileChange({
-      ...profile,
-      tags: profile.tags.filter((t) => t !== tag),
-    });
-  };
-
-  const addLanguage = () => {
-    if (langInput.trim() && !profile.languages.includes(langInput.trim())) {
-      onProfileChange({
-        ...profile,
-        languages: [...profile.languages, langInput.trim()],
-      });
-      setLangInput("");
-    }
-  };
-
-  const removeLanguage = (lang: string) => {
-    onProfileChange({
-      ...profile,
-      languages: profile.languages.filter((l) => l !== lang),
-    });
-  };
-
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        toast({ title: "Error", description: "Image size should be less than 2MB", variant: "destructive" });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        onProfileChange({ ...profile, avatar: reader.result as string });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  return (
-    <div className="max-w-3xl mx-auto space-y-8 animate-in slide-in-from-bottom-4 duration-500">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Your Profile
-        </h2>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">
-          This is how users will see you. Keep it professional and inviting.
-        </p>
-      </div>
-
-      <div className="bg-white dark:bg-white/5 rounded-3xl border border-slate-100 dark:border-white/10 p-8 space-y-8 shadow-sm">
-        {/* Avatar & Name */}
-        <div className="flex flex-col md:flex-row items-center md:items-start gap-6 pb-8 border-b border-slate-100 dark:border-white/10">
-          <div className="relative group w-24 h-24 rounded-full overflow-hidden border-4 border-white shadow-lg ring-1 ring-slate-100 dark:ring-white/10 bg-slate-100 cursor-pointer">
-            <input 
-              type="file" 
-              accept="image/*" 
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" 
-              onChange={handleAvatarUpload} 
-            />
-            {profile.avatar || userAvatar ? (
-              <img
-                src={profile.avatar || userAvatar}
-                alt={userName}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-3xl font-bold text-slate-400 bg-slate-100 dark:bg-white/10">
-                {userName.charAt(0).toUpperCase()}
-              </div>
-            )}
-            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <span className="text-white text-xs font-medium">Upload</span>
-            </div>
-          </div>
-          <div className="flex-1 text-center md:text-left space-y-1">
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white">
-              {userName}
-            </h3>
-            <p className="text-slate-500 dark:text-slate-400">{userEmail}</p>
-            <div className="flex items-center justify-center md:justify-start gap-2 mt-3">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400">
-                Verified Companion
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Age */}
-        <div className="space-y-3 max-w-[200px]">
-          <Label className="text-base font-semibold">Age</Label>
-          <Input
-            type="number"
-            min="18"
-            max="120"
-            value={profile.age || ""}
-            onChange={(e) =>
-              onProfileChange({ ...profile, age: e.target.value ? parseInt(e.target.value) : null })
-            }
-            placeholder="e.g. 25"
-            className="rounded-xl h-11"
-          />
-        </div>
-
-        {/* Bio */}
-        <div className="space-y-3">
-          <Label className="text-base font-semibold">About Me</Label>
-          <Textarea
-            value={profile.bio}
-            onChange={(e) =>
-              onProfileChange({ ...profile, bio: e.target.value })
-            }
-            placeholder="Tell users about yourself, your expertise, and how you can help them..."
-            className="min-h-[140px] rounded-xl resize-none text-base p-4 border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/20 transition-all font-normal placeholder:text-slate-400"
-          />
-          <p className="text-xs text-slate-400 text-right">
-            {profile.bio.length} / 500 characters
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-8">
-          {/* Tags */}
-          <div className="space-y-3">
-            <Label className="text-base font-semibold">
-              Expertise / Topics
-            </Label>
-            <div className="relative">
-              <Input
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={(e) =>
-                  e.key === "Enter" && (e.preventDefault(), addTag())
-                }
-                placeholder="Add a topic (e.g. Life Advice)"
-                className="rounded-xl pr-16 h-11"
-              />
-              <button
-                onClick={addTag}
-                className="absolute right-1 top-1 h-9 px-4 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors"
-              >
-                Add
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2 pt-2">
-              {profile.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 text-sm font-medium group"
-                >
-                  {tag}
-                  <button
-                    onClick={() => removeTag(tag)}
-                    className="ml-2 text-slate-400 group-hover:text-red-500 transition-colors"
-                  >
-                    <span className="sr-only">Remove</span>×
-                  </button>
-                </span>
-              ))}
-              {profile.tags.length === 0 && (
-                <span className="text-sm text-slate-400 italic">
-                  No topics added yet.
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Languages */}
-          <div className="space-y-3">
-            <Label className="text-base font-semibold">Languages Spoken</Label>
-            <div className="relative">
-              <Input
-                value={langInput}
-                onChange={(e) => setLangInput(e.target.value)}
-                onKeyDown={(e) =>
-                  e.key === "Enter" && (e.preventDefault(), addLanguage())
-                }
-                placeholder="Add a language (e.g. English)"
-                className="rounded-xl pr-16 h-11"
-              />
-              <button
-                onClick={addLanguage}
-                className="absolute right-1 top-1 h-9 px-4 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors"
-              >
-                Add
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2 pt-2">
-              {profile.languages.map((lang) => (
-                <span
-                  key={lang}
-                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 text-sm font-medium group"
-                >
-                  {lang}
-                  <button
-                    onClick={() => removeLanguage(lang)}
-                    className="ml-2 text-slate-400 group-hover:text-red-500 transition-colors"
-                  >
-                    <span className="sr-only">Remove</span>×
-                  </button>
-                </span>
-              ))}
-              {profile.languages.length === 0 && (
-                <span className="text-sm text-slate-400 italic">
-                  No languages added yet.
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Save */}
-        <div className="pt-4 border-t border-slate-100 dark:border-white/10 flex justify-end">
-          <button
-            onClick={handleSave}
-            className="px-8 py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold hover:opacity-90 transition-all flex items-center gap-2 shadow-sm"
-          >
-            <CheckCircle2 className="w-5 h-5" />
-            Save Changes
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}

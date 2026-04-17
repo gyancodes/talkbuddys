@@ -48,6 +48,7 @@ router.put(
     try {
       const { user } = req as unknown as AuthenticatedRequest;
       const {
+        name,
         bio,
         gender,
         languages,
@@ -74,7 +75,8 @@ router.put(
       // But we need to import db and profile.
       // They are imported in UserService. Let's add a method there.
 
-      await UserService.updateProfile(user.id, {
+      const updatedProfile = await UserService.updateProfile(user.id, {
+        name,
         bio,
         gender,
         languages,
@@ -92,7 +94,7 @@ router.put(
         // For now, simple update.
       });
 
-      res.json({ success: true });
+      res.json({ success: true, data: updatedProfile });
     } catch (error) {
       logger.error({ error }, "Update profile error");
       res

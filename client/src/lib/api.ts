@@ -73,6 +73,26 @@ export interface VerifyWalletPaymentResponse {
   alreadyProcessed: boolean;
 }
 
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  avatar?: string;
+  bio?: string;
+  gender?: string;
+  languages?: string[];
+  interests?: string[];
+  dob?: string;
+  address?: string;
+  phone?: string;
+  city?: string;
+  country?: string;
+  tags?: string[];
+  earningsTotal?: number;
+  earningsPending?: number;
+  isOnline?: boolean;
+}
+
 // ─── API Client ─────────────────────────────────────────────────
 
 const API_BASE =
@@ -295,21 +315,26 @@ export const api = {
     },
   },
   user: {
-    getProfile: async () => {
+    getProfile: async (): Promise<{ success: boolean; data: UserProfile }> => {
       const res = await fetch(`${API_BASE}/api/users/me`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch profile");
       return res.json();
     },
-    updateProfile: async (data: Record<string, unknown>) => {
+    updateProfile: async (
+      data: Record<string, unknown>,
+    ): Promise<{ success: boolean; data: UserProfile }> => {
       const res = await fetch(`${API_BASE}/api/users/me/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to update profile");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to update profile");
+      }
       return res.json();
     },
     updateStatus: async (isOnline: boolean) => {
