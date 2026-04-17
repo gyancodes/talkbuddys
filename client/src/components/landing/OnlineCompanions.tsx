@@ -8,7 +8,7 @@ import {
   getDisplayedRate,
 } from "@/lib/callRates";
 
-interface LiveCompanion {
+interface OnlineCompanion {
   id: string;
   name: string;
   avatar?: string;
@@ -24,13 +24,13 @@ interface LiveCompanion {
   languages?: string[];
 }
 
-// ─── Single Live Card ───────────────────────────────────────────
+// ─── Single Online Card ───────────────────────────────────────────
 
-function LiveCard({
+function OnlineCard({
   companion,
   onCall,
 }: {
-  companion: LiveCompanion;
+  companion: OnlineCompanion;
   onCall: (id: string, type: "voice" | "video") => void;
 }) {
   const imgSrc =
@@ -54,14 +54,14 @@ function LiveCard({
         {/* Gradient overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
 
-        {/* LIVE badge */}
+        {/* ONLINE badge */}
         <div className="absolute top-3 right-3">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-[11px] font-bold text-white">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
             </span>
-            LIVE
+ONLINE
           </span>
         </div>
 
@@ -108,7 +108,7 @@ function MarqueeRow({
   speed = 30,
   onCall,
 }: {
-  companions: LiveCompanion[];
+  companions: OnlineCompanion[];
   direction?: "left" | "right";
   speed?: number;
   onCall: (id: string, type: "voice" | "video") => void;
@@ -142,7 +142,7 @@ function MarqueeRow({
         }}
       >
         {items.map((c, i) => (
-          <LiveCard key={`${c.id}-${i}`} companion={c} onCall={onCall} />
+          <OnlineCard key={`${c.id}-${i}`} companion={c} onCall={onCall} />
         ))}
       </div>
     </div>
@@ -151,16 +151,16 @@ function MarqueeRow({
 
 // ─── Main Export ────────────────────────────────────────────────
 
-export function LiveCompanions() {
+export function OnlineCompanions() {
   const navigate = useNavigate();
-  const [companions, setCompanions] = useState<LiveCompanion[]>([]);
+  const [companions, setCompanions] = useState<OnlineCompanion[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchCompanions = async () => {
       try {
         const data = await api.companions.search({});
-        const list = (data.companions || data || []) as LiveCompanion[];
+        const list = (data.companions || data || []) as OnlineCompanion[];
         setCompanions(list);
       } catch {
         // Silently fail
@@ -180,7 +180,7 @@ export function LiveCompanions() {
     navigate({ to: "/login" });
   };
 
-  const dummyCompanions: LiveCompanion[] = [
+  const dummyCompanions: OnlineCompanion[] = [
     { id: "dummy-1", name: "Aisha", image: "https://i.pravatar.cc/400?img=47", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
     { id: "dummy-2", name: "Rohan", image: "https://i.pravatar.cc/400?img=11", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
     { id: "dummy-3", name: "Priya", image: "https://i.pravatar.cc/400?img=44", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
@@ -217,7 +217,7 @@ export function LiveCompanions() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
             </span>
-            <h2 className="text-2xl font-bold text-white">Live Now</h2>
+            <h2 className="text-2xl font-bold text-white">Online Now</h2>
           </div>
           <div className="flex gap-4 overflow-hidden">
             {[...Array(5)].map((_, i) => (
@@ -249,7 +249,7 @@ export function LiveCompanions() {
               <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
             </span>
             <h2 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-              Live Now
+              Online Now
             </h2>
             {onlineCompanions.length > 0 && (
               <span className="text-sm text-gray-400 font-medium hidden sm:block">
