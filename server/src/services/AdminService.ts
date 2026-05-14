@@ -86,7 +86,7 @@ export class AdminService {
           id: user.id,
           name: user.name,
           email: user.email,
-          image: profile.avatar,
+          avatar: profile.avatar,
           role: user.role,
           status: user.status,
           emailVerified: user.emailVerified,
@@ -126,7 +126,7 @@ export class AdminService {
         id: user.id,
         name: user.name,
         email: user.email,
-        image: profile.avatar,
+        avatar: profile.avatar,
         role: user.role,
         status: user.status,
         emailVerified: user.emailVerified,
@@ -275,7 +275,7 @@ export class AdminService {
           id: user.id,
           name: user.name,
           email: user.email,
-          image: profile.avatar,
+          avatar: profile.avatar,
           status: user.status,
           createdAt: user.createdAt,
           bio: profile.bio,
@@ -373,7 +373,7 @@ export class AdminService {
         createdAt: verificationDocument.createdAt,
         userName: user.name,
         userEmail: user.email,
-        userImage: profile.avatar,
+        userAvatar: profile.avatar,
       })
       .from(verificationDocument)
       .innerJoin(user, eq(verificationDocument.userId, user.id))

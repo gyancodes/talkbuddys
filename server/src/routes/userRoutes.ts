@@ -6,6 +6,8 @@ import { AgoraTokenService } from "../services/AgoraTokenService.js";
 import { logger } from "../lib/logger.js";
 import { AuthenticatedRequest } from "../types/express.js";
 import { config } from "../config/index.js";
+import { validate } from "../middleware/validate.js";
+import { updateProfileSchema } from "../validators/user.validators.js";
 
 const router = Router();
 
@@ -44,62 +46,29 @@ router.get("/me", authMiddleware, async (req: Request, res: Response) => {
 router.put(
   "/me/profile",
   authMiddleware,
+  validate(updateProfileSchema),
   async (req: Request, res: Response) => {
     try {
       const { user } = req as unknown as AuthenticatedRequest;
-      const {
-        name,
-        bio,
-        gender,
-        languages,
-        interests,
-        dob,
-        address,
-        phone,
-        city,
-        country,
-        tags,
-        avatar,
-        priceVoice,
-        priceVideo,
-      } = req.body;
+      const updatedProfile = await UserService.updateProfile(user.id, req.body);
 
-      // Updates or Inserts profile
-      // Note: ID handling might need check if profile exists, but UPSERT is best.
-
-      // Using UserService or DB directly. UserService.updateProfile?
-      // Let's implement it here or add to UserService.
-      // UserService.updateUserStatus uses upsert.
-
-      // We can use db.insert(profile).values(...).onConflictDoUpdate(...)
-      // But we need to import db and profile.
-      // They are imported in UserService. Let's add a method there.
-
-      const updatedProfile = await UserService.updateProfile(user.id, {
-        name,
-        bio,
-        gender,
-        languages,
-        interests,
-        dob: dob ? new Date(dob) : undefined,
-        address,
-        phone,
-        city,
-        country,
-        tags,
-        avatar,
-        priceVoice,
-        priceVideo,
-        // If updating profile, maybe set verificationStatus to 'pending' if it was rejected?
-        // For now, simple update.
+      res.json({
+        success: true,
+        data: updatedProfile,
       });
+    } catch (error: any) {
+      const errorMessage = error.message === "Email already in use"
+        ? "Email already in use"
+        : "Failed to update profile";
+      const statusCode = error.message === "Email already in use" ? 400 : 500;
 
-      res.json({ success: true, data: updatedProfile });
-    } catch (error) {
-      logger.error({ error }, "Update profile error");
-      res
-        .status(500)
-        .json({ success: false, error: "Failed to update profile" });
+      res.status(statusCode).json({
+        success: false,
+        error: {
+          code: statusCode === 400 ? "EMAIL_TAKEN" : "INTERNAL_ERROR",
+          message: errorMessage,
+        },
+      });
     }
   },
 );

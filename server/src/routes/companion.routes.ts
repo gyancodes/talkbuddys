@@ -48,7 +48,6 @@ router.get(
       .select({
         id: user.id,
         name: user.name,
-        image: profile.avatar,
         avatar: profile.avatar,
         bio: profile.bio,
         priceVoice: profile.priceVoice,
@@ -86,7 +85,6 @@ router.get(
       .select({
         id: user.id,
         name: user.name,
-        image: profile.avatar,
         avatar: profile.avatar,
         bio: profile.bio,
         gender: profile.gender,

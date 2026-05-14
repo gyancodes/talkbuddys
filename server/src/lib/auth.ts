@@ -39,6 +39,9 @@ export const auth = betterAuth({
 
   // ─── User config ───────────────────────────────────────────
   user: {
+    fields: {
+      image: "name", // Map 'image' to 'name' to satisfy queries without the physical column
+    },
     additionalFields: {
       role: {
         type: "string",

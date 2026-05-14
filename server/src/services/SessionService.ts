@@ -350,12 +350,12 @@ export class SessionService {
     const userMap = new Map<string, { name: string; avatar?: string }>();
     if (userIds.size > 0) {
       const users = await db
-        .select({ id: user.id, name: user.name, image: profile.avatar })
+        .select({ id: user.id, name: user.name, avatar: profile.avatar })
         .from(user)
         .leftJoin(profile, eq(user.id, profile.userId))
         .where(inArray(user.id, Array.from(userIds)));
       for (const u of users) {
-        userMap.set(u.id, { name: u.name, avatar: u.image ?? undefined });
+        userMap.set(u.id, { name: u.name, avatar: u.avatar ?? undefined });
       }
     }
 

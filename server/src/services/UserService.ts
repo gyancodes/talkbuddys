@@ -171,6 +171,10 @@ export class UserService {
     }
   }
 
+  /**
+   * Updates user and profile data in a single transaction.
+   * Handles email availability checks and data normalization.
+   */
   static async updateProfile(userId: string, data: any): Promise<User | null> {
     try {
       const normalizeText = (value: unknown) => {
@@ -181,7 +185,6 @@ export class UserService {
 
       const normalizeArray = (value: unknown) => {
         if (!Array.isArray(value)) return undefined;
-
         return Array.from(
           new Set(
             value
@@ -192,46 +195,40 @@ export class UserService {
         );
       };
 
-      const normalizedName =
-        typeof data.name === "string" && data.name.trim().length > 0
-          ? data.name.trim()
-          : undefined;
-      const normalizedAvatar = normalizeText(data.avatar);
+      // ─── User Table Data ──────────────────────────────────────
+      const normalizedName = normalizeText(data.name);
+      const normalizedEmail = normalizeText(data.email);
 
-      const userData = {
-        ...(normalizedName !== undefined ? { name: normalizedName } : {}),
-      };
+      // Check email availability if it's being changed
+      if (normalizedEmail) {
+        const existing = await db
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.email, normalizedEmail))
+          .limit(1);
 
-      const profileData = {
-        ...(normalizeText(data.bio) !== undefined
-          ? { bio: normalizeText(data.bio) }
-          : {}),
-        ...(normalizeText(data.gender) !== undefined
-          ? { gender: normalizeText(data.gender) }
-          : {}),
-        ...(normalizeArray(data.languages) !== undefined
-          ? { languages: normalizeArray(data.languages) }
-          : {}),
-        ...(normalizeArray(data.interests) !== undefined
-          ? { interests: normalizeArray(data.interests) }
-          : {}),
-        ...(data.dob !== undefined ? { dob: data.dob ?? null } : {}),
-        ...(normalizeText(data.address) !== undefined
-          ? { address: normalizeText(data.address) }
-          : {}),
-        ...(normalizeText(data.phone) !== undefined
-          ? { phone: normalizeText(data.phone) }
-          : {}),
-        ...(normalizeText(data.city) !== undefined
-          ? { city: normalizeText(data.city) }
-          : {}),
-        ...(normalizeText(data.country) !== undefined
-          ? { country: normalizeText(data.country) }
-          : {}),
-        ...(normalizeArray(data.tags) !== undefined
-          ? { tags: normalizeArray(data.tags) }
-          : {}),
-        ...(normalizedAvatar !== undefined ? { avatar: normalizedAvatar } : {}),
+        if (existing.length > 0 && existing[0].id !== userId) {
+          throw new Error("Email already in use");
+        }
+      }
+
+      const userData: Record<string, any> = {};
+      if (normalizedName !== undefined) userData.name = normalizedName;
+      if (normalizedEmail !== undefined) userData.email = normalizedEmail;
+
+      // ─── Profile Table Data ───────────────────────────────────
+      const profileData: Record<string, any> = {
+        ...(normalizeText(data.bio) !== undefined ? { bio: normalizeText(data.bio) } : {}),
+        ...(normalizeText(data.gender) !== undefined ? { gender: normalizeText(data.gender) } : {}),
+        ...(normalizeArray(data.languages) !== undefined ? { languages: normalizeArray(data.languages) } : {}),
+        ...(normalizeArray(data.interests) !== undefined ? { interests: normalizeArray(data.interests) } : {}),
+        ...(data.dob !== undefined ? { dob: data.dob ? new Date(data.dob) : null } : {}),
+        ...(normalizeText(data.address) !== undefined ? { address: normalizeText(data.address) } : {}),
+        ...(normalizeText(data.phone) !== undefined ? { phone: normalizeText(data.phone) } : {}),
+        ...(normalizeText(data.city) !== undefined ? { city: normalizeText(data.city) } : {}),
+        ...(normalizeText(data.country) !== undefined ? { country: normalizeText(data.country) } : {}),
+        ...(normalizeArray(data.tags) !== undefined ? { tags: normalizeArray(data.tags) } : {}),
+        ...(normalizeText(data.avatar) !== undefined ? { avatar: normalizeText(data.avatar) } : {}),
         ...(data.priceVoice !== undefined ? { priceVoice: data.priceVoice } : {}),
         ...(data.priceVideo !== undefined ? { priceVideo: data.priceVideo } : {}),
       };
@@ -240,10 +237,7 @@ export class UserService {
         if (Object.keys(userData).length > 0) {
           await tx
             .update(authUserCompat)
-            .set({
-              ...userData,
-              updatedAt: new Date(),
-            })
+            .set({ ...userData, updatedAt: new Date() })
             .where(eq(authUserCompat.id, userId));
         }
 
