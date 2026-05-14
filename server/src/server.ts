@@ -4,6 +4,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { WebSocketServer, WebSocket } from "ws";
 import { IncomingMessage } from "http";
+import { logger } from "./lib/logger.js";
 import { toNodeHandler } from "better-auth/node";
 import { fromNodeHeaders } from "better-auth/node";
 
@@ -12,10 +13,8 @@ import { db, verifyDatabaseConnection } from "./lib/db.js";
 import { eq } from "drizzle-orm";
 import * as schema from "./db/schema.js";
 import { auth } from "./lib/auth.js";
-import { logger } from "./lib/logger.js";
 import { PresenceService } from "./services/PresenceService.js";
 import { SessionService } from "./services/SessionService.js";
-import { recordResponseTime } from "./services/MonitoringService.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import transactionRoutes from "./routes/transaction.routes.js";
@@ -23,7 +22,10 @@ import companionRoutes from "./routes/companion.routes.js";
 import adminRoutes from "./routes/admin/index.js";
 import { requestIdMiddleware } from "./middleware/requestId.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
-import pinoHttp from "pino-http";
+import { securityHeaders, headerSizeGuard, userAgentGuard } from "./middleware/security.js";
+import { authApiSecurity } from "./middleware/authApiSecurity.js";
+import { createHttpLogger } from "./middleware/httpLogger.js";
+import { requestMetricsMiddleware } from "./middleware/requestMetrics.js";
 
 const startupBootStartedAt = Date.now();
 const app = express();
@@ -60,92 +62,20 @@ app.use(
     origin: config.corsOrigins,
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    // allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID"],
   }),
 );
 app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: false, limit: "32kb" }));
 
-// ─── Request ID + HTTP logging ──────────────────────────────────
+// ─── Enhanced security guards ───────────────────────────────────
+app.use(securityHeaders);
+app.use(headerSizeGuard);
+app.use(userAgentGuard);
+
+// ─── Request ID + HTTP access logs + metrics ───────────────────
 app.use(requestIdMiddleware);
-app.use(
-  pinoHttp({
-    logger,
-    autoLogging: {
-      ignore: (req) => {
-        // Don't log health checks or auth endpoints (too noisy)
-        const url = (req as IncomingMessage).url || "";
-        return url === "/api/health" || url.startsWith("/api/auth");
-      },
-    },
-    // Custom log level based on response status
-    customLogLevel: (_req, res, err) => {
-      const statusCode = res.statusCode || 0;
-      const responseTime =
-        typeof (res as { responseTime?: number }).responseTime === "number"
-          ? (res as { responseTime?: number }).responseTime!
-          : 0;
-
-      if (err || statusCode >= 500) return "error";
-      if (responseTime >= config.logging.slowRequestWarnMs) return "warn";
-      if (statusCode >= 400) return "warn";
-      return "info";
-    },
-    // Custom success message
-    customSuccessMessage: (req, res) => {
-      return `${req.method} ${req.url} completed with status ${res.statusCode}`;
-    },
-    // Custom error message
-    customErrorMessage: (req, res, err) => {
-      const errorMessage = err instanceof Error ? err.message : "unknown error";
-      return `${req.method} ${req.url} failed with status ${res.statusCode}: ${errorMessage}`;
-    },
-    // Add request duration to all logs
-    customProps: (req) => {
-      const requestIdHeader = req.headers["x-request-id"];
-      const requestId = Array.isArray(requestIdHeader)
-        ? requestIdHeader[0]
-        : requestIdHeader;
-
-      return {
-        requestId,
-      };
-    },
-  }),
-);
-
-app.use((req, res, next) => {
-  const startedAt = process.hrtime.bigint();
-
-  res.on("finish", () => {
-    const durationMs = Number(
-      (process.hrtime.bigint() - startedAt) / BigInt(1_000_000),
-    );
-    const path = req.originalUrl || req.url || req.path;
-
-    recordResponseTime(path, durationMs, res.statusCode);
-
-    if (durationMs < config.logging.slowRequestWarnMs) return;
-
-    const requestIdHeader = req.headers["x-request-id"];
-    const requestId = Array.isArray(requestIdHeader)
-      ? requestIdHeader[0]
-      : requestIdHeader;
-
-    logger.warn(
-      {
-        requestId,
-        method: req.method,
-        path,
-        statusCode: res.statusCode,
-        durationMs,
-        thresholdMs: config.logging.slowRequestWarnMs,
-      },
-      "Slow request detected",
-    );
-  });
-
-  next();
-});
+app.use(createHttpLogger());
+app.use(requestMetricsMiddleware);
 
 // ─── Rate limiting ──────────────────────────────────────────────
 const apiLimiter = rateLimit({
@@ -176,7 +106,45 @@ const sessionLimiter = rateLimit({
   },
 });
 
+const authSignInLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: "RATE_LIMITED",
+        message: "Too many sign-in attempts, please try again later",
+        requestId: req.headers["x-request-id"],
+      },
+    });
+  },
+});
+
+const authSignUpLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: "RATE_LIMITED",
+        message: "Too many signup attempts, please try again later",
+        requestId: req.headers["x-request-id"],
+      },
+    });
+  },
+});
+
 // ─── Better Auth routes ─────────────────────────────────────────
+app.use("/api/auth/sign-in/email", authSignInLimiter);
+app.use("/api/auth/sign-up/email", authSignUpLimiter);
+app.use("/api/auth", authApiSecurity);
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
 // ─── API routes ─────────────────────────────────────────────────

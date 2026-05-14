@@ -37,6 +37,33 @@ function numberEnv(key: string, defaultValue: number): number {
   return Number.isFinite(parsed) ? parsed : defaultValue;
 }
 
+const PINO_LEVELS = new Set([
+  "fatal",
+  "error",
+  "warn",
+  "info",
+  "debug",
+  "trace",
+  "success",
+]);
+
+function parseLogLevel(nodeEnv: string, raw: string | undefined): string {
+  const level = raw?.trim().toLowerCase();
+  if (level && PINO_LEVELS.has(level)) return level;
+  return nodeEnv === "production" ? "info" : "debug";
+}
+
+function parseHttpIgnorePaths(raw: string): string[] {
+  return [
+    ...new Set(
+      raw
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
 const defaultDevCorsOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
@@ -85,7 +112,17 @@ export const config = {
   },
 
   logging: {
+    level: parseLogLevel(
+      optionalEnv("NODE_ENV", "development"),
+      process.env.LOG_LEVEL,
+    ),
     slowRequestWarnMs: numberEnv("LOG_SLOW_REQUEST_MS", 1000),
+    /** Access-log suppression (comma-separated). Use `/prefix/*` for prefixes. */
+    httpIgnorePaths: parseHttpIgnorePaths(
+      optionalEnv("LOG_HTTP_IGNORE", "/api/health,/api/auth/*"),
+    ),
+    /** When true, logs pool connect/acquire/remove at debug (can be noisy). */
+    logDbPoolEvents: optionalEnv("LOG_DB_POOL_EVENTS", "false") === "true",
   },
 
   videoSdk: {

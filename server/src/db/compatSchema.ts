@@ -6,7 +6,7 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
-import { presenceStateEnum, userRoleEnum, verificationStatusEnum } from "./schema.js";
+import { presenceStateEnum, userRoleEnum, verificationStatusEnum } from "./schema/enums.js";
 import {
   DEFAULT_VIDEO_CALL_RATE,
   DEFAULT_VOICE_CALL_RATE,
@@ -21,7 +21,6 @@ export const authUserCompat = pgTable("user", {
   name: text("name").notNull(),
   email: text("email").notNull(),
   emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
   role: userRoleEnum("role").default("user").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

@@ -1,0 +1,5282 @@
+# Generated from src/docs/openapi.ts. Run npm run docs:export to refresh.
+openapi: "3.1.0"
+info:
+  title: "TalkBuddys Backend API"
+  version: "1.0.0"
+  summary: "Developer API for TalkBuddys calling, wallet, companion discovery, and admin operations."
+  description: "This specification documents the Express backend mounted under `/api`. Authenticated endpoints use Better Auth sessions. Browser clients normally authenticate with the Better Auth session cookie; native or websocket-style clients may pass a Bearer token where supported by the session lookup. Most app endpoints return `{ success, data }`, while wallet/admin legacy endpoints return direct resource objects or `{ error }`."
+  contact:
+    name: "TalkBuddys Engineering"
+servers:
+  -
+    url: "https://api.talkbuddys.com"
+    description: "Production"
+  -
+    url: "http://localhost:5000"
+    description: "Local development"
+tags:
+  -
+    name: "Health"
+    description: "Liveness and basic process health."
+  -
+    name: "Auth"
+    description: "Better Auth email/password session endpoints. The backend mounts Better Auth at `/api/auth/*`."
+  -
+    name: "Users"
+    description: "Current user profile, presence, online listing, and Agora RTM tokens."
+  -
+    name: "Sessions"
+    description: "Voice/video call lifecycle and Agora RTC token exchange."
+  -
+    name: "Wallet"
+    description: "Coin balance, Razorpay orders, payment verification, webhooks, transactions, and withdrawals."
+  -
+    name: "Companions"
+    description: "Public companion discovery and companion detail."
+  -
+    name: "Admin"
+    description: "Admin-only users, companions, revenue, payouts, verification, analytics, monitoring, settings, audit log, and exports."
+  -
+    name: "Realtime"
+    description: "Authenticated websocket presence and lightweight heartbeat."
+paths:
+  "/api/docs/openapi.json":
+    get:
+      tags:
+        - "Health"
+      summary: "Fetch this OpenAPI document"
+      operationId: "getOpenApiSpec"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/OpenApiDocument"
+  "/api/health":
+    get:
+      tags:
+        - "Health"
+      summary: "Health check"
+      operationId: "getHealth"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/HealthResponse"
+  "/api/auth/sign-up/email":
+    post:
+      tags:
+        - "Auth"
+      summary: "Create a user with email and password"
+      description: "Handled by Better Auth. The exact response may include a user object and session metadata depending on Better Auth configuration."
+      operationId: "authSignUpEmail"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AuthEmailPasswordRequest"
+      responses:
+        "200":
+          description: "Signed up"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AuthSessionResponse"
+        "400":
+          description: "Invalid email/password payload"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Email already exists"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/auth/sign-in/email":
+    post:
+      tags:
+        - "Auth"
+      summary: "Sign in with email and password"
+      description: "Handled by Better Auth. Successful calls set the session cookie used by protected API routes."
+      operationId: "authSignInEmail"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AuthEmailPasswordRequest"
+      responses:
+        "200":
+          description: "Signed in"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AuthSessionResponse"
+        "400":
+          description: "Invalid credentials or payload"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication failed"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/auth/sign-out":
+    post:
+      tags:
+        - "Auth"
+      summary: "Sign out current session"
+      operationId: "authSignOut"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "Signed out"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SuccessOnlyResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/auth/get-session":
+    get:
+      tags:
+        - "Auth"
+      summary: "Get current Better Auth session"
+      operationId: "authGetSession"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AuthSessionResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/users/me":
+    get:
+      tags:
+        - "Users"
+      summary: "Get the authenticated user's profile"
+      operationId: "getCurrentUser"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/UserEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/users/me/profile":
+    put:
+      tags:
+        - "Users"
+      summary: "Update the authenticated user's profile"
+      operationId: "updateCurrentUserProfile"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ProfileUpdateRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/UserEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/users/me/status":
+    put:
+      tags:
+        - "Users"
+      summary: "Set current user's online/offline status"
+      operationId: "updateCurrentUserStatus"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required:
+                - "isOnline"
+              properties:
+                isOnline:
+                  type: "boolean"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/UserStatusResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/users/me/rtm-token":
+    get:
+      tags:
+        - "Users"
+      summary: "Generate an Agora RTM token for the authenticated user"
+      operationId: "getCurrentUserRtmToken"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/RtmTokenEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/users":
+    get:
+      tags:
+        - "Users"
+      summary: "List currently online users except the caller"
+      operationId: "listOnlineUsers"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/UserListEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/users/{userId}":
+    get:
+      tags:
+        - "Users"
+      summary: "Get a user profile by id"
+      operationId: "getUserById"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/UserEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/users/{userId}/presence":
+    get:
+      tags:
+        - "Users"
+      summary: "Get a user's in-memory presence state"
+      operationId: "getUserPresence"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PresenceEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/sessions/create":
+    post:
+      tags:
+        - "Sessions"
+      summary: "Create an initiated voice or video call session"
+      description: "Requires the caller to have enough wallet balance for at least one minute. The caller sends the incoming-call RTM notification on the client after this returns."
+      operationId: "createSession"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CreateSessionRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CreateSessionEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "402":
+          description: "Insufficient wallet balance"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/sessions/accept":
+    post:
+      tags:
+        - "Sessions"
+      summary: "Accept an initiated call as the callee"
+      description: "Generates Agora RTC channel details and tokens, marks both parties busy, and returns the callee token plus caller token for RTM relay."
+      operationId: "acceptSession"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/SessionIdRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AcceptSessionEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/sessions/decline":
+    post:
+      tags:
+        - "Sessions"
+      summary: "Decline an initiated call as the callee"
+      operationId: "declineSession"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/SessionIdRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SessionStateEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/sessions/end":
+    post:
+      tags:
+        - "Sessions"
+      summary: "End an active call"
+      description: "Bills the caller, records session duration/cost, sends server-side call-ended notification, and restores both users to online presence."
+      operationId: "endSession"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/SessionIdRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/EndSessionEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/sessions/refresh-token":
+    post:
+      tags:
+        - "Sessions"
+      summary: "Refresh an Agora RTC token for the user's active channel"
+      operationId: "refreshAgoraToken"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RefreshAgoraTokenRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TokenEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/sessions/history":
+    get:
+      tags:
+        - "Sessions"
+      summary: "Get call history for the authenticated user"
+      operationId: "getSessionHistory"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SessionHistoryEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/sessions/active":
+    get:
+      tags:
+        - "Sessions"
+      summary: "Get the authenticated user's active session"
+      operationId: "getActiveSession"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ActiveSessionEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/sessions/{sessionId}":
+    get:
+      tags:
+        - "Sessions"
+      summary: "Get a session by id"
+      operationId: "getSessionById"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/SessionId"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SessionEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/wallet/balance":
+    get:
+      tags:
+        - "Wallet"
+      summary: "Get wallet balance and credit totals"
+      operationId: "getWalletBalance"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WalletBalance"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/wallet/summary":
+    get:
+      tags:
+        - "Wallet"
+      summary: "Get wallet summary"
+      operationId: "getWalletSummary"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WalletSummary"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/wallet/create-order":
+    post:
+      tags:
+        - "Wallet"
+      summary: "Create a Razorpay order and pending wallet transaction"
+      operationId: "createWalletOrder"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required:
+                - "amount"
+              properties:
+                amount:
+                  type: "integer"
+                  minimum: 1
+                  description: "Recharge amount in INR."
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CreateOrderResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/wallet/verify-payment":
+    post:
+      tags:
+        - "Wallet"
+      summary: "Verify Razorpay payment signature and credit wallet"
+      operationId: "verifyWalletPayment"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/VerifyPaymentRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/VerifyPaymentResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/wallet/transactions":
+    get:
+      tags:
+        - "Wallet"
+      summary: "List authenticated user's wallet transactions"
+      operationId: "listWalletTransactions"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Offset"
+        -
+          name: "type"
+          in: "query"
+          schema:
+            "$ref": "#/components/schemas/TransactionType"
+        -
+          name: "status"
+          in: "query"
+          schema:
+            "$ref": "#/components/schemas/TransactionStatus"
+        -
+          name: "from"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date-time"
+        -
+          name: "to"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date-time"
+        -
+          name: "sort"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "asc"
+              - "desc"
+            default: "desc"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TransactionPage"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/wallet/add-demo-coins":
+    post:
+      tags:
+        - "Wallet"
+      summary: "Add demo coins to the authenticated user's wallet"
+      operationId: "addDemoCoins"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                amount:
+                  type: "number"
+                  minimum: 1
+                  maximum: 10000
+                  default: 500
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DemoCoinsEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/wallet/webhook":
+    post:
+      tags:
+        - "Wallet"
+      summary: "Receive Razorpay webhook events"
+      description: "No user session is required. Requests must include `x-razorpay-signature`; the server verifies the signature before processing. Application-level processing errors still return HTTP 200 so Razorpay does not retry indefinitely."
+      operationId: "processWalletWebhook"
+      parameters:
+        -
+          name: "x-razorpay-signature"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RazorpayWebhookEvent"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WebhookAck"
+        "400":
+          description: "Missing signature"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Invalid signature"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/wallet/withdraw":
+    post:
+      tags:
+        - "Wallet"
+      summary: "Request withdrawal of companion earnings"
+      operationId: "withdrawEarnings"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/WithdrawRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WithdrawEnvelope"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/companions":
+    get:
+      tags:
+        - "Companions"
+      summary: "Search public companion profiles"
+      operationId: "listCompanions"
+      parameters:
+        -
+          name: "gender"
+          in: "query"
+          schema:
+            type: "string"
+            example: "female"
+        -
+          name: "language"
+          in: "query"
+          schema:
+            type: "string"
+            example: "Hindi"
+        -
+          name: "minPrice"
+          in: "query"
+          schema:
+            type: "number"
+        -
+          name: "maxPrice"
+          in: "query"
+          schema:
+            type: "number"
+        -
+          name: "isOnline"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CompanionList"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/companions/{id}":
+    get:
+      tags:
+        - "Companions"
+      summary: "Get public companion details"
+      operationId: "getCompanionById"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Companion"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/ws":
+    get:
+      tags:
+        - "Realtime"
+      summary: "Authenticated websocket connection"
+      description: "Connect with either Better Auth cookies or `?token=<better_auth_session_token>`. Client messages currently support `{ \"type\": \"ping\" }`, which receives `{ \"type\": \"pong\", \"payload\": { \"timestamp\": number } }`. Server may send presence and call lifecycle notifications from PresenceService. Unauthorized connections are closed with code `4001`."
+      operationId: "connectWebSocket"
+      parameters:
+        -
+          name: "token"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        "101":
+          description: "Switching Protocols"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/users":
+    get:
+      tags:
+        - "Admin"
+      summary: "List users with pagination, search, filters"
+      operationId: "adminListUsers"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "search"
+          in: "query"
+          schema:
+            type: "string"
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 50
+        -
+          name: "offset"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 0
+        -
+          name: "role"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "user"
+              - "companion"
+              - "admin"
+        -
+          name: "status"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "active"
+              - "banned"
+              - "suspended"
+        -
+          name: "sortBy"
+          in: "query"
+          schema:
+            type: "string"
+            example: "createdAt"
+        -
+          name: "sortOrder"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "asc"
+              - "desc"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUserPage"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/users/{id}":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get user detail"
+      operationId: "adminGetUser"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminUserDetail"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/users/{id}/ban":
+    post:
+      tags:
+        - "Admin"
+      summary: "Ban user"
+      operationId: "adminBanUser"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AdminReasonRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SuccessOnlyResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/users/{id}/unban":
+    post:
+      tags:
+        - "Admin"
+      summary: "Unban user"
+      operationId: "adminUnbanUser"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SuccessOnlyResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/users/{id}/suspend":
+    post:
+      tags:
+        - "Admin"
+      summary: "Suspend user"
+      operationId: "adminSuspendUser"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AdminReasonRequest"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SuccessOnlyResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/users/{id}/role":
+    put:
+      tags:
+        - "Admin"
+      summary: "Assign a user's role"
+      operationId: "adminAssignRole"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required:
+                - "role"
+              properties:
+                role:
+                  type: "string"
+                  enum:
+                    - "user"
+                    - "companion"
+                    - "admin"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SuccessOnlyResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/users/{id}/activity":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get a user's audit activity"
+      operationId: "adminGetUserActivity"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AuditLogList"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/companions":
+    get:
+      tags:
+        - "Admin"
+      summary: "List companion profiles with filters"
+      operationId: "adminListCompanions"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "search"
+          in: "query"
+          schema:
+            type: "string"
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 50
+        -
+          name: "offset"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 0
+        -
+          name: "verificationStatus"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "pending"
+              - "approved"
+              - "rejected"
+        -
+          name: "minRating"
+          in: "query"
+          schema:
+            type: "number"
+        -
+          name: "maxRating"
+          in: "query"
+          schema:
+            type: "number"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminCompanionPage"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/companions/{id}":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get companion detail with metrics"
+      operationId: "adminGetCompanion"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminCompanionDetail"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/companions/{id}/metrics":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get companion performance metrics"
+      operationId: "adminGetCompanionMetrics"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CompanionMetrics"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/revenue/overview":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get revenue overview"
+      operationId: "adminGetRevenueOverview"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "period"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "day"
+              - "week"
+              - "month"
+              - "year"
+            default: "month"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/RevenueOverview"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/revenue/transactions":
+    get:
+      tags:
+        - "Admin"
+      summary: "List revenue transactions"
+      operationId: "adminListRevenueTransactions"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "userId"
+          in: "query"
+          schema:
+            type: "string"
+        -
+          name: "type"
+          in: "query"
+          schema:
+            "$ref": "#/components/schemas/TransactionType"
+        -
+          name: "status"
+          in: "query"
+          schema:
+            "$ref": "#/components/schemas/TransactionStatus"
+        -
+          name: "from"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date-time"
+        -
+          name: "to"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date-time"
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TransactionPage"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/payouts":
+    get:
+      tags:
+        - "Admin"
+      summary: "List payout requests"
+      operationId: "adminListPayouts"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "status"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "pending"
+              - "processing"
+              - "paid"
+              - "failed"
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PayoutPage"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/payouts/{id}/process":
+    post:
+      tags:
+        - "Admin"
+      summary: "Process a payout"
+      operationId: "adminProcessPayout"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SuccessOnlyResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/verification/pending":
+    get:
+      tags:
+        - "Admin"
+      summary: "List pending verification documents"
+      operationId: "adminGetPendingVerifications"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/VerificationQueue"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/verification/documents/{id}/review":
+    post:
+      tags:
+        - "Admin"
+      summary: "Approve or reject a verification document"
+      operationId: "adminReviewVerificationDocument"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required:
+                - "status"
+              properties:
+                status:
+                  type: "string"
+                  enum:
+                    - "approved"
+                    - "rejected"
+                notes:
+                  type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SuccessOnlyResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/verification/history/{userId}":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get verification history for a user"
+      operationId: "adminGetVerificationHistory"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/VerificationHistory"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/analytics/metrics":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get key dashboard metrics"
+      operationId: "adminGetAnalyticsMetrics"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AnalyticsMetrics"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/analytics/user-growth":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get user growth time series"
+      operationId: "adminGetUserGrowth"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "period"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "day"
+              - "week"
+              - "month"
+            default: "day"
+        -
+          name: "days"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 30
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TimeSeries"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/analytics/sessions":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get session analytics"
+      operationId: "adminGetSessionAnalytics"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "days"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 30
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SessionAnalytics"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/analytics/revenue":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get revenue analytics"
+      operationId: "adminGetRevenueAnalytics"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "days"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 30
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TimeSeries"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/analytics/geographic":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get geographic user distribution"
+      operationId: "adminGetGeographicDistribution"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/GeographicDistribution"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/analytics/leaderboard":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get companion leaderboard"
+      operationId: "adminGetCompanionLeaderboard"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "metric"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "rating"
+              - "sessions"
+              - "earnings"
+            default: "rating"
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 10
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Leaderboard"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/analytics/retention":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get user retention analysis"
+      operationId: "adminGetRetentionAnalysis"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "days"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 30
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/RetentionAnalysis"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/monitoring/realtime":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get realtime usage stats"
+      operationId: "adminGetRealtimeMonitoring"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/RealtimeStats"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/monitoring/websocket":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get websocket stats"
+      operationId: "adminGetWebSocketMonitoring"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/WebSocketStats"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/monitoring/health":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get server health metrics"
+      operationId: "adminGetServerHealth"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ServerHealth"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/monitoring/database":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get database status"
+      operationId: "adminGetDatabaseStatus"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DatabaseStatus"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/monitoring/errors":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get recent error log entries"
+      operationId: "adminGetRecentErrors"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            default: 50
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorLogList"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/monitoring/uptime":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get process uptime"
+      operationId: "adminGetUptime"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Uptime"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/settings":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get admin settings"
+      operationId: "adminGetSettings"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AdminSettings"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/settings/{key}":
+    put:
+      tags:
+        - "Admin"
+      summary: "Update an admin setting"
+      operationId: "adminUpdateSetting"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "key"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required:
+                - "value"
+              properties:
+                value: {}
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/SuccessOnlyResponse"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/audit-logs":
+    get:
+      tags:
+        - "Admin"
+      summary: "Get audit logs"
+      operationId: "adminGetAuditLogs"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AuditLogList"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/export/users":
+    get:
+      tags:
+        - "Admin"
+      summary: "Export users as CSV"
+      operationId: "adminExportUsers"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "CSV export"
+          content:
+            "text/csv":
+              schema:
+                type: "string"
+                example: "id,name,email\nuser_123,Asha,asha@example.com"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/export/transactions":
+    get:
+      tags:
+        - "Admin"
+      summary: "Export transactions as CSV"
+      operationId: "adminExportTransactions"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "from"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date-time"
+        -
+          name: "to"
+          in: "query"
+          schema:
+            type: "string"
+            format: "date-time"
+      responses:
+        "200":
+          description: "CSV export"
+          content:
+            "text/csv":
+              schema:
+                type: "string"
+                example: "id,name,email\nuser_123,Asha,asha@example.com"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/admin/export/companions":
+    get:
+      tags:
+        - "Admin"
+      summary: "Export companions as CSV"
+      operationId: "adminExportCompanions"
+      security:
+        -
+          cookieAuth: []
+        -
+          bearerAuth: []
+      parameters: []
+      responses:
+        "200":
+          description: "CSV export"
+          content:
+            "text/csv":
+              schema:
+                type: "string"
+                example: "id,name,email\nuser_123,Asha,asha@example.com"
+        "400":
+          description: "Bad request or validation failure"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Missing, expired, or invalid session"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Authenticated user is not allowed to perform this action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Requested resource was not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Current resource state conflicts with the requested action"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        "500":
+          description: "Unexpected server error"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+components:
+  securitySchemes:
+    cookieAuth:
+      type: "apiKey"
+      in: "cookie"
+      name: "better-auth.session_token"
+      description: "Better Auth session cookie. Cookie name can vary by Better Auth configuration/environment."
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      description: "Session token for non-browser clients where supported."
+  parameters:
+    Limit:
+      name: "limit"
+      in: "query"
+      required: false
+      schema:
+        type: "integer"
+        minimum: 1
+        maximum: 100
+        default: 20
+    Offset:
+      name: "offset"
+      in: "query"
+      required: false
+      schema:
+        type: "integer"
+        minimum: 0
+        default: 0
+    UserId:
+      name: "userId"
+      in: "path"
+      required: true
+      schema:
+        type: "string"
+        example: "user_123"
+    SessionId:
+      name: "sessionId"
+      in: "path"
+      required: true
+      schema:
+        type: "string"
+        example: "sess_123"
+  schemas:
+    OpenApiDocument:
+      type: "object"
+      additionalProperties: true
+    SuccessOnlyResponse:
+      type: "object"
+      required:
+        - "success"
+      properties:
+        success:
+          type: "boolean"
+          example: true
+    ErrorResponse:
+      oneOf:
+        -
+          type: "object"
+          required:
+            - "success"
+            - "error"
+          properties:
+            success:
+              type: "boolean"
+              example: false
+            error:
+              "$ref": "#/components/schemas/ApiError"
+        -
+          type: "object"
+          required:
+            - "error"
+          properties:
+            error:
+              type: "string"
+              example: "Unauthorized"
+            details:
+              type: "object"
+              additionalProperties: true
+    ApiError:
+      type: "object"
+      required:
+        - "code"
+        - "message"
+      properties:
+        code:
+          type: "string"
+          example: "BAD_REQUEST"
+        message:
+          type: "string"
+        details:
+          type: "object"
+          additionalProperties: true
+    HealthResponse:
+      type: "object"
+      required:
+        - "success"
+        - "timestamp"
+        - "uptime"
+      properties:
+        success:
+          type: "boolean"
+        timestamp:
+          type: "string"
+          format: "date-time"
+        uptime:
+          type: "integer"
+          description: "Process uptime in seconds."
+    AuthEmailPasswordRequest:
+      type: "object"
+      required:
+        - "email"
+        - "password"
+      properties:
+        email:
+          type: "string"
+          format: "email"
+        password:
+          type: "string"
+          minLength: 8
+        name:
+          type: "string"
+        image:
+          type: "string"
+          format: "uri"
+    AuthSessionResponse:
+      type: "object"
+      additionalProperties: true
+      properties:
+        user:
+          "$ref": "#/components/schemas/AuthUser"
+        session:
+          type: "object"
+          additionalProperties: true
+    AuthUser:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        email:
+          type: "string"
+          format: "email"
+        name:
+          type: "string"
+        image:
+          type: "string"
+          nullable: true
+        role:
+          type: "string"
+          enum:
+            - "user"
+            - "companion"
+            - "admin"
+      additionalProperties: true
+    User:
+      type: "object"
+      additionalProperties: true
+      properties:
+        id:
+          type: "string"
+        email:
+          type: "string"
+          format: "email"
+        name:
+          type: "string"
+        image:
+          type: "string"
+          nullable: true
+        role:
+          type: "string"
+          enum:
+            - "user"
+            - "companion"
+            - "admin"
+        bio:
+          type: "string"
+          nullable: true
+        gender:
+          type: "string"
+          nullable: true
+        languages:
+          type: "array"
+          items:
+            type: "string"
+        interests:
+          type: "array"
+          items:
+            type: "string"
+        tags:
+          type: "array"
+          items:
+            type: "string"
+        avatar:
+          type: "string"
+          nullable: true
+        isOnline:
+          type: "boolean"
+        presenceState:
+          "$ref": "#/components/schemas/PresenceState"
+        verified:
+          type: "boolean"
+        verificationStatus:
+          type: "string"
+          nullable: true
+        priceVoice:
+          type: "number"
+        priceVideo:
+          type: "number"
+        rating:
+          type: "number"
+        reviewCount:
+          type: "integer"
+        city:
+          type: "string"
+          nullable: true
+        country:
+          type: "string"
+          nullable: true
+        createdAt:
+          type: "string"
+          format: "date-time"
+    UserEnvelope:
+      type: "object"
+      required:
+        - "success"
+        - "data"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          "$ref": "#/components/schemas/User"
+    UserListEnvelope:
+      type: "object"
+      required:
+        - "success"
+        - "data"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/User"
+    ProfileUpdateRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+        bio:
+          type: "string"
+        gender:
+          type: "string"
+        languages:
+          type: "array"
+          items:
+            type: "string"
+        interests:
+          type: "array"
+          items:
+            type: "string"
+        dob:
+          type: "string"
+          format: "date"
+        address:
+          type: "string"
+        phone:
+          type: "string"
+        city:
+          type: "string"
+        country:
+          type: "string"
+        tags:
+          type: "array"
+          items:
+            type: "string"
+        avatar:
+          type: "string"
+        priceVoice:
+          type: "number"
+        priceVideo:
+          type: "number"
+    UserStatusResponse:
+      type: "object"
+      required:
+        - "success"
+        - "isOnline"
+      properties:
+        success:
+          type: "boolean"
+        isOnline:
+          type: "boolean"
+    RtmTokenEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            token:
+              type: "string"
+            appId:
+              type: "string"
+    PresenceState:
+      type: "string"
+      enum:
+        - "online"
+        - "offline"
+        - "busy"
+    PresenceEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            userId:
+              type: "string"
+            state:
+              "$ref": "#/components/schemas/PresenceState"
+    CallType:
+      type: "string"
+      enum:
+        - "voice"
+        - "video"
+    SessionState:
+      type: "string"
+      enum:
+        - "initiated"
+        - "active"
+        - "ended"
+        - "declined"
+        - "timeout"
+    CreateSessionRequest:
+      type: "object"
+      required:
+        - "calleeId"
+      properties:
+        calleeId:
+          type: "string"
+        callType:
+          "$ref": "#/components/schemas/CallType"
+          default: "voice"
+    SessionIdRequest:
+      type: "object"
+      required:
+        - "sessionId"
+      properties:
+        sessionId:
+          type: "string"
+    RefreshAgoraTokenRequest:
+      type: "object"
+      required:
+        - "channelName"
+        - "uid"
+      properties:
+        channelName:
+          type: "string"
+        uid:
+          oneOf:
+            -
+              type: "string"
+            -
+              type: "integer"
+    Session:
+      type: "object"
+      additionalProperties: true
+      properties:
+        id:
+          type: "string"
+        callerId:
+          type: "string"
+        calleeId:
+          type: "string"
+        callType:
+          "$ref": "#/components/schemas/CallType"
+        state:
+          "$ref": "#/components/schemas/SessionState"
+        roomId:
+          type: "string"
+          nullable: true
+        startTime:
+          type: "string"
+          format: "date-time"
+        endTime:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        duration:
+          type: "integer"
+          nullable: true
+        cost:
+          type: "number"
+          nullable: true
+    CreateSessionEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            sessionId:
+              type: "string"
+            state:
+              "$ref": "#/components/schemas/SessionState"
+            callType:
+              "$ref": "#/components/schemas/CallType"
+            startTime:
+              type: "string"
+              format: "date-time"
+    AcceptSessionEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            sessionId:
+              type: "string"
+            state:
+              "$ref": "#/components/schemas/SessionState"
+            channelName:
+              type: "string"
+            token:
+              type: "string"
+            uid:
+              type: "integer"
+            callerToken:
+              type: "string"
+            callerUid:
+              type: "integer"
+            appId:
+              type: "string"
+            callType:
+              "$ref": "#/components/schemas/CallType"
+            callerId:
+              type: "string"
+            roomId:
+              type: "string"
+    SessionStateEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            sessionId:
+              type: "string"
+            state:
+              "$ref": "#/components/schemas/SessionState"
+    EndSessionEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            sessionId:
+              type: "string"
+            state:
+              "$ref": "#/components/schemas/SessionState"
+            endTime:
+              type: "string"
+              format: "date-time"
+            duration:
+              type: "integer"
+    TokenEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            token:
+              type: "string"
+    SessionHistoryEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          additionalProperties: true
+          properties:
+            sessions:
+              type: "array"
+              items:
+                "$ref": "#/components/schemas/Session"
+            total:
+              type: "integer"
+            limit:
+              type: "integer"
+            offset:
+              type: "integer"
+    ActiveSessionEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          oneOf:
+            -
+              "$ref": "#/components/schemas/Session"
+            -
+              type: "null"
+    SessionEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          "$ref": "#/components/schemas/Session"
+    WalletBalance:
+      type: "object"
+      additionalProperties: true
+      properties:
+        balance:
+          type: "number"
+        totalCredits:
+          type: "number"
+        totalDebits:
+          type: "number"
+        currency:
+          type: "string"
+          example: "coins"
+    WalletSummary:
+      type: "object"
+      additionalProperties: true
+      properties:
+        balance:
+          type: "number"
+        totalCredits:
+          type: "number"
+        totalDebits:
+          type: "number"
+        lastTransactionAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+    CreateOrderResponse:
+      type: "object"
+      additionalProperties: true
+      properties:
+        orderId:
+          type: "string"
+        amount:
+          type: "integer"
+        credits:
+          type: "integer"
+        currency:
+          type: "string"
+          example: "INR"
+        keyId:
+          type: "string"
+    VerifyPaymentRequest:
+      type: "object"
+      required:
+        - "orderId"
+        - "paymentId"
+        - "signature"
+      properties:
+        orderId:
+          type: "string"
+        paymentId:
+          type: "string"
+        signature:
+          type: "string"
+    VerifyPaymentResponse:
+      type: "object"
+      additionalProperties: true
+      properties:
+        success:
+          type: "boolean"
+        credits:
+          type: "integer"
+        newBalance:
+          type: "number"
+        transactionId:
+          type: "string"
+    TransactionType:
+      type: "string"
+      enum:
+        - "credit_purchase"
+        - "debit_call"
+        - "payout"
+        - "bonus"
+        - "refund"
+    TransactionStatus:
+      type: "string"
+      enum:
+        - "pending"
+        - "success"
+        - "failed"
+    Transaction:
+      type: "object"
+      additionalProperties: true
+      properties:
+        id:
+          type: "string"
+        userId:
+          type: "string"
+        amountInr:
+          type: "number"
+          nullable: true
+        credits:
+          type: "number"
+        type:
+          "$ref": "#/components/schemas/TransactionType"
+        status:
+          "$ref": "#/components/schemas/TransactionStatus"
+        createdAt:
+          type: "string"
+          format: "date-time"
+    TransactionPage:
+      type: "object"
+      additionalProperties: true
+      properties:
+        transactions:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Transaction"
+        total:
+          type: "integer"
+        limit:
+          type: "integer"
+        offset:
+          type: "integer"
+    DemoCoinsEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          additionalProperties: true
+          properties:
+            amount:
+              type: "number"
+            newBalance:
+              type: "number"
+    RazorpayWebhookEvent:
+      type: "object"
+      additionalProperties: true
+      properties:
+        event:
+          type: "string"
+          example: "payment.captured"
+        payload:
+          type: "object"
+          additionalProperties: true
+    WebhookAck:
+      type: "object"
+      additionalProperties: true
+      properties:
+        ok:
+          type: "boolean"
+        processed:
+          type: "boolean"
+        error:
+          type: "string"
+    WithdrawRequest:
+      type: "object"
+      required:
+        - "amount"
+        - "paymentMethod"
+        - "paymentDetails"
+      properties:
+        amount:
+          type: "number"
+          minimum: 1
+        paymentMethod:
+          type: "string"
+          example: "upi"
+        paymentDetails:
+          type: "object"
+          additionalProperties: true
+    WithdrawEnvelope:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          additionalProperties: true
+    Companion:
+      type: "object"
+      additionalProperties: true
+      properties:
+        id:
+          type: "string"
+        name:
+          type: "string"
+        image:
+          type: "string"
+          nullable: true
+        avatar:
+          type: "string"
+          nullable: true
+        bio:
+          type: "string"
+          nullable: true
+        gender:
+          type: "string"
+          nullable: true
+        languages:
+          type: "array"
+          items:
+            type: "string"
+        interests:
+          type: "array"
+          items:
+            type: "string"
+        priceVoice:
+          type: "number"
+        priceVideo:
+          type: "number"
+        rating:
+          type: "number"
+        reviewCount:
+          type: "integer"
+        isOnline:
+          type: "boolean"
+        presenceState:
+          "$ref": "#/components/schemas/PresenceState"
+        lastSeen:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        tags:
+          type: "array"
+          items:
+            type: "string"
+        verified:
+          type: "boolean"
+    CompanionList:
+      type: "array"
+      items:
+        "$ref": "#/components/schemas/Companion"
+    AdminReasonRequest:
+      type: "object"
+      properties:
+        reason:
+          type: "string"
+    AdminUserPage:
+      type: "object"
+      additionalProperties: true
+      properties:
+        users:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/User"
+        total:
+          type: "integer"
+        limit:
+          type: "integer"
+        offset:
+          type: "integer"
+    AdminUserDetail:
+      allOf:
+        -
+          "$ref": "#/components/schemas/User"
+        -
+          type: "object"
+          additionalProperties: true
+    AuditLogList:
+      type: "array"
+      items:
+        type: "object"
+        additionalProperties: true
+    AdminCompanionPage:
+      type: "object"
+      additionalProperties: true
+      properties:
+        companions:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Companion"
+        total:
+          type: "integer"
+    AdminCompanionDetail:
+      allOf:
+        -
+          "$ref": "#/components/schemas/Companion"
+        -
+          type: "object"
+          properties:
+            metrics:
+              "$ref": "#/components/schemas/CompanionMetrics"
+          additionalProperties: true
+    CompanionMetrics:
+      type: "object"
+      additionalProperties: true
+      properties:
+        totalSessions:
+          type: "integer"
+        totalEarnings:
+          type: "number"
+        averageRating:
+          type: "number"
+        completionRate:
+          type: "number"
+    RevenueOverview:
+      type: "object"
+      additionalProperties: true
+    PayoutPage:
+      type: "object"
+      additionalProperties: true
+      properties:
+        payouts:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: true
+        total:
+          type: "integer"
+    VerificationQueue:
+      type: "object"
+      additionalProperties: true
+      properties:
+        documents:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: true
+        total:
+          type: "integer"
+    VerificationHistory:
+      type: "array"
+      items:
+        type: "object"
+        additionalProperties: true
+    AnalyticsMetrics:
+      type: "object"
+      additionalProperties: true
+    TimeSeries:
+      type: "array"
+      items:
+        type: "object"
+        additionalProperties: true
+        properties:
+          date:
+            type: "string"
+          value:
+            type: "number"
+    SessionAnalytics:
+      type: "object"
+      additionalProperties: true
+    GeographicDistribution:
+      type: "array"
+      items:
+        type: "object"
+        additionalProperties: true
+        properties:
+          country:
+            type: "string"
+          count:
+            type: "integer"
+    Leaderboard:
+      type: "array"
+      items:
+        type: "object"
+        additionalProperties: true
+    RetentionAnalysis:
+      type: "object"
+      additionalProperties: true
+    RealtimeStats:
+      type: "object"
+      additionalProperties: true
+    WebSocketStats:
+      type: "object"
+      additionalProperties: true
+    ServerHealth:
+      type: "object"
+      additionalProperties: true
+    DatabaseStatus:
+      type: "object"
+      additionalProperties: true
+      properties:
+        healthy:
+          type: "boolean"
+        durationMs:
+          type: "number"
+        error:
+          type: "string"
+    ErrorLogList:
+      type: "array"
+      items:
+        type: "object"
+        additionalProperties: true
+    Uptime:
+      type: "object"
+      additionalProperties: true
+      properties:
+        uptime:
+          type: "number"
+    AdminSettings:
+      type: "object"
+      additionalProperties: true
