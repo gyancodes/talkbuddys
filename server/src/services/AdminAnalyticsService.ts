@@ -243,7 +243,7 @@ export class AdminAnalyticsService {
           .select({
             id: user.id,
             name: user.name,
-            image: user.image,
+            image: profile.avatar,
             rating: profile.rating,
             reviewCount: profile.reviewCount,
             earningsTotal: profile.earningsTotal,
@@ -259,7 +259,7 @@ export class AdminAnalyticsService {
           .select({
             id: user.id,
             name: user.name,
-            image: user.image,
+            image: profile.avatar,
             sessionCount: count(callSession.id),
             rating: profile.rating,
           })
@@ -267,7 +267,7 @@ export class AdminAnalyticsService {
           .innerJoin(profile, eq(user.id, profile.userId))
           .leftJoin(callSession, eq(user.id, callSession.calleeId))
           .where(eq(user.role, "companion"))
-          .groupBy(user.id, user.name, user.image, profile.rating)
+          .groupBy(user.id, user.name, profile.avatar, profile.rating)
           .orderBy(desc(count(callSession.id)))
           .limit(limit);
         return result;
@@ -278,7 +278,7 @@ export class AdminAnalyticsService {
           .select({
             id: user.id,
             name: user.name,
-            image: user.image,
+            image: profile.avatar,
             earningsTotal: profile.earningsTotal,
             rating: profile.rating,
           })

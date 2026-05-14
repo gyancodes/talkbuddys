@@ -7,13 +7,16 @@ import {
   DEFAULT_VIDEO_CALL_RATE,
   DEFAULT_VOICE_CALL_RATE,
 } from "../constants/callRates.js";
+import { asyncHandler } from "../middleware/errorHandler.js";
+import { NotFoundError } from "../errors/AppError.js";
 
 const router = Router();
 
 // GET /api/companions
 // Public endpoint to search/filter companions
-router.get("/", async (req, res) => {
-  try {
+router.get(
+  "/",
+  asyncHandler(async (req, res) => {
     const { gender, language, minPrice, maxPrice, isOnline } = req.query;
 
     const conditions: SQL[] = [];
@@ -26,14 +29,12 @@ router.get("/", async (req, res) => {
       conditions.push(eq(profile.isOnline, true));
     }
 
-    // Languages is an array. Drizzle: arrayContains
     if (language) {
       conditions.push(
         sql`${profile.languages} @> ARRAY[${String(language)}]::text[]`,
       );
     }
 
-    // Price range (voice for now)
     if (minPrice) {
       conditions.push(sql`${profile.priceVoice} >= ${Number(minPrice)}`);
     }
@@ -41,14 +42,13 @@ router.get("/", async (req, res) => {
       conditions.push(sql`${profile.priceVoice} <= ${Number(maxPrice)}`);
     }
 
-    // Only show users with the "companion" role
     conditions.push(eq(user.role, "companion"));
 
     const companions = await db
       .select({
         id: user.id,
         name: user.name,
-        image: user.image,
+        image: profile.avatar,
         avatar: profile.avatar,
         bio: profile.bio,
         priceVoice: profile.priceVoice,
@@ -73,22 +73,20 @@ router.get("/", async (req, res) => {
         priceVideo: DEFAULT_VIDEO_CALL_RATE,
       })),
     );
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to fetch companions" });
-  }
-});
+  }),
+);
 
 // GET /api/companions/:id
-router.get("/:id", async (req, res) => {
-  try {
+router.get(
+  "/:id",
+  asyncHandler(async (req, res) => {
     const { id } = req.params;
 
     const companion = await db
       .select({
         id: user.id,
         name: user.name,
-        image: user.image,
+        image: profile.avatar,
         avatar: profile.avatar,
         bio: profile.bio,
         gender: profile.gender,
@@ -106,11 +104,11 @@ router.get("/:id", async (req, res) => {
       })
       .from(profile)
       .innerJoin(user, eq(profile.userId, user.id))
-      .where(eq(user.id, id))
+      .where(eq(user.id, String(id)))
       .limit(1);
 
     if (!companion || companion.length === 0) {
-      return res.status(404).json({ error: "Companion not found" });
+      throw new NotFoundError("Companion");
     }
 
     res.json({
@@ -118,9 +116,7 @@ router.get("/:id", async (req, res) => {
       priceVoice: DEFAULT_VOICE_CALL_RATE,
       priceVideo: DEFAULT_VIDEO_CALL_RATE,
     });
-  } catch (error) {
-    res.status(500).json({ error: "Failed to fetch companion details" });
-  }
-});
+  }),
+);
 
 export default router;

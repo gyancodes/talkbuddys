@@ -16,7 +16,6 @@ export class UserService {
         id: user.id,
         name: user.name,
         email: user.email,
-        image: user.image,
         bio: profile.bio,
         avatar: profile.avatar,
         gender: profile.gender,
@@ -52,7 +51,7 @@ export class UserService {
       id: row.id,
       name: row.name,
       email: row.email,
-      avatar: row.avatar ?? row.image ?? undefined,
+      avatar: row.avatar ?? undefined,
       bio: row.bio ?? undefined,
       gender: row.gender ?? undefined,
       languages: row.languages ?? undefined,
@@ -86,7 +85,6 @@ export class UserService {
         id: user.id,
         name: user.name,
         email: user.email,
-        image: user.image,
         bio: profile.bio,
         avatar: profile.avatar,
         tags: profile.tags,
@@ -104,7 +102,7 @@ export class UserService {
       id: row.id,
       name: row.name,
       email: row.email,
-      avatar: row.avatar ?? row.image ?? undefined,
+      avatar: row.avatar ?? undefined,
       bio: row.bio ?? undefined,
       tags: row.tags ?? undefined,
       priceVoice: row.priceVoice ?? undefined,
@@ -202,7 +200,6 @@ export class UserService {
 
       const userData = {
         ...(normalizedName !== undefined ? { name: normalizedName } : {}),
-        ...(normalizedAvatar !== undefined ? { image: normalizedAvatar } : {}),
       };
 
       const profileData = {

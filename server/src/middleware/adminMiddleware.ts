@@ -1,14 +1,20 @@
 import { Request, Response, NextFunction } from "express";
 import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../lib/auth.js";
-import { logger } from "../lib/logger.js";
+import { AuthService } from "../services/AuthService.js";
+import { log } from "../lib/logger.js";
 import { db } from "../lib/db.js";
 import { auditLog } from "../db/schema.js";
 
 /**
  * Express middleware that verifies the user has admin role.
- * Attaches `req.user` with role info on success.
- * Returns 403 if user is not an admin.
+ *
+ * Security features:
+ *  - Session validation + role check
+ *  - Suspended/banned user blocking
+ *  - Request fingerprinting
+ *  - IP-based audit trail
+ *  - Admin session logging
  */
 export const requireAdmin = async (
   req: Request,
@@ -23,12 +29,46 @@ export const requireAdmin = async (
     if (!session || !session.user) {
       res.status(401).json({
         success: false,
-        error: { code: "UNAUTHORIZED", message: "Missing or invalid session" },
+        error: { code: "UNAUTHORIZED", message: "Authentication required" },
       });
       return;
     }
 
-    if ((session.user as any).role !== "admin") {
+    // ── User status gate ──────────────────────────────────
+    const userStatus = (session.user as any).status;
+    if (userStatus === "suspended" || userStatus === "banned") {
+      log.auth.warn(
+        { userId: session.user.id, status: userStatus },
+        "Admin access attempt from disabled account",
+      );
+      res.status(403).json({
+        success: false,
+        error: {
+          code: "ACCOUNT_DISABLED",
+          message: "Your account has been disabled.",
+        },
+      });
+      return;
+    }
+
+    // ── Role check ────────────────────────────────────────
+    const role = (session.user as any).role;
+    if (role !== "admin") {
+      // Log unauthorized admin access attempts
+      const clientIp = AuthService.extractClientIp(
+        req.headers as Record<string, unknown>,
+        req.ip,
+      );
+      log.auth.warn(
+        {
+          userId: session.user.id,
+          role,
+          path: req.path,
+          method: req.method,
+          ip: clientIp,
+        },
+        "Non-admin attempted admin endpoint",
+      );
       res.status(403).json({
         success: false,
         error: { code: "FORBIDDEN", message: "Admin privileges required" },
@@ -36,12 +76,22 @@ export const requireAdmin = async (
       return;
     }
 
+    // ── Fingerprint & IP ──────────────────────────────────
+    const fingerprint = AuthService.generateRequestFingerprint(
+      req.headers as Record<string, unknown>,
+    );
+    const clientIp = AuthService.extractClientIp(
+      req.headers as Record<string, unknown>,
+      req.ip,
+    );
+
+    // ── Attach context ────────────────────────────────────
     (req as any).user = {
       id: session.user.id,
       name: session.user.name,
       email: session.user.email,
       image: session.user.image,
-      role: (session.user as any).role,
+      role,
     };
 
     (req as any).authSession = {
@@ -50,9 +100,15 @@ export const requireAdmin = async (
       expiresAt: session.session.expiresAt,
     };
 
+    (req as any).security = {
+      fingerprint,
+      clientIp,
+      userAgent: req.headers["user-agent"] || "unknown",
+    };
+
     next();
   } catch (error) {
-    logger.warn({ error, path: req.path }, "Admin middleware rejected request");
+    log.auth.warn({ err: error as Error, path: req.path }, "Admin middleware rejected request");
     res.status(401).json({
       success: false,
       error: { code: "UNAUTHORIZED", message: "Invalid or expired session" },
@@ -76,6 +132,7 @@ export const auditAction = (action: string, targetType: string) => {
       // Only log successful actions (2xx status codes)
       if (res.statusCode >= 200 && res.statusCode < 400) {
         const adminUser = (req as any).user;
+        const security = (req as any).security;
         if (adminUser) {
           const idParam = Array.isArray((req as any).params?.id)
             ? (req as any).params.id[0]
@@ -84,10 +141,7 @@ export const auditAction = (action: string, targetType: string) => {
             ? (req as any).params.userId[0]
             : (req as any).params?.userId;
           const targetIdValue: string | null = idParam || userIdParam || null;
-          const xff = req.headers["x-forwarded-for"];
-          const ipHeader =
-            (Array.isArray(xff) ? xff[0] : xff) || undefined;
-          const ipValue = ipHeader ?? req.ip ?? "";
+
           db.insert(auditLog)
             .values({
               adminId: adminUser.id,
@@ -99,17 +153,18 @@ export const auditAction = (action: string, targetType: string) => {
                 path: req.path,
                 body: req.body,
                 params: req.params,
+                fingerprint: security?.fingerprint,
               },
-              ipAddress: ipValue,
+              ipAddress: security?.clientIp || req.ip || "",
             })
             .then(() => {
-              logger.debug(
+              log.auth.debug(
                 { adminId: adminUser.id, action, targetType },
                 "Audit log created",
               );
             })
             .catch((err) => {
-              logger.error({ err, action, targetType }, "Failed to create audit log");
+              log.auth.error({ err, action, targetType }, "Failed to create audit log");
             });
         }
       }

@@ -3,7 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { compatDb, pool } from "./db.js";
 import { config } from "../config/index.js";
-import { logger } from "./logger.js";
+import { log } from "./logger.js";
 import * as schema from "../db/schema.js";
 import { authUserCompat, profileCompat } from "../db/compatSchema.js";
 import {
@@ -27,10 +27,17 @@ export const auth = betterAuth({
   baseURL: config.auth.baseUrl,
   basePath: "/api/auth",
   trustedOrigins: config.corsOrigins,
+
+  // ─── Email + Password auth ─────────────────────────────────
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
+    maxPasswordLength: 128,
+    // Prevent timing attacks on email enumeration
+    autoSignIn: false,
   },
+
+  // ─── User config ───────────────────────────────────────────
   user: {
     additionalFields: {
       role: {
@@ -41,9 +48,11 @@ export const auth = betterAuth({
       },
     },
   },
+
+  // ─── Session config (hardened) ─────────────────────────────
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
-    updateAge: 60 * 60 * 24, // refresh session every 24h
+    updateAge: 60 * 60 * 24, // refresh session token every 24h
     cookieCache: {
       enabled: true,
       maxAge: 5 * 60, // 5 minutes
@@ -51,12 +60,51 @@ export const auth = betterAuth({
     cookie: {
       sameSite: config.nodeEnv === "production" ? "none" : "lax",
       secure: config.nodeEnv === "production",
-      ...(config.auth.cookieDomain ? { domain: config.auth.cookieDomain } : {}),
+      httpOnly: true, // Prevents XSS from reading session cookie
+      ...(config.auth.cookieDomain
+        ? { domain: config.auth.cookieDomain }
+        : {}),
     },
   },
+
+  // ─── Rate limiting (built-in) ──────────────────────────────
+  rateLimit: {
+    enabled: true,
+    window: 60, // 60 second window
+    max: 10, // max 10 auth requests per window per IP
+  },
+
+  // ─── Account security ─────────────────────────────────────
+  account: {
+    accountLinking: {
+      enabled: false, // Disable account linking for security
+    },
+  },
+
+  // ─── Database hooks ────────────────────────────────────────
   databaseHooks: {
     user: {
       create: {
+        before: async (user) => {
+          const requestedRole = (user as any).role;
+          if (requestedRole === "user" || requestedRole === "companion") {
+            return { data: user };
+          }
+
+          if (requestedRole !== undefined) {
+            log.auth.warn(
+              { requestedRole, email: user.email },
+              "Blocked unsafe signup role during user creation",
+            );
+          }
+
+          return {
+            data: {
+              ...user,
+              role: "user",
+            },
+          };
+        },
         after: async (user) => {
           // Auto-create profile for companion accounts with verified status
           const userRole = (user as any).role;
@@ -81,13 +129,13 @@ export const auth = betterAuth({
                     updatedAt: new Date(),
                   },
                 });
-              logger.info(
+              log.auth.info(
                 { userId: user.id },
                 "Auto-created verified profile for companion",
               );
             } catch (error) {
-              logger.error(
-                { error, userId: user.id },
+              log.auth.error(
+                { err: error, userId: user.id },
                 "Failed to auto-create companion profile",
               );
             }
@@ -106,8 +154,8 @@ export const auth = betterAuth({
                   set: { updatedAt: new Date() },
                 });
             } catch (error) {
-              logger.error(
-                { error, userId: user.id },
+              log.auth.error(
+                { err: error, userId: user.id },
                 "Failed to auto-create user profile",
               );
             }
@@ -119,7 +167,15 @@ export const auth = betterAuth({
   logger: {
     disabled: false,
     level: config.nodeEnv === "production" ? "error" : "debug",
+    log: (level, message, ...meta) => {
+      const detail =
+        meta.length === 1 ? { detail: meta[0] } : meta.length ? { meta } : {};
+      if (level === "error") log.auth.error(detail, String(message));
+      else if (level === "warn") log.auth.warn(detail, String(message));
+      else if (level === "info") log.auth.info(detail, String(message));
+      else log.auth.debug(detail, String(message));
+    },
   },
 });
 
-logger.info("Better Auth initialized with Drizzle adapter");
+log.auth.info("Better Auth initialized with Drizzle adapter");

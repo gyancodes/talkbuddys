@@ -86,7 +86,7 @@ export class AdminService {
           id: user.id,
           name: user.name,
           email: user.email,
-          image: user.image,
+          image: profile.avatar,
           role: user.role,
           status: user.status,
           emailVerified: user.emailVerified,
@@ -126,7 +126,7 @@ export class AdminService {
         id: user.id,
         name: user.name,
         email: user.email,
-        image: user.image,
+        image: profile.avatar,
         role: user.role,
         status: user.status,
         emailVerified: user.emailVerified,
@@ -275,7 +275,7 @@ export class AdminService {
           id: user.id,
           name: user.name,
           email: user.email,
-          image: user.image,
+          image: profile.avatar,
           status: user.status,
           createdAt: user.createdAt,
           bio: profile.bio,
@@ -373,10 +373,11 @@ export class AdminService {
         createdAt: verificationDocument.createdAt,
         userName: user.name,
         userEmail: user.email,
-        userImage: user.image,
+        userImage: profile.avatar,
       })
       .from(verificationDocument)
       .innerJoin(user, eq(verificationDocument.userId, user.id))
+      .leftJoin(profile, eq(user.id, profile.userId))
       .where(eq(verificationDocument.status, "pending"))
       .orderBy(asc(verificationDocument.createdAt))
       .limit(limit)

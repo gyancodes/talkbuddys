@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { config } from "../config/index.js";
-import { logger } from "./logger.js";
+import { log } from "./logger.js";
 import * as schema from "../db/schema.js";
 
 const pool = new Pool({
@@ -11,20 +11,22 @@ const pool = new Pool({
 });
 
 pool.on("error", (err) => {
-  logger.error({ err }, "Unexpected PostgreSQL pool error");
+  log.db.error({ err }, "PostgreSQL pool error");
 });
 
-pool.on("connect", () => {
-  logger.debug("PostgreSQL pool connection established");
-});
+if (config.logging.logDbPoolEvents) {
+  pool.on("connect", () => {
+    log.db.debug("PostgreSQL pool connection established");
+  });
 
-pool.on("acquire", () => {
-  logger.debug("PostgreSQL client acquired from pool");
-});
+  pool.on("acquire", () => {
+    log.db.debug("PostgreSQL client acquired from pool");
+  });
 
-pool.on("remove", () => {
-  logger.debug("PostgreSQL client removed from pool");
-});
+  pool.on("remove", () => {
+    log.db.debug("PostgreSQL client removed from pool");
+  });
+}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;

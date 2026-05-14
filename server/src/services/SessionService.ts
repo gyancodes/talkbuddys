@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { eq, and, or, inArray, lt, sql, desc } from "drizzle-orm";
 import { db } from "../lib/db.js";
-import { callSession, user } from "../db/schema.js";
+import { callSession, user, profile } from "../db/schema.js";
 import { logger } from "../lib/logger.js";
 import { Session, SessionState, CallType } from "../types/index.js";
 import { CallBillingService } from "./CallBillingService.js";
@@ -350,8 +350,9 @@ export class SessionService {
     const userMap = new Map<string, { name: string; avatar?: string }>();
     if (userIds.size > 0) {
       const users = await db
-        .select({ id: user.id, name: user.name, image: user.image })
+        .select({ id: user.id, name: user.name, image: profile.avatar })
         .from(user)
+        .leftJoin(profile, eq(user.id, profile.userId))
         .where(inArray(user.id, Array.from(userIds)));
       for (const u of users) {
         userMap.set(u.id, { name: u.name, avatar: u.image ?? undefined });
