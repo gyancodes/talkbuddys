@@ -4,7 +4,7 @@ info:
   title: "TalkBuddys Backend API"
   version: "1.0.0"
   summary: "Developer API for TalkBuddys calling, wallet, companion discovery, and admin operations."
-  description: "This specification documents the Express backend mounted under `/api`. Authenticated endpoints use Better Auth sessions. Browser clients normally authenticate with the Better Auth session cookie; native or websocket-style clients may pass a Bearer token where supported by the session lookup. Most app endpoints return `{ success, data }`, while wallet/admin legacy endpoints return direct resource objects or `{ error }`."
+  description: "This specification documents the Express backend mounted under `/api`. Authenticated endpoints use Better Auth sessions. Browser clients normally authenticate with the Better Auth session cookie; native or websocket-style clients may pass a Bearer token where supported by the session lookup. All first-party JSON API endpoints, except Better Auth passthrough routes, return a normalized envelope: `{ success, data, error }` for success and `{ success, error: { code, message, details? } }` for failures. CSV export endpoints return `text/csv`. User profile images are stored as `avatar` in the profile table; there is no `image` field."
   contact:
     name: "TalkBuddys Engineering"
 servers:
@@ -12,7 +12,7 @@ servers:
     url: "https://api.talkbuddys.com"
     description: "Production"
   -
-    url: "http://localhost:5000"
+    url: "http://localhost:3001"
     description: "Local development"
 tags:
   -
@@ -1165,7 +1165,14 @@ paths:
           content:
             "application/json":
               schema:
-                "$ref": "#/components/schemas/WalletBalance"
+                type: "object"
+                properties:
+                  success:
+                    type: "boolean"
+                  message:
+                    type: "string"
+                  data:
+                    "$ref": "#/components/schemas/WalletBalance"
         "400":
           description: "Bad request or validation failure"
           content:
@@ -1225,7 +1232,14 @@ paths:
           content:
             "application/json":
               schema:
-                "$ref": "#/components/schemas/WalletSummary"
+                type: "object"
+                properties:
+                  success:
+                    type: "boolean"
+                  message:
+                    type: "string"
+                  data:
+                    "$ref": "#/components/schemas/WalletSummary"
         "400":
           description: "Bad request or validation failure"
           content:
@@ -1293,12 +1307,19 @@ paths:
                   minimum: 1
                   description: "Recharge amount in INR."
       responses:
-        "200":
-          description: "OK"
+        "201":
+          description: "Created"
           content:
             "application/json":
               schema:
-                "$ref": "#/components/schemas/CreateOrderResponse"
+                type: "object"
+                properties:
+                  success:
+                    type: "boolean"
+                  message:
+                    type: "string"
+                  data:
+                    "$ref": "#/components/schemas/CreateOrderResponse"
         "400":
           description: "Bad request or validation failure"
           content:
@@ -1364,7 +1385,14 @@ paths:
           content:
             "application/json":
               schema:
-                "$ref": "#/components/schemas/VerifyPaymentResponse"
+                type: "object"
+                properties:
+                  success:
+                    type: "boolean"
+                  message:
+                    type: "string"
+                  data:
+                    "$ref": "#/components/schemas/VerifyPaymentResponse"
         "400":
           description: "Bad request or validation failure"
           content:
@@ -4427,34 +4455,67 @@ components:
       type: "object"
       required:
         - "success"
+        - "message"
+        - "data"
+        - "meta"
+        - "error"
       properties:
         success:
           type: "boolean"
           example: true
+        message:
+          type: "string"
+          example: "Request completed successfully"
+        data:
+          nullable: true
+        meta:
+          type: "object"
+          additionalProperties: true
+        error:
+          type: "null"
     ErrorResponse:
-      oneOf:
-        -
+      type: "object"
+      required:
+        - "success"
+        - "message"
+        - "data"
+        - "meta"
+        - "errors"
+        - "errorCode"
+        - "error"
+      properties:
+        success:
+          type: "boolean"
+          example: false
+        message:
+          type: "string"
+          example: "Validation failed"
+        data:
+          type: "null"
+        meta:
           type: "object"
-          required:
-            - "success"
-            - "error"
-          properties:
-            success:
-              type: "boolean"
-              example: false
-            error:
-              "$ref": "#/components/schemas/ApiError"
-        -
-          type: "object"
-          required:
-            - "error"
-          properties:
-            error:
-              type: "string"
-              example: "Unauthorized"
-            details:
-              type: "object"
-              additionalProperties: true
+          additionalProperties: true
+        errors:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/ValidationIssue"
+        errorCode:
+          type: "string"
+          example: "VALIDATION_ERROR"
+        error:
+          "$ref": "#/components/schemas/ApiError"
+    ValidationIssue:
+      type: "object"
+      required:
+        - "field"
+        - "message"
+      properties:
+        field:
+          type: "string"
+          example: "body.amount"
+        message:
+          type: "string"
+          example: "Amount must be positive"
     ApiError:
       type: "object"
       required:
@@ -4466,41 +4527,73 @@ components:
           example: "BAD_REQUEST"
         message:
           type: "string"
+        requestId:
+          type: "string"
+          nullable: true
         details:
-          type: "object"
-          additionalProperties: true
+          oneOf:
+            -
+              type: "array"
+              items:
+                "$ref": "#/components/schemas/ValidationIssue"
+            -
+              type: "object"
+              additionalProperties: true
     HealthResponse:
       type: "object"
       required:
         - "success"
-        - "timestamp"
-        - "uptime"
+        - "message"
+        - "data"
+        - "meta"
+        - "error"
       properties:
         success:
           type: "boolean"
-        timestamp:
+        message:
           type: "string"
-          format: "date-time"
-        uptime:
-          type: "integer"
-          description: "Process uptime in seconds."
+          example: "Service is healthy"
+        data:
+          type: "object"
+          required:
+            - "timestamp"
+            - "uptime"
+          properties:
+            timestamp:
+              type: "string"
+              format: "date-time"
+            uptime:
+              type: "integer"
+              description: "Process uptime in seconds."
+        meta:
+          type: "object"
+          additionalProperties: true
+        error:
+          type: "null"
     AuthEmailPasswordRequest:
       type: "object"
       required:
+        - "name"
         - "email"
         - "password"
       properties:
+        name:
+          type: "string"
+          description: "Display name for the user."
         email:
           type: "string"
           format: "email"
         password:
           type: "string"
           minLength: 8
-        name:
+          maxLength: 128
+        role:
           type: "string"
-        image:
-          type: "string"
-          format: "uri"
+          enum:
+            - "user"
+            - "companion"
+          default: "user"
+          description: "Account role. Defaults to 'user' if omitted."
     AuthSessionResponse:
       type: "object"
       additionalProperties: true
@@ -4520,9 +4613,6 @@ components:
           format: "email"
         name:
           type: "string"
-        image:
-          type: "string"
-          nullable: true
         role:
           type: "string"
           enum:
@@ -4541,15 +4631,10 @@ components:
           format: "email"
         name:
           type: "string"
-        image:
+        avatar:
           type: "string"
           nullable: true
-        role:
-          type: "string"
-          enum:
-            - "user"
-            - "companion"
-            - "admin"
+          description: "Profile image URL. Stored in the profile table."
         bio:
           type: "string"
           nullable: true
@@ -4568,7 +4653,14 @@ components:
           type: "array"
           items:
             type: "string"
-        avatar:
+        dob:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        address:
+          type: "string"
+          nullable: true
+        phone:
           type: "string"
           nullable: true
         isOnline:
@@ -4588,15 +4680,25 @@ components:
           type: "number"
         reviewCount:
           type: "integer"
+        balance:
+          type: "number"
+          nullable: true
+        earningsTotal:
+          type: "number"
+          nullable: true
+        earningsPending:
+          type: "number"
+          nullable: true
         city:
           type: "string"
           nullable: true
         country:
           type: "string"
           nullable: true
-        createdAt:
+        lastSeen:
           type: "string"
           format: "date-time"
+          nullable: true
     UserEnvelope:
       type: "object"
       required:
@@ -4621,11 +4723,23 @@ components:
             "$ref": "#/components/schemas/User"
     ProfileUpdateRequest:
       type: "object"
+      description: "All fields are optional. Only supplied fields are updated. Validated by Zod on the server."
       properties:
         name:
           type: "string"
+          minLength: 2
+          maxLength: 50
+        email:
+          type: "string"
+          format: "email"
+          description: "Changing email checks for uniqueness across all users and companions."
         bio:
           type: "string"
+          maxLength: 500
+        avatar:
+          type: "string"
+          format: "uri"
+          description: "Profile image URL."
         gender:
           type: "string"
         languages:
@@ -4638,25 +4752,34 @@ components:
             type: "string"
         dob:
           type: "string"
-          format: "date"
+          format: "date-time"
         address:
           type: "string"
+          maxLength: 200
         phone:
           type: "string"
+          maxLength: 20
         city:
           type: "string"
+          maxLength: 100
         country:
           type: "string"
+          maxLength: 100
         tags:
           type: "array"
+          maxItems: 10
           items:
             type: "string"
-        avatar:
-          type: "string"
         priceVoice:
           type: "number"
+          minimum: 0
+          maximum: 10000
+          description: "Only applicable for companion accounts."
         priceVideo:
           type: "number"
+          minimum: 0
+          maximum: 10000
+          description: "Only applicable for companion accounts."
     UserStatusResponse:
       type: "object"
       required:
@@ -5074,12 +5197,10 @@ components:
           type: "string"
         name:
           type: "string"
-        image:
-          type: "string"
-          nullable: true
         avatar:
           type: "string"
           nullable: true
+          description: "Profile image URL."
         bio:
           type: "string"
           nullable: true

@@ -3,18 +3,13 @@ import { SessionService } from '../services/SessionService';
 
 describe('SessionService', () => {
   describe('createSession', () => {
-    it('should create a new session', async () => {
+    it('should reject missing users before creating a session', async () => {
       const callerId = 'user-1';
       const calleeId = 'user-2';
-      
-      const session = await SessionService.createSession(callerId, calleeId);
-      
-      expect(session).toBeDefined();
-      expect(session.id).toBeDefined();
-      expect(session.callerId).toEqual(callerId);
-      expect(session.calleeId).toEqual(calleeId);
-      expect(session.state).toEqual('initiated');
-      expect(session.startTime).toBeDefined();
+
+      await expect(
+        SessionService.createSession(callerId, calleeId),
+      ).rejects.toThrow('Caller not found');
     });
   });
 

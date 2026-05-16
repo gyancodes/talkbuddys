@@ -8,7 +8,12 @@ import {
   DEFAULT_VOICE_CALL_RATE,
 } from "../constants/callRates.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
+import { validateRequest } from "../middleware/validate.js";
 import { NotFoundError } from "../errors/AppError.js";
+import {
+  companionIdParamSchema,
+  companionListQuerySchema,
+} from "../validators/companion.validators.js";
 
 const router = Router();
 
@@ -16,6 +21,7 @@ const router = Router();
 // Public endpoint to search/filter companions
 router.get(
   "/",
+  validateRequest({ query: companionListQuerySchema }),
   asyncHandler(async (req, res) => {
     const { gender, language, minPrice, maxPrice, isOnline } = req.query;
 
@@ -36,10 +42,10 @@ router.get(
     }
 
     if (minPrice) {
-      conditions.push(sql`${profile.priceVoice} >= ${Number(minPrice)}`);
+      conditions.push(sql`${profile.priceVoice} >= ${minPrice}`);
     }
     if (maxPrice) {
-      conditions.push(sql`${profile.priceVoice} <= ${Number(maxPrice)}`);
+      conditions.push(sql`${profile.priceVoice} <= ${maxPrice}`);
     }
 
     conditions.push(eq(user.role, "companion"));
@@ -65,19 +71,21 @@ router.get(
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .limit(50);
 
-    res.json(
-      companions.map((companion) => ({
+    res.json({
+      success: true,
+      data: companions.map((companion) => ({
         ...companion,
         priceVoice: DEFAULT_VOICE_CALL_RATE,
         priceVideo: DEFAULT_VIDEO_CALL_RATE,
       })),
-    );
+    });
   }),
 );
 
 // GET /api/companions/:id
 router.get(
   "/:id",
+  validateRequest({ params: companionIdParamSchema }),
   asyncHandler(async (req, res) => {
     const { id } = req.params;
 
@@ -110,9 +118,12 @@ router.get(
     }
 
     res.json({
-      ...companion[0],
-      priceVoice: DEFAULT_VOICE_CALL_RATE,
-      priceVideo: DEFAULT_VIDEO_CALL_RATE,
+      success: true,
+      data: {
+        ...companion[0],
+        priceVoice: DEFAULT_VOICE_CALL_RATE,
+        priceVideo: DEFAULT_VIDEO_CALL_RATE,
+      },
     });
   }),
 );

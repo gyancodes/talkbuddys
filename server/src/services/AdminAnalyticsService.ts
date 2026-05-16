@@ -240,6 +240,7 @@ export class AdminAnalyticsService {
     switch (metric) {
       case "rating":
         return db
+          .select({
             id: user.id,
             name: user.name,
             avatar: profile.avatar,
@@ -255,6 +256,7 @@ export class AdminAnalyticsService {
 
       case "sessions": {
         const result = await db
+          .select({
             id: user.id,
             name: user.name,
             avatar: profile.avatar,
@@ -273,6 +275,7 @@ export class AdminAnalyticsService {
 
       case "earnings":
         return db
+          .select({
             id: user.id,
             name: user.name,
             avatar: profile.avatar,

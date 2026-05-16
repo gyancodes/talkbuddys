@@ -148,7 +148,7 @@ export default function Dashboard() {
     appId,
     userId: session?.user?.id || "",
     displayName: session?.user?.name || session?.user?.email || "User",
-    avatar: session?.user?.image || undefined,
+    avatar: profileForm.avatar || undefined,
     onCallInvitation: (invitation: CallInvitation) => {
       setIncomingCall({
         sessionId: invitation.channelName, // Using channelName as sessionId
@@ -361,7 +361,7 @@ export default function Dashboard() {
           .map((c: Record<string, unknown>) => ({
             id: c.id as string,
             name: c.name as string,
-            avatar: (c.avatar || c.image) as string | undefined,
+            avatar: c.avatar as string | undefined,
             bio: c.bio as string | undefined,
             tags: c.tags as string[] | undefined,
             languages: c.languages as string[] | undefined,
@@ -377,9 +377,9 @@ export default function Dashboard() {
           .filter((c: Companion) => c.id !== session.user?.id);
 
         setCompanions(companionList);
-        if (profileRes.data) {
+        if (profileRes) {
           setProfileForm(
-            createUserProfileForm(profileRes.data, {
+            createUserProfileForm(profileRes, {
               id: session.user.id,
               name: session.user.name,
               email: session.user.email,
@@ -426,9 +426,9 @@ export default function Dashboard() {
         interests: profileForm.interests,
       });
 
-      if (response.data) {
+      if (response) {
         setProfileForm(
-          createUserProfileForm(response.data, {
+          createUserProfileForm(response, {
             id: session.user.id,
             name: profileForm.name,
             email: session.user.email,
@@ -506,14 +506,14 @@ export default function Dashboard() {
 
         // Create session through API
         const result = await api.sessions.create(companion.id, callType);
-        const sessionId = result.data.sessionId;
+        const sessionId = result.sessionId;
         setCallingSessionId(sessionId);
 
         // Notify callee via RTM
         await signaling.sendCallInvitation(companion.id, {
           channelName: sessionId,
           callerName: session.user.name || "User",
-          callerAvatar: session.user.image || undefined,
+          callerAvatar: profileForm.avatar || undefined,
           callType,
           ratePerMinute: rate,
         });
@@ -563,7 +563,7 @@ export default function Dashboard() {
         callerToken,
         callerUid,
         callerId,
-      } = result.data;
+      } = result;
       setActiveCall({
         sessionId: incomingCall.sessionId,
         channelName,

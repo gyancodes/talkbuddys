@@ -142,7 +142,7 @@ export default function CompanionManagement() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <img
-                            src={c.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`}
+                            src={c.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`}
                             alt={c.name}
                             className="w-8 h-8 rounded-full object-cover"
                           />

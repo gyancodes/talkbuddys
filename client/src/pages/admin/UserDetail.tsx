@@ -62,7 +62,7 @@ export default function UserDetail({ userId }: { userId: string }) {
         <CardContent className="p-6">
           <div className="flex flex-col md:flex-row gap-6">
             <img
-              src={user.avatar || user.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random&size=128`}
+              src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=random&size=128`}
               alt={user.name}
               className="w-24 h-24 rounded-xl object-cover"
             />

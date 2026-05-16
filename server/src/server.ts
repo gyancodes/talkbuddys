@@ -26,6 +26,7 @@ import { securityHeaders, headerSizeGuard, userAgentGuard } from "./middleware/s
 import { authApiSecurity } from "./middleware/authApiSecurity.js";
 import { createHttpLogger } from "./middleware/httpLogger.js";
 import { requestMetricsMiddleware } from "./middleware/requestMetrics.js";
+import { apiResponseMiddleware } from "./lib/apiResponse.js";
 
 const startupBootStartedAt = Date.now();
 const app = express();
@@ -76,6 +77,7 @@ app.use(userAgentGuard);
 app.use(requestIdMiddleware);
 app.use(createHttpLogger());
 app.use(requestMetricsMiddleware);
+app.use(apiResponseMiddleware);
 
 // ─── Rate limiting ──────────────────────────────────────────────
 const apiLimiter = rateLimit({
@@ -158,8 +160,13 @@ app.use("/api/admin", apiLimiter, adminRoutes);
 app.get("/api/health", async (_req, res) => {
   res.json({
     success: true,
-    timestamp: new Date().toISOString(),
-    uptime: Math.floor(process.uptime()),
+    message: "Service is healthy",
+    data: {
+      timestamp: new Date().toISOString(),
+      uptime: Math.floor(process.uptime()),
+    },
+    meta: {},
+    error: null,
   });
 });
 

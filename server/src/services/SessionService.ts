@@ -7,6 +7,10 @@ import { Session, SessionState, CallType } from "../types/index.js";
 import { CallBillingService } from "./CallBillingService.js";
 import { WalletService } from "./WalletService.js";
 import { getCallRate } from "../constants/callRates.js";
+import { BadRequestError, NotFoundError } from "../errors/AppError.js";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export class SessionService {
   /**
@@ -18,6 +22,24 @@ export class SessionService {
     calleeId: string,
     callType: CallType = "voice",
   ): Promise<Session> {
+    if (callerId === calleeId) {
+      throw new BadRequestError("Cannot call yourself");
+    }
+
+    const existingUsers = await db
+      .select({ id: user.id })
+      .from(user)
+      .where(inArray(user.id, [callerId, calleeId]));
+    const existingUserIds = new Set(existingUsers.map((row) => row.id));
+
+    if (!existingUserIds.has(callerId)) {
+      throw new NotFoundError("Caller");
+    }
+
+    if (!existingUserIds.has(calleeId)) {
+      throw new NotFoundError("Callee");
+    }
+
     const sessionId = randomUUID();
 
     const [row] = await db
@@ -39,6 +61,10 @@ export class SessionService {
    * Retrieves a session by ID.
    */
   static async getSessionById(sessionId: string): Promise<Session | null> {
+    if (!UUID_REGEX.test(sessionId)) {
+      return null;
+    }
+
     const rows = await db
       .select()
       .from(callSession)

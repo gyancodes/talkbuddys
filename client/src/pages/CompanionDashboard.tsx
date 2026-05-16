@@ -126,7 +126,6 @@ const createCompanionProfileForm = (
   bio: profile?.bio ?? "",
   avatar:
     profile?.avatar ??
-    session?.image ??
     (session?.id ? `https://i.pravatar.cc/150?u=${session.id}` : ""),
   gender: profile?.gender ?? "",
   phone: profile?.phone ?? "",
@@ -189,7 +188,7 @@ export default function CompanionDashboard() {
     appId,
     userId: session?.user?.id || "",
     displayName: session?.user?.name || session?.user?.email || "Companion",
-    avatar: session?.user?.image || undefined,
+    avatar: profile.avatar || undefined,
     onCallInvitation: (invitation: CallInvitation) => {
       setIncomingCall({
         sessionId: invitation.channelName,
@@ -272,16 +271,16 @@ export default function CompanionDashboard() {
       try {
         // Fetch profile
         const profileRes = await api.user.getProfile();
-        if (profileRes.data) {
+        if (profileRes) {
           setProfile(
-            createCompanionProfileForm(profileRes.data, {
+            createCompanionProfileForm(profileRes, {
               id: session.user.id,
               name: session.user.name,
               email: session.user.email,
               image: session.user.image,
             }),
           );
-          setIsOnline(profileRes.data.isOnline || false);
+          setIsOnline(profileRes.isOnline || false);
         }
 
         // Fetch real session history from API
@@ -304,7 +303,7 @@ export default function CompanionDashboard() {
               }),
             );
             setSessionHistory(history);
-            setTotalCalls(historyRes.data.total);
+            setTotalCalls(historyRes.total);
           }
         } catch (historyError) {
           // Error fetching history
@@ -352,9 +351,9 @@ export default function CompanionDashboard() {
           : undefined,
       });
 
-      if (response.data) {
+      if (response) {
         setProfile(
-          createCompanionProfileForm(response.data, {
+          createCompanionProfileForm(response, {
             id: session.user.id,
             name: profile.name,
             email: session.user.email,
@@ -471,7 +470,7 @@ export default function CompanionDashboard() {
         callerToken,
         callerUid,
         callerId,
-      } = result.data;
+      } = result;
 
       setActiveCall({
         sessionId: incomingCall.sessionId,

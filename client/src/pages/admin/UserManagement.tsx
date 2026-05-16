@@ -192,7 +192,7 @@ export default function UserManagement() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <img
-                            src={u.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name)}&background=random`}
+                            src={u.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name)}&background=random`}
                             alt={u.name}
                             className="w-8 h-8 rounded-full object-cover"
                           />

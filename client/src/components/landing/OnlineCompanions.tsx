@@ -12,7 +12,6 @@ interface OnlineCompanion {
   id: string;
   name: string;
   avatar?: string;
-  image?: string;
   bio?: string;
   priceVoice?: number;
   priceVideo?: number;
@@ -35,7 +34,6 @@ function OnlineCard({
 }) {
   const imgSrc =
     companion.avatar ||
-    companion.image ||
     `https://i.pravatar.cc/400?u=${companion.id}`;
   const voiceRate = getDisplayedRate("voice", companion.priceVoice);
   const videoRate = getDisplayedRate("video", companion.priceVideo);
@@ -181,14 +179,14 @@ export function OnlineCompanions() {
   };
 
   const dummyCompanions: OnlineCompanion[] = [
-    { id: "dummy-1", name: "Aisha", image: "https://i.pravatar.cc/400?img=47", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-2", name: "Rohan", image: "https://i.pravatar.cc/400?img=11", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-3", name: "Priya", image: "https://i.pravatar.cc/400?img=44", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-4", name: "Kabir", image: "https://i.pravatar.cc/400?img=53", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-5", name: "Neha", image: "https://i.pravatar.cc/400?img=49", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-6", name: "Arjun", image: "https://i.pravatar.cc/400?img=60", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-7", name: "Simran", image: "https://i.pravatar.cc/400?img=32", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-8", name: "Vikram", image: "https://i.pravatar.cc/400?img=68", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-1", name: "Aisha", avatar: "https://i.pravatar.cc/400?img=47", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-2", name: "Rohan", avatar: "https://i.pravatar.cc/400?img=11", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-3", name: "Priya", avatar: "https://i.pravatar.cc/400?img=44", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-4", name: "Kabir", avatar: "https://i.pravatar.cc/400?img=53", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-5", name: "Neha", avatar: "https://i.pravatar.cc/400?img=49", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-6", name: "Arjun", avatar: "https://i.pravatar.cc/400?img=60", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-7", name: "Simran", avatar: "https://i.pravatar.cc/400?img=32", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-8", name: "Vikram", avatar: "https://i.pravatar.cc/400?img=68", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
   ];
 
   const onlineCompanions = companions.filter(

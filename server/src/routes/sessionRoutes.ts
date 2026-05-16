@@ -1,6 +1,6 @@
 import { Router, Request, Response } from "express";
 import { authMiddleware } from "../middleware/authMiddleware.js";
-import { validate } from "../middleware/validate.js";
+import { validate, validateRequest } from "../middleware/validate.js";
 import { SessionService } from "../services/SessionService.js";
 import { UserService } from "../services/UserService.js";
 import { PresenceService } from "../services/PresenceService.js";
@@ -14,6 +14,9 @@ import {
   acceptSessionSchema,
   endSessionSchema,
   declineSessionSchema,
+  refreshTokenSchema,
+  sessionHistoryQuerySchema,
+  sessionIdParamSchema,
 } from "../validators/session.validators.js";
 import { getCallRate } from "../constants/callRates.js";
 
@@ -413,21 +416,11 @@ router.post(
 router.post(
   "/refresh-token",
   authMiddleware,
+  validate(refreshTokenSchema),
   async (req: Request, res: Response) => {
     try {
       const { user } = req as unknown as AuthenticatedRequest;
       const { channelName, uid } = req.body;
-
-      if (!channelName || !uid) {
-        res.status(400).json({
-          success: false,
-          error: {
-            code: "BAD_REQUEST",
-            message: "channelName and uid are required",
-          },
-        });
-        return;
-      }
 
       // Verify user is in an active session with this channel
       const activeSession = await SessionService.getActiveSessionForUser(
@@ -469,12 +462,16 @@ router.post(
 );
 
 // ─── GET SESSION HISTORY ───────────────────────────────────────
-router.get("/history", authMiddleware, async (req: Request, res: Response) => {
+router.get(
+  "/history",
+  authMiddleware,
+  validateRequest({ query: sessionHistoryQuerySchema }),
+  async (req: Request, res: Response) => {
   try {
     const { user } = req as unknown as AuthenticatedRequest;
     const userId = user.id;
-    const limit = Math.min(Number(req.query.limit) || 20, 100);
-    const offset = Number(req.query.offset) || 0;
+    const limit = Number(req.query.limit);
+    const offset = Number(req.query.offset);
 
     const result = await SessionService.getSessionHistory(
       userId,
@@ -496,7 +493,8 @@ router.get("/history", authMiddleware, async (req: Request, res: Response) => {
       },
     });
   }
-});
+  },
+);
 
 // ─── GET ACTIVE SESSION ────────────────────────────────────────
 router.get("/active", authMiddleware, async (req: Request, res: Response) => {
@@ -525,6 +523,7 @@ router.get("/active", authMiddleware, async (req: Request, res: Response) => {
 router.get(
   "/:sessionId",
   authMiddleware,
+  validateRequest({ params: sessionIdParamSchema }),
   async (req: Request, res: Response) => {
     try {
       const { user } = req as unknown as AuthenticatedRequest;

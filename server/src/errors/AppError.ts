@@ -52,3 +52,15 @@ export class BadRequestError extends AppError {
     super(message, 400, "BAD_REQUEST");
   }
 }
+
+export class InsufficientFundsError extends AppError {
+  constructor(message = "Insufficient balance") {
+    super(message, 402, "PAYMENT_REQUIRED");
+  }
+}
+
+export class RateLimitError extends AppError {
+  constructor(message = "Too many requests") {
+    super(message, 429, "RATE_LIMIT_EXCEEDED");
+  }
+}

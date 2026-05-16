@@ -101,6 +101,34 @@ const API_BASE =
     ? window.location.origin
     : "http://localhost:3001");
 
+type ApiEnvelope<T> = {
+  success: boolean;
+  message?: string;
+  data?: T;
+  error?: string | { message?: string; code?: string };
+  errorCode?: string;
+};
+
+function unwrapApiData<T>(payload: T | ApiEnvelope<T>): T {
+  if (
+    payload &&
+    typeof payload === "object" &&
+    "success" in payload &&
+    "data" in payload
+  ) {
+    return (payload as ApiEnvelope<T>).data as T;
+  }
+
+  return payload as T;
+}
+
+function apiErrorMessage(payload: any, fallback: string): string {
+  if (typeof payload?.message === "string") return payload.message;
+  if (typeof payload?.error === "string") return payload.error;
+  if (typeof payload?.error?.message === "string") return payload.error.message;
+  return fallback;
+}
+
 export const api = {
   wallet: {
     getBalance: async (): Promise<{
@@ -112,7 +140,7 @@ export const api = {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch balance");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
 
     getSummary: async (): Promise<WalletSummary> => {
@@ -120,7 +148,7 @@ export const api = {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch wallet summary");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
 
     createOrder: async (amount: number): Promise<CreateWalletOrderResponse> => {
@@ -132,9 +160,9 @@ export const api = {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to create order");
+        throw new Error(apiErrorMessage(data, "Failed to create order"));
       }
-      return res.json();
+      return unwrapApiData(await res.json());
     },
 
     verifyPayment: async (
@@ -150,9 +178,9 @@ export const api = {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Payment verification failed");
+        throw new Error(apiErrorMessage(data, "Payment verification failed"));
       }
-      return res.json();
+      return unwrapApiData(await res.json());
     },
 
     getTransactions: async (
@@ -172,7 +200,7 @@ export const api = {
         { credentials: "include" },
       );
       if (!res.ok) throw new Error("Failed to fetch transactions");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
 
     /** @deprecated Use createOrder + verifyPayment instead */
@@ -196,9 +224,9 @@ export const api = {
       });
       if (!res.ok) {
          const data = await res.json().catch(() => ({}));
-         throw new Error(data.error || "Withdrawal failed");
+         throw new Error(apiErrorMessage(data, "Withdrawal failed"));
       }
-      return res.json();
+      return unwrapApiData(await res.json());
     },
   },
   sessions: {
@@ -213,7 +241,7 @@ export const api = {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error?.message || "Failed to create session");
       }
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     accept: async (sessionId: string) => {
       const res = await fetch(`${API_BASE}/api/sessions/accept`, {
@@ -226,7 +254,7 @@ export const api = {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error?.message || "Failed to accept session");
       }
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     decline: async (sessionId: string) => {
       const res = await fetch(`${API_BASE}/api/sessions/decline`, {
@@ -239,7 +267,7 @@ export const api = {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error?.message || "Failed to decline session");
       }
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     end: async (sessionId: string) => {
       const res = await fetch(`${API_BASE}/api/sessions/end`, {
@@ -252,7 +280,7 @@ export const api = {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error?.message || "Failed to end session");
       }
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     refreshToken: async (channelName: string, uid: number) => {
       const res = await fetch(`${API_BASE}/api/sessions/refresh-token`, {
@@ -265,21 +293,21 @@ export const api = {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error?.message || "Failed to refresh token");
       }
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     getActive: async () => {
       const res = await fetch(`${API_BASE}/api/sessions/active`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to get active session");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     getById: async (sessionId: string) => {
       const res = await fetch(`${API_BASE}/api/sessions/${sessionId}`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to get session");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     getHistory: async (limit: number = 20, offset: number = 0) => {
       const params = new URLSearchParams();
@@ -290,7 +318,7 @@ export const api = {
         { credentials: "include" },
       );
       if (!res.ok) throw new Error("Failed to fetch session history");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
   },
   companions: {
@@ -306,25 +334,25 @@ export const api = {
         `${API_BASE}/api/companions?${params.toString()}`,
       );
       if (!res.ok) throw new Error("Failed to fetch companions");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     getById: async (id: string) => {
       const res = await fetch(`${API_BASE}/api/companions/${id}`);
       if (!res.ok) throw new Error("Failed to fetch companion details");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
   },
   user: {
-    getProfile: async (): Promise<{ success: boolean; data: UserProfile }> => {
+    getProfile: async (): Promise<UserProfile> => {
       const res = await fetch(`${API_BASE}/api/users/me`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch profile");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     updateProfile: async (
       data: Record<string, unknown>,
-    ): Promise<{ success: boolean; data: UserProfile }> => {
+    ): Promise<UserProfile> => {
       const res = await fetch(`${API_BASE}/api/users/me/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -333,9 +361,9 @@ export const api = {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to update profile");
+        throw new Error(apiErrorMessage(data, "Failed to update profile"));
       }
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     updateStatus: async (isOnline: boolean) => {
       const res = await fetch(`${API_BASE}/api/users/me/status`, {
@@ -345,7 +373,7 @@ export const api = {
         body: JSON.stringify({ isOnline }),
       });
       if (!res.ok) throw new Error("Failed to update status");
-      return res.json();
+      return unwrapApiData(await res.json());
     },
     getRtmToken: async (): Promise<{ token: string; appId: string }> => {
       const res = await fetch(`${API_BASE}/api/users/me/rtm-token`, {
@@ -369,12 +397,12 @@ export const api = {
         const qs = params.toString();
         const res = await fetch(`/api/admin/users${qs ? `?${qs}` : ""}`);
         if (!res.ok) throw new Error("Failed to fetch users");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getById: async (id: string) => {
         const res = await fetch(`/api/admin/users/${id}`);
         if (!res.ok) throw new Error("Failed to fetch user detail");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       ban: async (id: string, reason?: string) => {
         const res = await fetch(`/api/admin/users/${id}/ban`, {
@@ -383,14 +411,14 @@ export const api = {
           body: JSON.stringify({ reason }),
         });
         if (!res.ok) throw new Error("Failed to ban user");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       unban: async (id: string) => {
         const res = await fetch(`/api/admin/users/${id}/unban`, {
           method: "POST",
         });
         if (!res.ok) throw new Error("Failed to unban user");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       suspend: async (id: string, reason?: string) => {
         const res = await fetch(`/api/admin/users/${id}/suspend`, {
@@ -399,7 +427,7 @@ export const api = {
           body: JSON.stringify({ reason }),
         });
         if (!res.ok) throw new Error("Failed to suspend user");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       assignRole: async (id: string, role: string) => {
         const res = await fetch(`/api/admin/users/${id}/role`, {
@@ -408,12 +436,12 @@ export const api = {
           body: JSON.stringify({ role }),
         });
         if (!res.ok) throw new Error("Failed to assign role");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getActivity: async (id: string) => {
         const res = await fetch(`/api/admin/users/${id}/activity`);
         if (!res.ok) throw new Error("Failed to fetch activity");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
     },
 
@@ -431,17 +459,17 @@ export const api = {
         const qs = params.toString();
         const res = await fetch(`/api/admin/companions${qs ? `?${qs}` : ""}`);
         if (!res.ok) throw new Error("Failed to fetch companions");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getById: async (id: string) => {
         const res = await fetch(`/api/admin/companions/${id}`);
         if (!res.ok) throw new Error("Failed to fetch companion detail");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getMetrics: async (id: string) => {
         const res = await fetch(`/api/admin/companions/${id}/metrics`);
         if (!res.ok) throw new Error("Failed to fetch companion metrics");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
     },
 
@@ -451,7 +479,7 @@ export const api = {
         const params = period ? `?period=${period}` : "";
         const res = await fetch(`/api/admin/revenue/overview${params}`);
         if (!res.ok) throw new Error("Failed to fetch revenue overview");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getTransactions: async (filters?: Record<string, any>) => {
         const params = new URLSearchParams();
@@ -467,7 +495,7 @@ export const api = {
           `/api/admin/revenue/transactions${qs ? `?${qs}` : ""}`,
         );
         if (!res.ok) throw new Error("Failed to fetch transactions");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
     },
 
@@ -481,14 +509,14 @@ export const api = {
         const qs = params.toString();
         const res = await fetch(`/api/admin/payouts${qs ? `?${qs}` : ""}`);
         if (!res.ok) throw new Error("Failed to fetch payouts");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       process: async (id: string) => {
         const res = await fetch(`/api/admin/payouts/${id}/process`, {
           method: "POST",
         });
         if (!res.ok) throw new Error("Failed to process payout");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
     },
 
@@ -503,7 +531,7 @@ export const api = {
           `/api/admin/verification/pending${qs ? `?${qs}` : ""}`,
         );
         if (!res.ok) throw new Error("Failed to fetch pending verifications");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       reviewDocument: async (
         docId: string,
@@ -519,12 +547,12 @@ export const api = {
           },
         );
         if (!res.ok) throw new Error("Failed to review document");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getHistory: async (userId: string) => {
         const res = await fetch(`/api/admin/verification/history/${userId}`);
         if (!res.ok) throw new Error("Failed to fetch verification history");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
     },
 
@@ -533,7 +561,7 @@ export const api = {
       getMetrics: async () => {
         const res = await fetch("/api/admin/analytics/metrics");
         if (!res.ok) throw new Error("Failed to fetch metrics");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getUserGrowth: async (period?: string, days?: number) => {
         const params = new URLSearchParams();
@@ -544,24 +572,24 @@ export const api = {
           `/api/admin/analytics/user-growth${qs ? `?${qs}` : ""}`,
         );
         if (!res.ok) throw new Error("Failed to fetch user growth");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getSessions: async (days?: number) => {
         const params = days ? `?days=${days}` : "";
         const res = await fetch(`/api/admin/analytics/sessions${params}`);
         if (!res.ok) throw new Error("Failed to fetch session analytics");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getRevenue: async (days?: number) => {
         const params = days ? `?days=${days}` : "";
         const res = await fetch(`/api/admin/analytics/revenue${params}`);
         if (!res.ok) throw new Error("Failed to fetch revenue analytics");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getGeographic: async () => {
         const res = await fetch("/api/admin/analytics/geographic");
         if (!res.ok) throw new Error("Failed to fetch geographic data");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getLeaderboard: async (metric?: string, limit?: number) => {
         const params = new URLSearchParams();
@@ -572,13 +600,13 @@ export const api = {
           `/api/admin/analytics/leaderboard${qs ? `?${qs}` : ""}`,
         );
         if (!res.ok) throw new Error("Failed to fetch leaderboard");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getRetention: async (days?: number) => {
         const params = days ? `?days=${days}` : "";
         const res = await fetch(`/api/admin/analytics/retention${params}`);
         if (!res.ok) throw new Error("Failed to fetch retention data");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
     },
 
@@ -587,33 +615,33 @@ export const api = {
       getRealtime: async () => {
         const res = await fetch("/api/admin/monitoring/realtime");
         if (!res.ok) throw new Error("Failed to fetch realtime stats");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getWebSocket: async () => {
         const res = await fetch("/api/admin/monitoring/websocket");
         if (!res.ok) throw new Error("Failed to fetch WebSocket stats");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getHealth: async () => {
         const res = await fetch("/api/admin/monitoring/health");
         if (!res.ok) throw new Error("Failed to fetch health");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getDatabase: async () => {
         const res = await fetch("/api/admin/monitoring/database");
         if (!res.ok) throw new Error("Failed to fetch database status");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getErrors: async (limit?: number) => {
         const params = limit ? `?limit=${limit}` : "";
         const res = await fetch(`/api/admin/monitoring/errors${params}`);
         if (!res.ok) throw new Error("Failed to fetch errors");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       getUptime: async () => {
         const res = await fetch("/api/admin/monitoring/uptime");
         if (!res.ok) throw new Error("Failed to fetch uptime");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
     },
 
@@ -622,7 +650,7 @@ export const api = {
       getAll: async () => {
         const res = await fetch("/api/admin/settings");
         if (!res.ok) throw new Error("Failed to fetch settings");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
       update: async (key: string, value: any) => {
         const res = await fetch(`/api/admin/settings/${key}`, {
@@ -631,7 +659,7 @@ export const api = {
           body: JSON.stringify({ value }),
         });
         if (!res.ok) throw new Error("Failed to update setting");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
     },
 
@@ -669,7 +697,7 @@ export const api = {
         const qs = params.toString();
         const res = await fetch(`/api/admin/audit-logs${qs ? `?${qs}` : ""}`);
         if (!res.ok) throw new Error("Failed to fetch audit logs");
-        return res.json();
+        return unwrapApiData(await res.json());
       },
     },
   },

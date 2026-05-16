@@ -6,8 +6,12 @@ import { AgoraTokenService } from "../services/AgoraTokenService.js";
 import { logger } from "../lib/logger.js";
 import { AuthenticatedRequest } from "../types/express.js";
 import { config } from "../config/index.js";
-import { validate } from "../middleware/validate.js";
-import { updateProfileSchema } from "../validators/user.validators.js";
+import { validate, validateRequest } from "../middleware/validate.js";
+import {
+  updateProfileSchema,
+  updateStatusSchema,
+  userIdParamSchema,
+} from "../validators/user.validators.js";
 
 const router = Router();
 
@@ -77,17 +81,11 @@ router.put(
 router.put(
   "/me/status",
   authMiddleware,
+  validate(updateStatusSchema),
   async (req: Request, res: Response) => {
     try {
       const { user } = req as unknown as AuthenticatedRequest;
       const { isOnline } = req.body;
-
-      if (typeof isOnline !== "boolean") {
-        res
-          .status(400)
-          .json({ success: false, error: "isOnline must be a boolean" });
-        return;
-      }
 
       await UserService.updateUserStatus(user.id, isOnline);
       await PresenceService.setUserPresence(
@@ -168,9 +166,13 @@ router.get(
 );
 
 // ─── GET USER BY ID ────────────────────────────────────────────
-router.get("/:userId", authMiddleware, async (req: Request, res: Response) => {
-  try {
-    const userId = req.params.userId as string;
+router.get(
+  "/:userId",
+  authMiddleware,
+  validateRequest({ params: userIdParamSchema }),
+  async (req: Request, res: Response) => {
+    try {
+      const userId = req.params.userId as string;
     const userProfile = await UserService.getUserById(userId);
 
     if (!userProfile) {
@@ -195,12 +197,14 @@ router.get("/:userId", authMiddleware, async (req: Request, res: Response) => {
       },
     });
   }
-});
+  },
+);
 
 // ─── GET USER PRESENCE ─────────────────────────────────────────
 router.get(
   "/:userId/presence",
   authMiddleware,
+  validateRequest({ params: userIdParamSchema }),
   async (req: Request, res: Response) => {
     try {
       const userId = req.params.userId as string;

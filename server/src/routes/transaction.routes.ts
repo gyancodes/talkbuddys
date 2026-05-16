@@ -1,218 +1,213 @@
-import { Router } from "express";
-import { auth } from "../lib/auth.js";
+import { Router, Request, Response } from "express";
 import { logAudit, logSecurity } from "../lib/logger.js";
 import { logger } from "../lib/logger.js";
 import { WalletService } from "../services/WalletService.js";
 import { GatewayError, getPaymentGateway } from "../services/PaymentGateway.js";
+import { authMiddleware } from "../middleware/authMiddleware.js";
+import { validate, validateRequest } from "../middleware/validate.js";
 import {
+  addDemoCoinsSchema,
   createOrderSchema,
-  verifyPaymentSchema,
   transactionsQuerySchema,
+  type TransactionsQuery,
+  verifyPaymentSchema,
+  withdrawSchema,
 } from "../validators/wallet.validators.js";
 import type { GatewayWebhookEvent } from "../types/index.js";
+import type { AuthenticatedRequest } from "../types/express.js";
 
 const router = Router();
-
-// ─── Auth Middleware ─────────────────────────────────────────────
-
-const requireAuth = async (req: any, res: any, next: any) => {
-  try {
-    const session = await auth.api.getSession({
-      headers: req.headers,
-    });
-
-    if (!session) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
-
-    req.user = session.user;
-    next();
-  } catch (error) {
-    logger.error({ error }, "Auth middleware error");
-    return res.status(401).json({ error: "Unauthorized" });
-  }
-};
 
 // ─── GET /api/wallet/balance ────────────────────────────────────
 // Returns current wallet balance and credit totals.
 
-router.get("/balance", requireAuth, async (req: any, res) => {
+router.get("/balance", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const balance = await WalletService.getBalance(req.user.id);
-    res.json(balance);
+    const { user } = req as unknown as AuthenticatedRequest;
+    const balance = await WalletService.getBalance(user.id);
+    res.json({ success: true, data: balance });
   } catch (error) {
-    logger.error({ error, userId: req.user?.id }, "Failed to fetch balance");
-    res.status(500).json({ error: "Failed to fetch balance" });
+    logger.error({ error, userId: (req as any).user?.id }, "Failed to fetch balance");
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_ERROR", message: "Failed to fetch balance" },
+    });
   }
 });
 
 // ─── GET /api/wallet/summary ────────────────────────────────────
 // Returns full wallet summary including balance, totals, and last transaction date.
 
-router.get("/summary", requireAuth, async (req: any, res) => {
+router.get("/summary", authMiddleware, async (req: Request, res: Response) => {
   try {
-    const summary = await WalletService.getWalletSummary(req.user.id);
-    res.json(summary);
+    const { user } = req as unknown as AuthenticatedRequest;
+    const summary = await WalletService.getWalletSummary(user.id);
+    res.json({ success: true, data: summary });
   } catch (error) {
-    logger.error({ error, userId: req.user?.id }, "Failed to fetch wallet summary");
-    res.status(500).json({ error: "Failed to fetch wallet summary" });
+    logger.error({ error, userId: (req as any).user?.id }, "Failed to fetch wallet summary");
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_ERROR", message: "Failed to fetch wallet summary" },
+    });
   }
 });
 
 // ─── POST /api/wallet/create-order ──────────────────────────────
 // Creates a payment order via the gateway and records a pending transaction.
 
-router.post("/create-order", requireAuth, async (req: any, res) => {
-  try {
-    const parsed = createOrderSchema.safeParse(req.body);
-    if (!parsed.success) {
-      logSecurity("create_order_invalid_input", {
-        userId: req.user?.id,
-        errors: parsed.error.flatten(),
+router.post(
+  "/create-order",
+  authMiddleware,
+  validate(createOrderSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const { amount } = req.body;
+      const result = await WalletService.createOrder(user.id, amount);
+
+      logAudit("wallet_order_created", user.id, {
+        orderId: result.orderId,
+        amount,
+        credits: result.credits,
       });
-      return res.status(400).json({
-        error: "Invalid input",
-        details: parsed.error.flatten().fieldErrors,
+
+      res.status(201).json({ success: true, data: result });
+    } catch (error: any) {
+      logger.error({ error, userId: (req as any).user?.id }, "Failed to create order");
+      const message = error?.message || "Failed to create order";
+      const statusCode =
+        error instanceof GatewayError
+          ? error.statusCode
+          : message.includes("Minimum recharge amount") ||
+              message.includes("Maximum recharge amount")
+            ? 400
+            : 500;
+
+      res.status(statusCode).json({
+        success: false,
+        error: {
+          code: statusCode === 400 ? "BAD_REQUEST" : "INTERNAL_ERROR",
+          message,
+        },
       });
     }
-
-    const { amount } = parsed.data;
-    const result = await WalletService.createOrder(req.user.id, amount);
-
-    logAudit("wallet_order_created", req.user.id, {
-      orderId: result.orderId,
-      amount,
-      credits: result.credits,
-    });
-
-    res.json(result);
-  } catch (error: any) {
-    logger.error({ error, userId: req.user?.id }, "Failed to create order");
-    const message = error?.message || "Failed to create order";
-    const statusCode =
-      error instanceof GatewayError
-        ? error.statusCode
-        : message.includes("Minimum recharge amount") ||
-            message.includes("Maximum recharge amount")
-          ? 400
-          : 500;
-
-    res.status(statusCode).json({ error: message });
-  }
-});
+  },
+);
 
 // ─── POST /api/wallet/verify-payment ────────────────────────────
 // Verifies a payment with the gateway and credits the wallet atomically.
 
-router.post("/verify-payment", requireAuth, async (req: any, res) => {
-  try {
-    const parsed = verifyPaymentSchema.safeParse(req.body);
-    if (!parsed.success) {
-      logSecurity("verify_payment_invalid_input", {
-        userId: req.user?.id,
-        errors: parsed.error.flatten(),
+router.post(
+  "/verify-payment",
+  authMiddleware,
+  validate(verifyPaymentSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const { orderId, paymentId, signature } = req.body;
+
+      const result = await WalletService.verifyPayment(
+        user.id,
+        orderId,
+        paymentId,
+        signature,
+      );
+
+      logAudit("wallet_payment_verified", user.id, {
+        orderId,
+        paymentId,
+        credits: result.credits,
+        newBalance: result.newBalance,
       });
-      return res.status(400).json({
-        error: "Invalid input",
-        details: parsed.error.flatten().fieldErrors,
+
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      logger.error({ error, userId: (req as any).user?.id }, "Payment verification failed");
+      res.status(400).json({
+        success: false,
+        error: {
+          code: "PAYMENT_VERIFICATION_FAILED",
+          message: error.message || "Payment verification failed",
+        },
       });
     }
-
-    const { orderId, paymentId, signature } = parsed.data;
-
-    const result = await WalletService.verifyPayment(
-      req.user.id,
-      orderId,
-      paymentId,
-      signature,
-    );
-
-    logAudit("wallet_payment_verified", req.user.id, {
-      orderId,
-      paymentId,
-      credits: result.credits,
-      newBalance: result.newBalance,
-    });
-
-    res.json(result);
-  } catch (error: any) {
-    logger.error({ error, userId: req.user?.id }, "Payment verification failed");
-    res.status(400).json({
-      error: error.message || "Payment verification failed",
-    });
-  }
-});
+  },
+);
 
 // ─── GET /api/wallet/transactions ───────────────────────────────
 // Returns paginated and filtered transaction history for the authenticated user.
 
-router.get("/transactions", requireAuth, async (req: any, res) => {
-  try {
-    const parsed = transactionsQuerySchema.safeParse(req.query);
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: "Invalid query parameters",
-        details: parsed.error.flatten().fieldErrors,
+router.get(
+  "/transactions",
+  authMiddleware,
+  validateRequest({ query: transactionsQuerySchema }),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const { limit, offset, type, status, from, to, sort } =
+        req.query as unknown as TransactionsQuery;
+      const result = await WalletService.getTransactions(user.id, {
+        limit,
+        offset,
+        type,
+        status,
+        from,
+        to,
+        sort,
+      });
+
+      res.json({ success: true, data: result });
+    } catch (error) {
+      logger.error(
+        { error, userId: (req as any).user?.id },
+        "Failed to fetch transactions",
+      );
+      res.status(500).json({
+        success: false,
+        error: { code: "INTERNAL_ERROR", message: "Failed to fetch transactions" },
       });
     }
-
-    const { limit, offset, type, status, from, to, sort } = parsed.data;
-    const result = await WalletService.getTransactions(req.user.id, {
-      limit,
-      offset,
-      type,
-      status,
-      from,
-      to,
-      sort,
-    });
-
-    res.json(result);
-  } catch (error) {
-    logger.error(
-      { error, userId: req.user?.id },
-      "Failed to fetch transactions",
-    );
-    res.status(500).json({ error: "Failed to fetch transactions" });
-  }
-});
+  },
+);
 
 // ─── POST /api/wallet/add-demo-coins ────────────────────────────
 // Adds demo coins to user's wallet for testing purposes.
 
-router.post("/add-demo-coins", requireAuth, async (req: any, res) => {
-  try {
-    const amount = req.body?.amount || 500; // Default 500 coins
-    if (typeof amount !== "number" || amount <= 0 || amount > 10000) {
-      return res.status(400).json({
-        error: "Invalid amount. Must be between 1 and 10000 coins",
+router.post(
+  "/add-demo-coins",
+  authMiddleware,
+  validate(addDemoCoinsSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const amount = req.body.amount;
+
+      const result = await WalletService.addDemoCoins(user.id, amount);
+
+      logAudit("demo_coins_added", user.id, {
+        amount,
+        newBalance: result.newBalance,
+      });
+
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      logger.error({ error, userId: (req as any).user?.id }, "Failed to add demo coins");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: error.message || "Failed to add demo coins",
+        },
       });
     }
-
-    const result = await WalletService.addDemoCoins(req.user.id, amount);
-
-    logAudit("demo_coins_added", req.user.id, {
-      amount,
-      newBalance: result.newBalance,
-    });
-
-    res.json({
-      success: true,
-      data: result,
-    });
-  } catch (error: any) {
-    logger.error({ error, userId: req.user?.id }, "Failed to add demo coins");
-    res.status(500).json({
-      error: error.message || "Failed to add demo coins",
-    });
-  }
-});
+  },
+);
 
 // ─── POST /api/wallet/webhook ───────────────────────────────────
 // Receives async payment notifications from the payment gateway.
 // No auth required — validated via webhook signature.
 
-router.post("/webhook", async (req: any, res) => {
+router.post("/webhook", async (req: Request, res: Response) => {
   try {
     const signature = req.headers["x-razorpay-signature"] as string;
 
@@ -221,7 +216,8 @@ router.post("/webhook", async (req: any, res) => {
         ip: req.ip,
         headers: Object.keys(req.headers),
       });
-      return res.status(400).json({ error: "Missing signature" });
+      res.status(400).json({ ok: false, error: "Missing signature" });
+      return;
     }
 
     // Verify webhook signature
@@ -234,7 +230,8 @@ router.post("/webhook", async (req: any, res) => {
         ip: req.ip,
         event: req.body?.event,
       });
-      return res.status(401).json({ error: "Invalid signature" });
+      res.status(401).json({ ok: false, error: "Invalid signature" });
+      return;
     }
 
     // Process the webhook event
@@ -269,37 +266,34 @@ router.post("/webhook", async (req: any, res) => {
 // ─── POST /api/wallet/withdraw ──────────────────────────────────
 // Withdraw companion earnings
 
-router.post("/withdraw", requireAuth, async (req: any, res) => {
-  try {
-    const { amount, paymentMethod, paymentDetails } = req.body;
+router.post(
+  "/withdraw",
+  authMiddleware,
+  validate(withdrawSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const { amount, paymentMethod, paymentDetails } = req.body;
 
-    if (!amount || amount <= 0) {
-      return res.status(400).json({ error: "Invalid amount" });
-    }
-    if (!paymentMethod) {
-      return res.status(400).json({ error: "Payment method is required" });
-    }
-    if (!paymentDetails) {
-      return res.status(400).json({ error: "Payment details are required" });
-    }
+      const result = await WalletService.withdrawEarnings(
+        user.id,
+        amount,
+        paymentMethod,
+        paymentDetails,
+      );
 
-    const result = await WalletService.withdrawEarnings(
-      req.user.id,
-      amount,
-      paymentMethod,
-      paymentDetails,
-    );
-
-    res.json({
-      success: true,
-      data: result,
-    });
-  } catch (error: any) {
-    logger.error({ error, userId: req.user?.id }, "Earnings withdrawal failed");
-    res.status(400).json({
-      error: error.message || "Earnings withdrawal failed",
-    });
-  }
-});
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      logger.error({ error, userId: (req as any).user?.id }, "Earnings withdrawal failed");
+      res.status(400).json({
+        success: false,
+        error: {
+          code: "WITHDRAWAL_FAILED",
+          message: error.message || "Earnings withdrawal failed",
+        },
+      });
+    }
+  },
+);
 
 export default router;

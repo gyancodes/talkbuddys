@@ -133,7 +133,6 @@ export class AdminService {
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
         bio: profile.bio,
-        avatar: profile.avatar,
         gender: profile.gender,
         languages: profile.languages,
         interests: profile.interests,

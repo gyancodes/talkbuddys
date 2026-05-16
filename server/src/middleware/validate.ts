@@ -1,5 +1,20 @@
 import { Request, Response, NextFunction } from "express";
-import { ZodSchema, ZodError } from "zod";
+import { AnyZodObject, ZodError, ZodSchema } from "zod";
+import { sendError } from "../lib/apiResponse.js";
+
+type RequestSchemas = {
+  body?: ZodSchema;
+  query?: ZodSchema;
+  params?: ZodSchema;
+  headers?: ZodSchema;
+};
+
+function formatZodError(error: ZodError) {
+  return error.errors.map((err) => ({
+    field: err.path.join(".") || "request",
+    message: err.message,
+  }));
+}
 
 /**
  * Express middleware factory for Zod request body validation.
@@ -10,19 +25,8 @@ export const validate = (schema: ZodSchema) => {
     const result = schema.safeParse(req.body);
 
     if (!result.success) {
-      const errors = result.error.errors.map((err: ZodError["errors"][0]) => ({
-        field: err.path.join("."),
-        message: err.message,
-      }));
-
-      res.status(400).json({
-        success: false,
-        error: {
-          code: "VALIDATION_ERROR",
-          message: errors[0].message,
-          details: errors,
-        },
-      });
+      const errors = formatZodError(result.error);
+      sendError(res, 400, "Validation failed", "VALIDATION_ERROR", errors);
       return;
     }
 
@@ -31,3 +35,43 @@ export const validate = (schema: ZodSchema) => {
     next();
   };
 };
+
+export const validateRequest = (schemas: RequestSchemas) => {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const targets = [
+      ["body", schemas.body, req.body],
+      ["query", schemas.query, req.query],
+      ["params", schemas.params, req.params],
+      ["headers", schemas.headers, req.headers],
+    ] as const;
+
+    for (const [target, schema, value] of targets) {
+      if (!schema) continue;
+
+      const result = schema.safeParse(value);
+      if (!result.success) {
+        const errors = formatZodError(result.error).map((error) => ({
+          ...error,
+          field: `${target}.${error.field}`,
+        }));
+
+        sendError(res, 400, "Validation failed", "VALIDATION_ERROR", errors);
+        return;
+      }
+
+      if (target === "body") {
+        req.body = result.data;
+      } else if (target === "query") {
+        req.query = result.data as Request["query"];
+      } else if (target === "params") {
+        req.params = result.data as Request["params"];
+      }
+    }
+
+    next();
+  };
+};
+
+export function strictObject<T extends AnyZodObject>(schema: T): T {
+  return schema.strict() as T;
+}
