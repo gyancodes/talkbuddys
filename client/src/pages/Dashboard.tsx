@@ -81,14 +81,12 @@ const createUserProfileForm = (
     id?: string;
     name?: string | null;
     email?: string | null;
-    image?: string | null;
   },
 ): SimpleProfileForm => ({
   name: profile?.name ?? session?.name ?? "",
   email: profile?.email ?? session?.email ?? "",
   avatar:
     profile?.avatar ??
-    session?.image ??
     (session?.id ? `https://i.pravatar.cc/150?u=${session.id}` : ""),
   bio: profile?.bio ?? "",
   gender: profile?.gender ?? "",
@@ -295,13 +293,11 @@ export default function Dashboard() {
             id: session.user.id,
             name: session.user.name,
             email: session.user.email,
-            image: session.user.image,
           }),
     );
   }, [
     session?.user?.email,
     session?.user?.id,
-    session?.user?.image,
     session?.user?.name,
   ]);
 
@@ -383,7 +379,6 @@ export default function Dashboard() {
               id: session.user.id,
               name: session.user.name,
               email: session.user.email,
-              image: session.user.image,
             }),
           );
         }
@@ -432,7 +427,6 @@ export default function Dashboard() {
             id: session.user.id,
             name: profileForm.name,
             email: session.user.email,
-            image: profileForm.avatar,
           }),
         );
       }

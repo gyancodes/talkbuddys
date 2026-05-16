@@ -118,7 +118,6 @@ const createCompanionProfileForm = (
     id?: string;
     name?: string | null;
     email?: string | null;
-    image?: string | null;
   },
 ): CompanionProfile => ({
   name: profile?.name ?? session?.name ?? "",
@@ -246,13 +245,11 @@ export default function CompanionDashboard() {
             id: session.user.id,
             name: session.user.name,
             email: session.user.email,
-            image: session.user.image,
           }),
     );
   }, [
     session?.user?.email,
     session?.user?.id,
-    session?.user?.image,
     session?.user?.name,
   ]);
 
@@ -277,7 +274,6 @@ export default function CompanionDashboard() {
               id: session.user.id,
               name: session.user.name,
               email: session.user.email,
-              image: session.user.image,
             }),
           );
           setIsOnline(profileRes.isOnline || false);
@@ -357,7 +353,6 @@ export default function CompanionDashboard() {
             id: session.user.id,
             name: profile.name,
             email: session.user.email,
-            image: profile.avatar,
           }),
         );
       }

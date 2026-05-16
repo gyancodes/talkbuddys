@@ -78,7 +78,7 @@ paths:
         content:
           "application/json":
             schema:
-              "$ref": "#/components/schemas/AuthEmailPasswordRequest"
+              "$ref": "#/components/schemas/AuthSignUpRequest"
       responses:
         "200":
           description: "Signed up"
@@ -110,7 +110,7 @@ paths:
         content:
           "application/json":
             schema:
-              "$ref": "#/components/schemas/AuthEmailPasswordRequest"
+              "$ref": "#/components/schemas/AuthSignInRequest"
       responses:
         "200":
           description: "Signed in"
@@ -4570,7 +4570,20 @@ components:
           additionalProperties: true
         error:
           type: "null"
-    AuthEmailPasswordRequest:
+    AuthSignInRequest:
+      type: "object"
+      required:
+        - "email"
+        - "password"
+      properties:
+        email:
+          type: "string"
+          format: "email"
+        password:
+          type: "string"
+          minLength: 8
+          maxLength: 128
+    AuthSignUpRequest:
       type: "object"
       required:
         - "name"
