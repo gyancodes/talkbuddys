@@ -4,7 +4,6 @@ import {
   createRootRoute,
 } from "@tanstack/react-router";
 import { Outlet } from "@tanstack/react-router";
-import { Databuddy } from "@databuddy/sdk/react";
 import Home from "../pages/Home";
 import AuthPage from "../pages/Auth";
 import Dashboard from "../pages/Dashboard";
@@ -14,23 +13,15 @@ import NotFound from "../pages/not-found";
 // Import Admin as a Module
 import * as Admin from "../pages/admin";
 
+import { AppLayout } from "../components/AppLayout";
 import { isAdminSubdomain } from "../lib/subdomain";
 
 // ─── Root route ──────────────────────────────────────────────
 const rootRoute = createRootRoute({
   component: () => (
-    <>
+    <AppLayout>
       <Outlet />
-      <Databuddy
-        clientId="ef8387b2-c16c-43cd-865c-48a9659fd449"
-        trackHashChanges={true}
-        trackAttributes={true}
-        trackOutgoingLinks={true}
-        trackInteractions={true}
-        trackWebVitals={true}
-        trackErrors={true}
-      />
-    </>
+    </AppLayout>
   ),
 });
 
