@@ -29,34 +29,20 @@ function getExpressUserId(req: IncomingMessage): string | undefined {
   return extended.user?.id;
 }
 
-/**
- * Structured HTTP access logs (`channel:api`): method, path, status, duration, requestId, userId.
- * Uses the same `x-request-id` as `requestIdMiddleware` via `genReqId`.
- */
 export function createHttpLogger() {
   return pinoHttp({
     logger: log.api,
 
-    genReqId: (req, _res) =>
-      (req as Request).requestId ||
-      getRequestId(req) ||
-      randomUUID(),
+    genReqId: (req) =>
+      (req as Request).requestId || getRequestId(req) || randomUUID(),
 
     autoLogging: {
       ignore: (req) => shouldIgnoreHttpLog(req),
     },
 
     customLogLevel: (_req, res, err) => {
-      const statusCode = res.statusCode || 0;
-      const responseTime =
-        typeof (res as Response & { responseTime?: number }).responseTime ===
-        "number"
-          ? (res as Response & { responseTime?: number }).responseTime!
-          : 0;
-
-      if (err || statusCode >= 500) return "error";
-      if (responseTime >= config.logging.slowRequestWarnMs) return "warn";
-      if (statusCode >= 400) return "warn";
+      if (err || res.statusCode >= 500) return "error";
+      if (res.statusCode >= 400) return "warn";
       return "info";
     },
 
@@ -69,17 +55,6 @@ export function createHttpLogger() {
       const path = (req as Request).originalUrl || req.url || "";
       const msg = err instanceof Error ? err.message : "unknown error";
       return `${req.method} ${path} ${res.statusCode} ${msg}`;
-    },
-
-    customReceivedMessage: (req) => {
-      const path = (req as Request).originalUrl || req.url || "";
-      return `→ ${req.method} ${path}`;
-    },
-
-    customAttributeKeys: {
-      req: "httpReq",
-      res: "httpRes",
-      responseTime: "responseTimeMs",
     },
 
     serializers: {
@@ -95,11 +70,6 @@ export function createHttpLogger() {
 
     customProps: (req, res) => {
       const expressReq = req as Request;
-      const route =
-        typeof expressReq.route?.path === "string"
-          ? expressReq.baseUrl + expressReq.route.path
-          : expressReq.originalUrl?.split("?")[0] || req.url?.split("?")[0];
-
       const responseTime =
         typeof (res as Response & { responseTime?: number }).responseTime ===
         "number"
@@ -109,9 +79,10 @@ export function createHttpLogger() {
       return {
         requestId: getRequestId(req),
         method: req.method,
-        route,
+        route: typeof expressReq.route?.path === "string"
+          ? expressReq.baseUrl + expressReq.route.path
+          : expressReq.originalUrl?.split("?")[0] || req.url?.split("?")[0],
         userId: getExpressUserId(req),
-        statusCode: res.statusCode,
         responseTimeMs: responseTime,
       };
     },

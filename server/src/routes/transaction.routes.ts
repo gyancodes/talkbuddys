@@ -237,15 +237,6 @@ router.post("/webhook", async (req: Request, res: Response) => {
     // Process the webhook event
     const event = req.body as GatewayWebhookEvent;
 
-    logger.info(
-      {
-        event: event.event,
-        orderId: event.payload?.payment?.entity?.order_id,
-        paymentId: event.payload?.payment?.entity?.id,
-      },
-      "Webhook event received",
-    );
-
     const result = await WalletService.processWebhookEvent(event);
 
     logAudit("webhook_processed", "system", {

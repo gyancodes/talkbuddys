@@ -30,48 +30,14 @@ import { apiResponseMiddleware } from "./lib/apiResponse.js";
 
 const startupBootStartedAt = Date.now();
 const app = express();
-app.set("trust proxy", true);
+app.set("trust proxy", 1);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
 }
 
-function logStartupPhase(
-  phase: string,
-  durationMs: number,
-  details?: Record<string, unknown>,
-): void {
-  const payload = { phase, durationMs, ...details };
-  if (durationMs >= config.startup.slowPhaseWarnMs) {
-    logger.warn(payload, "Startup phase completed slowly");
-    return;
-  }
-
-  logger.info(payload, "Startup phase completed");
-}
-
-// ─── Validate config on startup ────────────────────────────────
-const configValidationStartedAt = Date.now();
 validateConfig();
-logStartupPhase("config-validation", Date.now() - configValidationStartedAt);
-
-// ─── Razorpay credential check ──────────────────────────────────
-logger.info(
-  {
-    keyIdPresent: !!config.razorpay.keyId,
-    keyIdPrefix: config.razorpay.keyId
-      ? `${config.razorpay.keyId.substring(0, 7)}...`
-      : "MISSING",
-    keySecretPresent: !!config.razorpay.keySecret,
-    keySecretLength: config.razorpay.keySecret?.length || 0,
-    nodeEnv: config.nodeEnv,
-    envKeys: Object.keys(process.env).filter((k) =>
-      k.startsWith("RAZORPAY"),
-    ),
-  },
-  "Razorpay configuration status",
-);
 
 // ─── Security middleware ────────────────────────────────────────
 app.use(helmet());
@@ -176,65 +142,30 @@ app.use(errorHandler);
 const startServer = async () => {
   try {
     logger.info(
-      {
-        port: config.port,
-        env: config.nodeEnv,
-        pid: process.pid,
-        nodeVersion: process.version,
-      },
-      "Starting server bootstrap",
+      { port: config.port, env: config.nodeEnv, pid: process.pid },
+      "Starting server",
     );
 
-    const listenStartedAt = Date.now();
     const server = app.listen(config.port, () => {
-      logger.info({ port: config.port, env: config.nodeEnv }, "Server started");
-    });
-    logStartupPhase("http-listen-bind", Date.now() - listenStartedAt, {
-      port: config.port,
+      const startupMs = Date.now() - startupBootStartedAt;
+      logger.info({ port: config.port, startupMs }, "Server listening");
     });
 
-    const websocketInitStartedAt = Date.now();
     const wss = new WebSocketServer({ server, path: "/ws" });
-    logStartupPhase(
-      "websocket-server-init",
-      Date.now() - websocketInitStartedAt,
-      {
-        path: "/ws",
-      },
-    );
 
-    const dependencyChecksStartedAt = Date.now();
     void (async () => {
-      const databaseStatus = await verifyDatabaseConnection(
+      const dbStatus = await verifyDatabaseConnection(
         config.startup.dependencyTimeoutMs,
       );
 
-      if (databaseStatus.healthy) {
-        logStartupPhase("database-preflight", databaseStatus.durationMs);
+      if (dbStatus.healthy) {
+        const totalMs = Date.now() - startupBootStartedAt;
+        logger.info({ startupMs: totalMs, dbMs: dbStatus.durationMs }, "Server ready");
       } else {
-        logger.error(
-          {
-            phase: "database-preflight",
-            durationMs: databaseStatus.durationMs,
-            error: databaseStatus.error,
-          },
-          "Database preflight failed. DB-backed routes will return errors until database is reachable.",
-        );
+        logger.error({ dbMs: dbStatus.durationMs, error: dbStatus.error }, "DB preflight failed");
       }
-
-      logStartupPhase(
-        "dependency-checks-total",
-        Date.now() - dependencyChecksStartedAt,
-      );
-      logStartupPhase(
-        "server-bootstrap-total",
-        Date.now() - startupBootStartedAt,
-      );
     })().catch((error) => {
-      logger.error(
-        { error: getErrorMessage(error) },
-        "Dependency initialization failed unexpectedly",
-      );
+      logger.error({ error: getErrorMessage(error) }, "Dependency init failed");
     });
 
     wss.on("connection", async (ws: WebSocket, req: IncomingMessage) => {
@@ -257,7 +188,6 @@ const startServer = async () => {
 
           if (dbSession && new Date(dbSession.expiresAt) > new Date()) {
             userId = dbSession.userId;
-            logger.debug({ userId }, "WebSocket authenticated via token");
           }
         }
 
@@ -271,26 +201,20 @@ const startServer = async () => {
 
           if (authSession?.user) {
             userId = authSession.user.id;
-            logger.debug({ userId }, "WebSocket authenticated via cookie");
           }
         }
 
         if (!userId) {
-          logger.warn("WebSocket connection rejected — no valid session");
+          logger.warn("WS rejected — no valid session");
           ws.close(4001, "Unauthorized");
           return;
         }
 
         PresenceService.addClient(userId, ws);
 
-        // Broadcast presence immediately if this user was marked online
-        // (e.g. companion who toggled online before WS connected)
         try {
           const [userProfile] = await db
-            .select({
-              isOnline: schema.profile.isOnline,
-              role: schema.user.role,
-            })
+            .select({ isOnline: schema.profile.isOnline, role: schema.user.role })
             .from(schema.profile)
             .innerJoin(schema.user, eq(schema.user.id, schema.profile.userId))
             .where(eq(schema.profile.userId, userId))
@@ -300,12 +224,12 @@ const startServer = async () => {
             PresenceService.broadcastPresenceUpdate(userId, "online");
           }
         } catch (err) {
-          logger.warn({ err, userId }, "Failed to check profile for presence broadcast on connect");
+          logger.warn({ err, userId }, "WS presence broadcast failed");
         }
 
-        logger.info({ userId }, "Billing WebSocket connected");
+        logger.info({ userId }, "WS connected");
       } catch (error) {
-        logger.warn({ error }, "WebSocket auth failed");
+        logger.warn({ error }, "WS auth failed");
         ws.close(4001, "Unauthorized");
         return;
       }
@@ -369,7 +293,7 @@ const startServer = async () => {
           }
 
           PresenceService.removeClient(userId);
-          logger.info({ userId }, "Billing WebSocket disconnected");
+          logger.info({ userId }, "WS disconnected");
         }
       });
 
@@ -451,13 +375,7 @@ const startServer = async () => {
       process.exit(1);
     });
   } catch (error) {
-    logger.error(
-      {
-        error: getErrorMessage(error),
-        durationMs: Date.now() - startupBootStartedAt,
-      },
-      "Server startup failed",
-    );
+    logger.error({ error: getErrorMessage(error), startupMs: Date.now() - startupBootStartedAt }, "Server startup failed");
     process.exit(1);
   }
 };

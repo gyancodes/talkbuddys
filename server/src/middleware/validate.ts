@@ -61,10 +61,6 @@ export const validateRequest = (schemas: RequestSchemas) => {
 
       if (target === "body") {
         req.body = result.data;
-      } else if (target === "query") {
-        req.query = result.data as Request["query"];
-      } else if (target === "params") {
-        req.params = result.data as Request["params"];
       }
     }
 

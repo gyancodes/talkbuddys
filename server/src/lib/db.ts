@@ -5,7 +5,7 @@ import { log } from "./logger.js";
 import * as schema from "../db/schema.js";
 
 const pool = new Pool({
-  connectionString: config.database.url,
+  connectionString: config.database.url.replace(/sslmode=(prefer|require|verify-ca)/i, "sslmode=verify-full"),
   connectionTimeoutMillis: config.database.connectionTimeoutMs,
   idleTimeoutMillis: config.database.idleTimeoutMs,
 });

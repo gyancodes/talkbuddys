@@ -121,11 +121,6 @@ router.post(
         callType,
       );
 
-      logger.info(
-        { sessionId: session.id, callerId, calleeId, callType },
-        "Session created",
-      );
-
       // Audit log for session creation
       logAudit("session_created", callerId, {
         sessionId: session.id,
@@ -221,11 +216,6 @@ router.post(
       // Atomically accept session
       const acceptedSession = await SessionService.acceptSession(sessionId);
 
-      logger.info(
-        { sessionId, channelName },
-        "Session accepted with Agora channel",
-      );
-
       // NOTE: Call-accepted notification is now sent via Agora RTM on the client side.
       // The callee relays the caller's token after this API returns.
 
@@ -302,8 +292,6 @@ router.post(
 
       const declinedSession = await SessionService.declineSession(sessionId);
 
-      logger.info({ sessionId }, "Session declined");
-
       // NOTE: Call-declined notification is now sent via Agora RTM on the client side.
 
       res.json({
@@ -359,11 +347,6 @@ router.post(
       }
 
       const endedSession = await SessionService.endSession(sessionId);
-
-      logger.info(
-        { sessionId, duration: endedSession.duration },
-        "Session ended",
-      );
 
       // Audit log for session end with cost details
       logAudit("session_ended", userId, {
@@ -438,11 +421,6 @@ router.post(
       }
 
       const token = AgoraTokenService.refreshToken(channelName, uid);
-
-      logger.info(
-        { userId: user.id, channelName, uid },
-        "Agora token refreshed",
-      );
 
       res.json({
         success: true,

@@ -49,11 +49,6 @@ function extractRequestContext(req: Request): Record<string, unknown> {
     requestId: Array.isArray(requestId) ? requestId[0] : requestId,
     method: req.method,
     path: req.path,
-    route: req.route ? `${req.baseUrl}${req.route.path}` : req.path,
-    query: req.query,
-    params: req.params,
-    ip: req.ip || req.socket.remoteAddress,
-    userAgent: req.headers["user-agent"],
     userId: (req as Request & { user?: { id: string } }).user?.id,
   };
 }
@@ -85,39 +80,16 @@ export const errorHandler = (
   switch (errorType) {
     case ErrorType.OPERATIONAL:
       if (err instanceof AppError) {
-        log.errors.warn(
-          {
-            err,
-            errorType,
-            code: err.code,
-            statusCode: err.statusCode,
-            ...requestContext,
-          },
-          err.message,
-        );
+        log.errors.warn({ err, code: err.code, statusCode: err.statusCode, ...requestContext }, err.message);
       }
       break;
 
     case ErrorType.EXTERNAL:
-      log.errors.error(
-        {
-          err,
-          errorType,
-          ...requestContext,
-        },
-        "External service failure",
-      );
+      log.errors.error({ err, ...requestContext }, `External failure: ${err.message}`);
       break;
 
     case ErrorType.PROGRAMMER:
-      log.errors.error(
-        {
-          err,
-          errorType,
-          ...requestContext,
-        },
-        "Unhandled internal error",
-      );
+      log.errors.error({ err, ...requestContext }, `Internal error: ${err.message}`);
 
       if (process.env.NODE_ENV === "production") {
         res.status(500).json({
@@ -181,10 +153,8 @@ export function notFoundHandler(req: Request, res: Response): void {
       requestId: Array.isArray(requestId) ? requestId[0] : requestId,
       method: req.method,
       path: req.path,
-      route: req.originalUrl?.split("?")[0],
-      ip: req.ip,
     },
-    "Route not found",
+    `Route not found: ${req.method} ${req.path}`,
   );
 
   res.status(404).json({

@@ -78,10 +78,10 @@ function createRootLogger(): RootLogger {
           target: "pino-pretty",
           options: {
             colorize: true,
-            translateTime: "SYS:yyyy-mm-dd HH:MM:ss.l",
-            ignore: "pid,hostname",
-            singleLine: false,
-            messageFormat: "{channel} {module} | {msg}",
+            translateTime: "SYS:HH:MM:ss.l",
+            ignore: "pid,hostname,service,env",
+            singleLine: true,
+            messageFormat: "[{channel}] {msg}",
           },
         },
 
