@@ -4,6 +4,7 @@ import {
   createRootRoute,
 } from "@tanstack/react-router";
 import { Outlet } from "@tanstack/react-router";
+import { Databuddy } from "@databuddy/sdk/react";
 import Home from "../pages/Home";
 import AuthPage from "../pages/Auth";
 import Dashboard from "../pages/Dashboard";
@@ -17,7 +18,20 @@ import { isAdminSubdomain } from "../lib/subdomain";
 
 // ─── Root route ──────────────────────────────────────────────
 const rootRoute = createRootRoute({
-  component: () => <Outlet />,
+  component: () => (
+    <>
+      <Outlet />
+      <Databuddy
+        clientId="ef8387b2-c16c-43cd-865c-48a9659fd449"
+        trackHashChanges={true}
+        trackAttributes={true}
+        trackOutgoingLinks={true}
+        trackInteractions={true}
+        trackWebVitals={true}
+        trackErrors={true}
+      />
+    </>
+  ),
 });
 
 // ─── Main App Routes (only used on main domain) ─────────────
