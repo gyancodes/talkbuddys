@@ -56,6 +56,23 @@ const configValidationStartedAt = Date.now();
 validateConfig();
 logStartupPhase("config-validation", Date.now() - configValidationStartedAt);
 
+// ─── Razorpay credential check ──────────────────────────────────
+logger.info(
+  {
+    keyIdPresent: !!config.razorpay.keyId,
+    keyIdPrefix: config.razorpay.keyId
+      ? `${config.razorpay.keyId.substring(0, 7)}...`
+      : "MISSING",
+    keySecretPresent: !!config.razorpay.keySecret,
+    keySecretLength: config.razorpay.keySecret?.length || 0,
+    nodeEnv: config.nodeEnv,
+    envKeys: Object.keys(process.env).filter((k) =>
+      k.startsWith("RAZORPAY"),
+    ),
+  },
+  "Razorpay configuration status",
+);
+
 // ─── Security middleware ────────────────────────────────────────
 app.use(helmet());
 app.use(
@@ -82,7 +99,7 @@ app.use(apiResponseMiddleware);
 // ─── Rate limiting ──────────────────────────────────────────────
 const apiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 60,
+  max: 120,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -96,7 +113,7 @@ const apiLimiter = rateLimit({
 
 const sessionLimiter = rateLimit({
   windowMs: 1 * 60 * 1000,
-  max: 10,
+  max: 20,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -108,27 +125,9 @@ const sessionLimiter = rateLimit({
   },
 });
 
-const authSignInLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 5,
-  skipSuccessfulRequests: true,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      error: {
-        code: "RATE_LIMITED",
-        message: "Too many sign-in attempts, please try again later",
-        requestId: req.headers["x-request-id"],
-      },
-    });
-  },
-});
-
 const authSignUpLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 5,
+  max: 20,
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
@@ -144,7 +143,6 @@ const authSignUpLimiter = rateLimit({
 });
 
 // ─── Better Auth routes ─────────────────────────────────────────
-app.use("/api/auth/sign-in/email", authSignInLimiter);
 app.use("/api/auth/sign-up/email", authSignUpLimiter);
 app.use("/api/auth", authApiSecurity);
 app.all("/api/auth/*splat", toNodeHandler(auth));

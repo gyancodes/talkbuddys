@@ -43,6 +43,13 @@
       "when": 1778775451924,
       "tag": "0005_friendly_cannonball",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1779121800000,
+      "tag": "0006_complete_schema_repair",
+      "breakpoints": true
     }
   ]
 }

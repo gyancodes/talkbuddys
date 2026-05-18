@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { BrutalCard, BrutalButton } from "@/components/ui/brutal-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Heart, ArrowLeft, Loader2 } from "lucide-react";
+import { Heart, ArrowLeft, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { signIn, signUp, useSession } from "@/lib/auth";
 
@@ -19,7 +19,21 @@ export default function AuthPage({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isCompanion, setIsCompanion] = useState(false);
+  const [passwordTouched, setPasswordTouched] = useState(false);
   const { data: session, isPending: isSessionLoading } = useSession();
+
+  const passwordRules = useMemo(() => [
+    { key: "length", label: "At least 10 characters", test: (p: string) => p.length >= 10 },
+    { key: "uppercase", label: "At least 1 uppercase letter", test: (p: string) => /[A-Z]/.test(p) },
+    { key: "lowercase", label: "At least 1 lowercase letter", test: (p: string) => /[a-z]/.test(p) },
+    { key: "number", label: "At least 1 number", test: (p: string) => /[0-9]/.test(p) },
+    { key: "symbol", label: "At least 1 symbol", test: (p: string) => /[\W_]/.test(p) },
+  ], []);
+
+  const allRulesMet = useMemo(() =>
+    passwordRules.every((r) => r.test(password)),
+    [password, passwordRules],
+  );
 
   // Auto-redirect if already logged in
   useEffect(() => {
@@ -38,6 +52,15 @@ export default function AuthPage({
 
     try {
       if (mode === "signup") {
+        if (!allRulesMet) {
+          toast({
+            title: "Weak password",
+            description: "Please meet all password requirements before signing up.",
+            variant: "destructive",
+          });
+          setIsLoading(false);
+          return;
+        }
         const { error } = await signUp.email({
           name,
           email,
@@ -205,8 +228,28 @@ export default function AuthPage({
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    onFocus={() => setPasswordTouched(true)}
                     className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
                   />
+                  {mode === "signup" && passwordTouched && (
+                    <div className="mt-3 space-y-1.5">
+                      {passwordRules.map((rule) => {
+                        const met = rule.test(password);
+                        return (
+                          <div key={rule.key} className="flex items-center gap-2 text-sm">
+                            {met ? (
+                              <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                            ) : (
+                              <XCircle className="w-4 h-4 text-red-400 shrink-0" />
+                            )}
+                            <span className={met ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}>
+                              {rule.label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {mode === "signup" && (

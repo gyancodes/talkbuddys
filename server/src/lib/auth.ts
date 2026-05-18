@@ -31,7 +31,7 @@ export const auth = betterAuth({
   // ─── Email + Password auth ─────────────────────────────────
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 8,
+    minPasswordLength: 10,
     maxPasswordLength: 128,
     // Prevent timing attacks on email enumeration
     autoSignIn: false,
@@ -72,9 +72,9 @@ export const auth = betterAuth({
 
   // ─── Rate limiting (built-in) ──────────────────────────────
   rateLimit: {
-    enabled: true,
-    window: 60, // 60 second window
-    max: 10, // max 10 auth requests per window per IP
+    enabled: false,
+    window: 60,
+    max: 100,
   },
 
   // ─── Account security ─────────────────────────────────────
