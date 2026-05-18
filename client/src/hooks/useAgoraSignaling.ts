@@ -426,7 +426,6 @@ export function useAgoraSignaling(
         sessionId: invitation.channelName,
         callerId: userId,
         callerName: displayName || "User",
-        callerAvatar: avatar,
         callType: invitation.callType,
       };
       return sendRtmMessage(calleeId, msg);

@@ -282,8 +282,8 @@ export default function CompanionDashboard() {
         // Fetch real session history from API
         try {
           const historyRes = await api.sessions.getHistory(20, 0);
-          if (historyRes.success && historyRes.data) {
-            const history: SessionHistory[] = historyRes.data.sessions.map(
+          if (historyRes && historyRes.sessions) {
+            const history: SessionHistory[] = historyRes.sessions.map(
               (s: any) => ({
                 id: s.id,
                 otherUserName: s.otherUserName,
