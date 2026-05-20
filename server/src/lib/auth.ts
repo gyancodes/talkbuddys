@@ -90,7 +90,11 @@ export const auth = betterAuth({
       create: {
         before: async (user) => {
           const requestedRole = (user as any).role;
-          if (requestedRole === "user" || requestedRole === "companion") {
+          if (
+            requestedRole === "user" ||
+            requestedRole === "companion" ||
+            requestedRole === "admin"
+          ) {
             return { data: user };
           }
 

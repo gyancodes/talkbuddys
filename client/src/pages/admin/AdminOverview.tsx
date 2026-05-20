@@ -16,17 +16,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-} from "recharts";
 
 interface KeyMetrics {
   totalUsers: number;
@@ -41,8 +30,8 @@ interface KeyMetrics {
 
 export default function AdminOverview() {
   const [metrics, setMetrics] = useState<KeyMetrics | null>(null);
-  const [userGrowth, setUserGrowth] = useState<any[]>([]);
-  const [revenueData, setRevenueData] = useState<any[]>([]);
+  const [registrations, setRegistrations] = useState(0);
+  const [revenueTotal, setRevenueTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -54,8 +43,15 @@ export default function AdminOverview() {
           api.admin.analytics.getRevenue(14),
         ]);
         setMetrics(metricsData);
-        setUserGrowth(growthData);
-        setRevenueData(revData.revenueOverTime || []);
+        setRegistrations(
+          growthData.reduce((sum: number, d: any) => sum + (d.count || 0), 0),
+        );
+        setRevenueTotal(
+          (revData.revenueOverTime || []).reduce(
+            (sum: number, d: any) => sum + (d.revenue || 0),
+            0,
+          ),
+        );
       } catch (error) {
         console.error("Failed to fetch admin overview data:", error);
       } finally {
@@ -155,85 +151,35 @@ export default function AdminOverview() {
         ))}
       </div>
 
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* User Growth Chart */}
+      {/* Stats Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         <Card className="border-zinc-200 dark:border-zinc-800">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-blue-600" />
-              User Registrations (14 days)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[250px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={userGrowth}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-zinc-200 dark:stroke-zinc-800" />
-                  <XAxis
-                    dataKey="period"
-                    tick={{ fontSize: 11 }}
-                    className="text-zinc-500"
-                    tickFormatter={(v) => v?.slice(-5) || v}
-                  />
-                  <YAxis tick={{ fontSize: 11 }} className="text-zinc-500" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--color-zinc-900, #18181b)",
-                      border: "1px solid var(--color-zinc-700, #3f3f46)",
-                      borderRadius: "8px",
-                      color: "#fff",
-                      fontSize: "12px",
-                    }}
-                    formatter={(value: unknown) => [`₹${Number(value ?? 0).toLocaleString()}`, "Revenue"] as any}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="count"
-                    stroke="#3b82f6"
-                    fill="#3b82f6"
-                    fillOpacity={0.1}
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+                Registrations (14 days)
+              </span>
+              <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/30">
+                <TrendingUp className="w-4 h-4 text-blue-600" />
+              </div>
+            </div>
+            <div className="text-3xl font-bold">
+              {registrations.toLocaleString()}
             </div>
           </CardContent>
         </Card>
-
-        {/* Revenue Chart */}
         <Card className="border-zinc-200 dark:border-zinc-800">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-amber-600" />
-              Revenue (14 days)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[250px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={revenueData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-zinc-200 dark:stroke-zinc-800" />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 11 }}
-                    className="text-zinc-500"
-                    tickFormatter={(v) => v?.slice(-5) || v}
-                  />
-                  <YAxis tick={{ fontSize: 11 }} className="text-zinc-500" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--color-zinc-900, #18181b)",
-                      border: "1px solid var(--color-zinc-700, #3f3f46)",
-                      borderRadius: "8px",
-                      color: "#fff",
-                      fontSize: "12px",
-                    }}
-                    formatter={(value: unknown) => [`₹${Number(value ?? 0).toLocaleString()}`, "Revenue"] as any}
-                  />
-                  <Bar dataKey="revenue" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+                Revenue (14 days)
+              </span>
+              <div className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/30">
+                <DollarSign className="w-4 h-4 text-amber-600" />
+              </div>
+            </div>
+            <div className="text-3xl font-bold">
+              ₹{revenueTotal.toLocaleString()}
             </div>
           </CardContent>
         </Card>
