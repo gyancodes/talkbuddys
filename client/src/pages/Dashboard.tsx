@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,7 @@ import {
   Loader2,
   ShieldCheck,
   Search,
+  Star,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,13 @@ import {
 } from "@/components/call";
 import type { Companion } from "@/components/call";
 import { TransactionHistory } from "@/components/TransactionHistory";
+import { ReviewWidget } from "@/components/review/ReviewWidget";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { billingWs } from "@/lib/socket";
 import { getDisplayedRate } from "@/lib/callRates";
 import {
@@ -135,6 +143,11 @@ export default function Dashboard() {
   const [callingSessionId, setCallingSessionId] = useState<string | null>(null);
   const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
   const [activeCall, setActiveCall] = useState<ActiveCallInfo | null>(null);
+  const [pendingReview, setPendingReview] = useState<{
+    targetId: string;
+    targetName: string;
+    sessionId: string;
+  } | null>(null);
 
   // Agora
   const agora = useAgora();
@@ -275,6 +288,31 @@ export default function Dashboard() {
       );
     },
   });
+
+  // Agora RTC network-drop grace timer (10s)
+  const NETWORK_DROP_GRACE_MS = 10_000;
+  useEffect(() => {
+    if (agora.connectionState === "CONNECTED") return;
+
+    if (agora.connectionState === "RECONNECTING" || agora.connectionState === "DISCONNECTED") {
+      const timer = setTimeout(() => {
+        if (!activeCall) return;
+        api.sessions.end(activeCall.sessionId).catch(() => {});
+        signaling.sendCallEnded(activeCall.remoteUserId, activeCall.sessionId).catch(() => {});
+        agora.leaveChannel();
+        setActiveCall(null);
+        setCallingCompanion(null);
+        setCallingSessionId(null);
+        toast({
+          title: "Call Ended",
+          description: "Network connection lost. The call has been ended.",
+          variant: "destructive",
+        });
+        api.wallet.getSummary().then(setWalletSummary).catch(() => {});
+      }, NETWORK_DROP_GRACE_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [agora.connectionState, activeCall, signaling, toast]);
 
   // ─── Auth redirect ──────────────────────────────────────────
   useEffect(() => {
@@ -615,10 +653,14 @@ export default function Dashboard() {
     if (activeCall) {
       try {
         await api.sessions.end(activeCall.sessionId);
-        // Notify the other party via RTM so their call UI closes instantly
         if (activeCall.remoteUserId) {
           await signaling.sendCallEnded(activeCall.remoteUserId, activeCall.sessionId);
         }
+        setPendingReview({
+          targetId: activeCall.remoteUserId,
+          targetName: activeCall.remoteName,
+          sessionId: activeCall.sessionId,
+        });
       } catch {
         // ignore
       }
@@ -729,6 +771,29 @@ export default function Dashboard() {
         onAccept={handleAcceptIncoming}
         onDecline={handleDeclineIncoming}
       />
+
+      {/* Post-call Review Dialog */}
+      <Dialog
+        open={!!pendingReview}
+        onOpenChange={(open) => { if (!open) setPendingReview(null); }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Star className="w-5 h-5 text-amber-400 fill-current" />
+              Rate Your Call
+            </DialogTitle>
+          </DialogHeader>
+          {pendingReview && (
+            <ReviewWidget
+              targetId={pendingReview.targetId}
+              targetName={pendingReview.targetName}
+              callSessionId={pendingReview.sessionId}
+              onComplete={() => setPendingReview(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Main Dashboard Layout */}
       <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">

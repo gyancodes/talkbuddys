@@ -73,6 +73,45 @@ export interface VerifyWalletPaymentResponse {
   alreadyProcessed: boolean;
 }
 
+export interface PayoutRecord {
+  id: string;
+  companionId: string;
+  amount: number;
+  status: "pending" | "processed" | "rejected";
+  paymentMethod: string | null;
+  paymentDetails: Record<string, unknown> | null;
+  processedBy: string | null;
+  processedAt: string | null;
+  referenceId: string | null;
+  createdAt: string;
+}
+
+export interface PaginatedWithdrawals {
+  withdrawals: PayoutRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
+export interface Review {
+  id: string;
+  callSessionId: string | null;
+  reviewerId: string;
+  targetId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface PaginatedReviews {
+  reviews: Review[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -226,6 +265,71 @@ export const api = {
          const data = await res.json().catch(() => ({}));
          throw new Error(apiErrorMessage(data, "Withdrawal failed"));
       }
+      return unwrapApiData(await res.json());
+    },
+  },
+  withdrawals: {
+    getHistory: async (
+      filters?: { limit?: number; offset?: number },
+    ): Promise<PaginatedWithdrawals> => {
+      const params = new URLSearchParams();
+      if (filters?.limit) params.append("limit", String(filters.limit));
+      if (filters?.offset) params.append("offset", String(filters.offset));
+      const qs = params.toString();
+      const res = await fetch(
+        `${API_BASE}/api/wallet/withdrawals${qs ? `?${qs}` : ""}`,
+        { credentials: "include" },
+      );
+      if (!res.ok) throw new Error("Failed to fetch withdrawal history");
+      return unwrapApiData(await res.json());
+    },
+  },
+  reviews: {
+    create: async (
+      targetId: string,
+      rating: number,
+      comment?: string,
+      callSessionId?: string,
+    ): Promise<Review> => {
+      const res = await fetch(`${API_BASE}/api/reviews`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ targetId, rating, comment, callSessionId }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.message || "Failed to create review");
+      }
+      return unwrapApiData(await res.json());
+    },
+    getForTarget: async (
+      targetId: string,
+      filters?: { limit?: number; offset?: number },
+    ): Promise<PaginatedReviews> => {
+      const params = new URLSearchParams();
+      if (filters?.limit) params.append("limit", String(filters.limit));
+      if (filters?.offset) params.append("offset", String(filters.offset));
+      const qs = params.toString();
+      const res = await fetch(
+        `${API_BASE}/api/reviews/${targetId}${qs ? `?${qs}` : ""}`,
+      );
+      if (!res.ok) throw new Error("Failed to fetch reviews");
+      return unwrapApiData(await res.json());
+    },
+    getByUser: async (
+      userId: string,
+      filters?: { limit?: number; offset?: number },
+    ): Promise<PaginatedReviews> => {
+      const params = new URLSearchParams();
+      if (filters?.limit) params.append("limit", String(filters.limit));
+      if (filters?.offset) params.append("offset", String(filters.offset));
+      const qs = params.toString();
+      const res = await fetch(
+        `${API_BASE}/api/reviews/user/${userId}${qs ? `?${qs}` : ""}`,
+        { credentials: "include" },
+      );
+      if (!res.ok) throw new Error("Failed to fetch user reviews");
       return unwrapApiData(await res.json());
     },
   },
@@ -384,6 +488,40 @@ export const api = {
       return json.data;
     },
   },
+  push: {
+    subscribe: async (
+      platform: "android" | "web" | "ios",
+      token: string,
+      webPushKeys?: { p256dh: string; auth: string },
+      deviceInfo?: Record<string, unknown>,
+    ) => {
+      const res = await fetch(`${API_BASE}/api/push/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ platform, token, webPushKeys, deviceInfo }),
+      });
+      if (!res.ok) throw new Error("Failed to subscribe push");
+      return (await res.json()).success;
+    },
+    unsubscribe: async (token: string) => {
+      const res = await fetch(`${API_BASE}/api/push/unsubscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ token }),
+      });
+      if (!res.ok) throw new Error("Failed to unsubscribe push");
+      return (await res.json()).success;
+    },
+    getSubscriptions: async () => {
+      const res = await fetch(`${API_BASE}/api/push/subscriptions`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to get push subscriptions");
+      return (await res.json()).data;
+    },
+  },
   admin: {
     // ─── Users ────────────────────────────────────────────
     users: {
@@ -471,6 +609,15 @@ export const api = {
         if (!res.ok) throw new Error("Failed to fetch companion metrics");
         return unwrapApiData(await res.json());
       },
+      getPayouts: async (id: string, limit?: number, offset?: number) => {
+        const params = new URLSearchParams();
+        if (limit) params.append("limit", String(limit));
+        if (offset) params.append("offset", String(offset));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/companions/${id}/payouts${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch companion payouts");
+        return unwrapApiData(await res.json());
+      },
     },
 
     // ─── Revenue ──────────────────────────────────────────
@@ -518,6 +665,24 @@ export const api = {
         if (!res.ok) throw new Error("Failed to process payout");
         return unwrapApiData(await res.json());
       },
+      complete: async (id: string, referenceId?: string) => {
+        const res = await fetch(`/api/admin/payouts/${id}/complete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ referenceId }),
+        });
+        if (!res.ok) throw new Error("Failed to complete payout");
+        return unwrapApiData(await res.json());
+      },
+      reject: async (id: string, reason?: string) => {
+        const res = await fetch(`/api/admin/payouts/${id}/reject`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason }),
+        });
+        if (!res.ok) throw new Error("Failed to reject payout");
+        return unwrapApiData(await res.json());
+      },
     },
 
     // ─── Verification ─────────────────────────────────────
@@ -561,17 +726,6 @@ export const api = {
       getMetrics: async () => {
         const res = await fetch("/api/admin/analytics/metrics");
         if (!res.ok) throw new Error("Failed to fetch metrics");
-        return unwrapApiData(await res.json());
-      },
-      getUserGrowth: async (period?: string, days?: number) => {
-        const params = new URLSearchParams();
-        if (period) params.append("period", period);
-        if (days) params.append("days", String(days));
-        const qs = params.toString();
-        const res = await fetch(
-          `/api/admin/analytics/user-growth${qs ? `?${qs}` : ""}`,
-        );
-        if (!res.ok) throw new Error("Failed to fetch user growth");
         return unwrapApiData(await res.json());
       },
       getSessions: async (days?: number) => {
@@ -643,6 +797,26 @@ export const api = {
         if (!res.ok) throw new Error("Failed to fetch uptime");
         return unwrapApiData(await res.json());
       },
+      getPerRoute: async () => {
+        const res = await fetch("/api/admin/monitoring/per-route");
+        if (!res.ok) throw new Error("Failed to fetch per-route metrics");
+        return unwrapApiData(await res.json());
+      },
+      getCallMetrics: async () => {
+        const res = await fetch("/api/admin/monitoring/call-metrics");
+        if (!res.ok) throw new Error("Failed to fetch call metrics");
+        return unwrapApiData(await res.json());
+      },
+      getAlerts: async () => {
+        const res = await fetch("/api/admin/monitoring/alerts");
+        if (!res.ok) throw new Error("Failed to fetch alerts");
+        return unwrapApiData(await res.json());
+      },
+      getCombined: async () => {
+        const res = await fetch("/api/admin/monitoring/combined");
+        if (!res.ok) throw new Error("Failed to fetch monitoring data");
+        return unwrapApiData(await res.json());
+      },
     },
 
     // ─── Settings ─────────────────────────────────────────
@@ -689,6 +863,25 @@ export const api = {
     },
 
     // ─── Audit Logs ───────────────────────────────────────
+    sendPush: async (payload: {
+      userId?: string;
+      role?: "user" | "companion" | "admin";
+      broadcast?: boolean;
+      type: string;
+      title: string;
+      body: string;
+      data?: Record<string, string>;
+      imageUrl?: string;
+    }) => {
+      const res = await fetch(`/api/push/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Failed to send push notification");
+      return (await res.json()).success;
+    },
     auditLogs: {
       list: async (limit?: number, offset?: number) => {
         const params = new URLSearchParams();

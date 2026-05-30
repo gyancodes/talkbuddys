@@ -9,10 +9,10 @@ import {
   UserCheck,
   DollarSign,
   ShieldCheck,
-  BarChart3,
   Activity,
   Settings,
   LogOut,
+  Wallet,
   Menu,
   X,
   ChevronRight,
@@ -33,8 +33,8 @@ const navItems = [
   { path: `${base}/companions`, label: "Companions", icon: UserCheck },
   { path: `${base}/revenue`, label: "Revenue", icon: DollarSign },
   { path: `${base}/verification`, label: "Verification", icon: ShieldCheck },
-  { path: `${base}/analytics`, label: "Analytics", icon: BarChart3 },
   { path: `${base}/monitoring`, label: "Monitoring", icon: Activity },
+  { path: `${base}/payouts`, label: "Payouts", icon: Wallet },
   { path: `${base}/settings`, label: "Settings", icon: Settings },
 ];
 

@@ -13,17 +13,36 @@ import {
   Calendar,
   Phone,
   Star,
+  Wallet,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+const payoutStatusStyles: Record<string, string> = {
+  pending: "bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400",
+  processing: "bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400",
+  completed: "bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400",
+  failed: "bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-400",
+};
+
+function PayoutStatusBadge({ status }: { status: string }) {
+  return (
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${payoutStatusStyles[status] || payoutStatusStyles.pending}`}>
+      {status}
+    </span>
+  );
+}
+
 export default function UserDetail({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [payouts, setPayouts] = useState<any[]>([]);
+  const [payoutsLoading, setPayoutsLoading] = useState(false);
+  const isCompanion = user?.role === "companion";
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -38,6 +57,23 @@ export default function UserDetail({ userId }: { userId: string }) {
     };
     fetchUser();
   }, [userId, toast]);
+
+  useEffect(() => {
+    if (isCompanion) {
+      const fetchPayouts = async () => {
+        setPayoutsLoading(true);
+        try {
+          const result = await api.admin.companions.getPayouts(userId);
+          setPayouts(result.payouts || []);
+        } catch {
+          // payouts are optional
+        } finally {
+          setPayoutsLoading(false);
+        }
+      };
+      fetchPayouts();
+    }
+  }, [isCompanion, userId]);
 
   if (loading) {
     return (
@@ -80,6 +116,9 @@ export default function UserDetail({ userId }: { userId: string }) {
                 {user.country && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {user.city ? `${user.city}, ` : ""}{user.country}</span>}
                 <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> Joined {new Date(user.createdAt).toLocaleDateString()}</span>
                 {user.rating > 0 && <span className="flex items-center gap-1"><Star className="w-3.5 h-3.5 text-amber-500" /> {user.rating?.toFixed(1)} ({user.reviewCount} reviews)</span>}
+                {isCompanion && user.earningsTotal > 0 && (
+                  <span className="flex items-center gap-1"><Wallet className="w-3.5 h-3.5" /> Earned: ₹{user.earningsTotal?.toLocaleString()} (₹{user.earningsPending || 0} pending)</span>
+                )}
               </div>
               {user.bio && <p className="text-sm text-zinc-600 dark:text-zinc-300 mt-2">{user.bio}</p>}
             </div>
@@ -119,6 +158,9 @@ export default function UserDetail({ userId }: { userId: string }) {
         <TabsList>
           <TabsTrigger value="sessions">Sessions ({user.sessions?.length || 0})</TabsTrigger>
           <TabsTrigger value="transactions">Transactions ({user.transactions?.length || 0})</TabsTrigger>
+          {isCompanion && (
+            <TabsTrigger value="payouts">Payouts ({payouts.length || 0})</TabsTrigger>
+          )}
           <TabsTrigger value="activity">Activity Log ({user.activity?.length || 0})</TabsTrigger>
         </TabsList>
 
@@ -185,6 +227,46 @@ export default function UserDetail({ userId }: { userId: string }) {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {isCompanion && (
+          <TabsContent value="payouts" className="mt-4">
+            <Card className="border-zinc-200 dark:border-zinc-800">
+              <CardContent className="p-0">
+                {payoutsLoading ? (
+                  <div className="flex items-center justify-center py-10">
+                    <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
+                  </div>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">
+                        <th className="text-left px-4 py-3 font-medium text-zinc-500">Amount</th>
+                        <th className="text-left px-4 py-3 font-medium text-zinc-500">Method</th>
+                        <th className="text-left px-4 py-3 font-medium text-zinc-500">Status</th>
+                        <th className="text-left px-4 py-3 font-medium text-zinc-500">Date</th>
+                        <th className="text-left px-4 py-3 font-medium text-zinc-500">Reference</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {payouts.map((p: any) => (
+                        <tr key={p.id} className="border-b border-zinc-100 dark:border-zinc-800/50">
+                          <td className="px-4 py-3 font-medium">₹{p.amount?.toLocaleString()}</td>
+                          <td className="px-4 py-3 text-xs">{p.paymentMethod === "upi" ? "UPI" : "Bank Transfer"}</td>
+                          <td className="px-4 py-3"><PayoutStatusBadge status={p.status} /></td>
+                          <td className="px-4 py-3 text-zinc-500 text-xs">{new Date(p.createdAt).toLocaleString()}</td>
+                          <td className="px-4 py-3 text-xs text-zinc-400">{p.referenceId || "—"}</td>
+                        </tr>
+                      ))}
+                      {payouts.length === 0 && (
+                        <tr><td colSpan={5} className="text-center py-8 text-zinc-400">No payout requests found.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
 
         <TabsContent value="activity" className="mt-4">
           <Card className="border-zinc-200 dark:border-zinc-800">

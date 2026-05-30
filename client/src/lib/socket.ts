@@ -94,6 +94,12 @@ export class BillingWebSocket {
     }
   }
 
+  send(data: any) {
+    if (this.socket?.readyState === WebSocket.OPEN) {
+      this.socket.send(JSON.stringify(data));
+    }
+  }
+
   disconnect() {
     this.manualClose = true;
     if (this.socket) {
@@ -122,3 +128,23 @@ const getWsUrl = () => {
 };
 
 export const billingWs = new BillingWebSocket(getWsUrl());
+
+/**
+ * Subscribe to real-time admin monitoring updates via WebSocket.
+ * Returns an unsubscribe function.
+ */
+export function subscribeAdminMonitoring(
+  onUpdate: (data: any) => void,
+): () => void {
+  billingWs.connect();
+  billingWs.on("adminMonitoringUpdate", onUpdate);
+  // Tell the server we want monitoring updates
+  const trySubscribe = () => billingWs.send({ type: "subscribeMonitoring" });
+  billingWs.on("connect", trySubscribe);
+  trySubscribe();
+  return () => {
+    billingWs.send({ type: "unsubscribeMonitoring" });
+    billingWs.off("connect", trySubscribe);
+    billingWs.off("adminMonitoringUpdate", onUpdate);
+  };
+}

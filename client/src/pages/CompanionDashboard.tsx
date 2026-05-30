@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useSession, signOut } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import type { UserProfile } from "@/lib/api";
+import type { UserProfile, PayoutRecord } from "@/lib/api";
 import { useAgora } from "@/hooks/useAgora";
 import {
   useAgoraSignaling,
@@ -33,6 +33,9 @@ import {
   TimerOff,
   ArrowDownLeft,
   ArrowUpRight,
+  Banknote,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -227,6 +230,30 @@ export default function CompanionDashboard() {
       });
     },
   });
+
+  // ─── Agora RTC network-drop grace timer (10s) ────────────────
+  const NETWORK_DROP_GRACE_MS = 10_000;
+  useEffect(() => {
+    if (agora.connectionState === "CONNECTED") return;
+
+    if (agora.connectionState === "RECONNECTING" || agora.connectionState === "DISCONNECTED") {
+      const timer = setTimeout(() => {
+        if (!activeCall) return;
+        api.sessions.end(activeCall.sessionId).catch(() => {});
+        if (activeCall.remoteUserId) {
+          signaling.sendCallEnded(activeCall.remoteUserId, activeCall.sessionId).catch(() => {});
+        }
+        agora.leaveChannel();
+        setActiveCall(null);
+        toast({
+          title: "Call Ended",
+          description: "Network connection lost. The call has been ended.",
+          variant: "destructive",
+        });
+      }, NETWORK_DROP_GRACE_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [agora.connectionState, activeCall, signaling, toast]);
 
   // ─── Auth redirect ──────────────────────────────────────────
   useEffect(() => {
@@ -751,6 +778,25 @@ function DashboardTab({
   earningsPending: number;
   onWithdrawSuccess: (amount: number) => void;
 }) {
+  const [withdrawals, setWithdrawals] = useState<PayoutRecord[]>([]);
+  const [showWithdrawHistory, setShowWithdrawHistory] = useState(false);
+  const [isLoadingWithdrawals, setIsLoadingWithdrawals] = useState(false);
+
+  useEffect(() => {
+    const fetchWithdrawals = async () => {
+      setIsLoadingWithdrawals(true);
+      try {
+        const result = await api.withdrawals.getHistory({ limit: 20 });
+        setWithdrawals(result.withdrawals);
+      } catch {
+        // ignore
+      } finally {
+        setIsLoadingWithdrawals(false);
+      }
+    };
+    fetchWithdrawals();
+  }, []);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       {/* Header & Status */}
@@ -1001,6 +1047,76 @@ function DashboardTab({
           </div>
         )}
       </div>
+
+      {/* Withdrawal History */}
+      <div className="bg-white dark:bg-white/5 rounded-3xl border border-slate-100 dark:border-white/5 p-6 md:p-8">
+        <button
+          onClick={() => setShowWithdrawHistory(!showWithdrawHistory)}
+          className="flex items-center justify-between w-full text-left"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
+              <Banknote className="w-5 h-5 text-white" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              Withdrawal History
+            </h3>
+          </div>
+          {showWithdrawHistory ? (
+            <ChevronUp className="w-5 h-5 text-slate-400" />
+          ) : (
+            <ChevronDown className="w-5 h-5 text-slate-400" />
+          )}
+        </button>
+
+        {showWithdrawHistory && (
+          <div className="mt-6">
+            {isLoadingWithdrawals ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+              </div>
+            ) : withdrawals.length === 0 ? (
+              <div className="flex flex-col items-center justify-center p-8 text-center border-2 border-dashed border-slate-100 dark:border-white/5 rounded-2xl">
+                <Banknote className="w-6 h-6 text-slate-400 mb-2" />
+                <h4 className="font-semibold text-slate-900 dark:text-white">No withdrawals yet</h4>
+                <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                  Your payout requests will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {withdrawals.map((w) => (
+                  <div
+                    key={w.id}
+                    className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-white/5"
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-900 dark:text-white">
+                        {w.amount} coins
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {new Date(w.createdAt).toLocaleDateString()} · {w.paymentMethod || "N/A"}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                        w.status === "processed"
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                          : w.status === "rejected"
+                            ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                            : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
+                      )}
+                    >
+                      {w.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1109,7 +1225,51 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
   const { toast } = useToast();
   const [amount, setAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("bank_transfer");
-  const [paymentDetails, setPaymentDetails] = useState("");
+
+  // Bank transfer fields
+  const [accountHolderName, setAccountHolderName] = useState("");
+  const [bankName, setBankName] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [ifscCode, setIfscCode] = useState("");
+
+  // UPI fields
+  const [upiId, setUpiId] = useState("");
+
+  const resetForm = () => {
+    setAmount("");
+    setAccountHolderName("");
+    setBankName("");
+    setAccountNumber("");
+    setIfscCode("");
+    setUpiId("");
+  };
+
+  const buildPaymentDetails = (): Record<string, string> => {
+    if (paymentMethod === "upi") {
+      return { upiId: upiId.trim() };
+    }
+    return {
+      accountHolderName: accountHolderName.trim(),
+      bankName: bankName.trim(),
+      accountNumber: accountNumber.trim(),
+      ifscCode: ifscCode.trim(),
+    };
+  };
+
+  const validatePaymentDetails = (): string | null => {
+    if (paymentMethod === "upi") {
+      if (!upiId.trim()) return "Please enter your UPI ID";
+      if (!upiId.includes("@")) return "Please enter a valid UPI ID (e.g. name@bank)";
+      return null;
+    }
+    if (!accountHolderName.trim()) return "Please enter the account holder name";
+    if (!bankName.trim()) return "Please enter the bank name";
+    if (!accountNumber.trim()) return "Please enter the account number";
+    if (accountNumber.trim().length < 9) return "Account number seems too short";
+    if (!ifscCode.trim()) return "Please enter the IFSC code";
+    if (ifscCode.trim().length < 11) return "IFSC code should be 11 characters";
+    return null;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1126,13 +1286,15 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
       return;
     }
 
-    if (!paymentDetails.trim()) {
-      toast({ title: "Error", description: "Please enter your payment details.", variant: "destructive" });
+    const detailsError = validatePaymentDetails();
+    if (detailsError) {
+      toast({ title: "Error", description: detailsError, variant: "destructive" });
       return;
     }
 
     setIsSubmitting(true);
     try {
+      const paymentDetails = buildPaymentDetails();
       await api.wallet.withdraw(withdrawAmount, paymentMethod, paymentDetails);
       toast({
         title: "Withdrawal Requested",
@@ -1140,8 +1302,7 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
       });
       onSuccess(withdrawAmount);
       setIsOpen(false);
-      setAmount("");
-      setPaymentDetails("");
+      resetForm();
       onChange();
     } catch (error: any) {
       toast({
@@ -1155,13 +1316,13 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={(open) => { setIsOpen(open); if (!open) resetForm(); }}>
       <DialogTrigger asChild>
         <Button variant="default" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full px-6" disabled={earningsPending <= 0}>
           Withdraw
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Withdraw Earnings</DialogTitle>
           <DialogDescription>
@@ -1174,6 +1335,7 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
             <Label>Available to Withdraw</Label>
             <div className="text-2xl font-bold text-emerald-600">{earningsPending} coins</div>
           </div>
+
           <div className="space-y-2">
             <Label htmlFor="amount">Amount (Coins)</Label>
             <Input
@@ -1187,6 +1349,7 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
               disabled={isSubmitting}
             />
           </div>
+
           <div className="space-y-2">
             <Label htmlFor="paymentMethod">Payment Method</Label>
             <Select value={paymentMethod} onValueChange={setPaymentMethod} disabled={isSubmitting}>
@@ -1199,32 +1362,43 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="paymentDetails">Account Details</Label>
-            <Textarea
-              id="paymentDetails"
-              placeholder={paymentMethod === "upi" ? "Enter your UPI ID" : "Enter Bank Name, Account Number, and IFSC Code"}
-              value={paymentDetails}
-              onChange={(e) => setPaymentDetails(e.target.value)}
-              disabled={isSubmitting}
-              rows={3}
-            />
-          </div>
+
+          {paymentMethod === "bank_transfer" ? (
+            <div className="space-y-3 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50">
+              <p className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Bank Account Details</p>
+              <div className="space-y-2">
+                <Label htmlFor="accHolderName">Account Holder Name</Label>
+                <Input id="accHolderName" placeholder="e.g. John Doe" value={accountHolderName} onChange={(e) => setAccountHolderName(e.target.value)} disabled={isSubmitting} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="bankName">Bank Name</Label>
+                <Input id="bankName" placeholder="e.g. State Bank of India" value={bankName} onChange={(e) => setBankName(e.target.value)} disabled={isSubmitting} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="accNumber">Account Number</Label>
+                <Input id="accNumber" type="text" inputMode="numeric" placeholder="e.g. 12345678901" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ""))} disabled={isSubmitting} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ifsc">IFSC Code</Label>
+                <Input id="ifsc" placeholder="e.g. SBIN0001234" value={ifscCode} onChange={(e) => setIfscCode(e.target.value.toUpperCase())} disabled={isSubmitting} maxLength={11} />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50">
+              <p className="text-xs font-medium text-zinc-500 uppercase tracking-wider">UPI Details</p>
+              <Label htmlFor="upiId">UPI ID</Label>
+              <Input id="upiId" placeholder="e.g. name@bank" value={upiId} onChange={(e) => setUpiId(e.target.value)} disabled={isSubmitting} />
+              <p className="text-xs text-zinc-400">Enter your UPI ID (e.g. username@bankname)</p>
+            </div>
+          )}
+
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsOpen(false)}
-              disabled={isSubmitting}
-            >
+            <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
               Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting} className="bg-emerald-600 hover:bg-emerald-700 text-white">
               {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Processing...
-                </>
+                <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing...</>
               ) : (
                 "Request Payout"
               )}

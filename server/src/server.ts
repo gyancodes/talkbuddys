@@ -14,12 +14,16 @@ import { eq } from "drizzle-orm";
 import * as schema from "./db/schema.js";
 import { auth } from "./lib/auth.js";
 import { PresenceService } from "./services/PresenceService.js";
+import { MonitoringService } from "./services/MonitoringService.js";
 import { SessionService } from "./services/SessionService.js";
+import { NotificationService } from "./services/NotificationService.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import transactionRoutes from "./routes/transaction.routes.js";
 import companionRoutes from "./routes/companion.routes.js";
 import adminRoutes from "./routes/admin/index.js";
+import pushRoutes from "./routes/pushRoutes.js";
+import reviewRoutes from "./routes/review.routes.js";
 import { requestIdMiddleware } from "./middleware/requestId.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { securityHeaders, headerSizeGuard, userAgentGuard } from "./middleware/security.js";
@@ -119,6 +123,8 @@ app.use("/api/users", apiLimiter, userRoutes);
 app.use("/api/wallet", apiLimiter, transactionRoutes);
 app.use("/api/companions", apiLimiter, companionRoutes);
 app.use("/api/admin", apiLimiter, adminRoutes);
+app.use("/api/push", apiLimiter, pushRoutes);
+app.use("/api/reviews", apiLimiter, reviewRoutes);
 
 // ─── Health check ───────────────────────────────────────────────
 app.get("/api/health", async (_req, res) => {
@@ -146,6 +152,8 @@ const startServer = async () => {
       "Starting server",
     );
 
+    NotificationService.init();
+
     const server = app.listen(config.port, () => {
       const startupMs = Date.now() - startupBootStartedAt;
       logger.info({ port: config.port, startupMs }, "Server listening");
@@ -167,6 +175,66 @@ const startServer = async () => {
     })().catch((error) => {
       logger.error({ error: getErrorMessage(error) }, "Dependency init failed");
     });
+
+    // ─── Network-drop detection: 10s grace period ─────────────
+    const networkDisconnectTimers = new Map<string, NodeJS.Timeout>();
+    const NETWORK_DROP_GRACE_MS = 10_000;
+
+    // ─── Admin monitoring WebSocket push ────────────────────────
+    const adminMonitoringClients = new Map<string, WebSocket>();
+    const monitoringPushInterval = setInterval(async () => {
+      if (adminMonitoringClients.size === 0) return;
+      try {
+        const monitoringData = await MonitoringService.getCombined();
+        const message = JSON.stringify({
+          type: "adminMonitoringUpdate",
+          payload: monitoringData,
+        });
+        for (const [adminId, ws] of adminMonitoringClients) {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(message);
+          } else {
+            adminMonitoringClients.delete(adminId);
+          }
+        }
+      } catch (error) {
+        logger.error({ error }, "Failed to push admin monitoring data");
+      }
+    }, 5000);
+
+    const forceEndDueToNetworkDrop = async (droppedUserId: string, sessionId: string) => {
+      try {
+        const session = await SessionService.getSessionById(sessionId);
+        if (!session || (session.state !== "active" && session.state !== "initiated")) return;
+
+        await SessionService.endSession(sessionId);
+        const otherUserId = session.callerId === droppedUserId ? session.calleeId : session.callerId;
+
+        await PresenceService.notifyCallEnded(sessionId, session.callerId, session.calleeId, "network_drop");
+
+        NotificationService.sendToUser(session.callerId, {
+          type: "call_ended",
+          title: "Call Ended",
+          body: "Call ended due to network disconnection.",
+          data: { sessionId, reason: "network_drop" },
+        }).catch((err) => logger.warn({ err }, "FCM call_ended failed"));
+        NotificationService.sendToUser(session.calleeId, {
+          type: "call_ended",
+          title: "Call Ended",
+          body: "Call ended due to network disconnection.",
+          data: { sessionId, reason: "network_drop" },
+        }).catch((err) => logger.warn({ err }, "FCM call_ended failed"));
+
+        await PresenceService.setUserPresence(session.callerId, "online");
+        await PresenceService.setUserPresence(session.calleeId, "online");
+        PresenceService.broadcastPresenceUpdate(session.callerId, "online");
+        PresenceService.broadcastPresenceUpdate(session.calleeId, "online");
+
+        logger.info({ sessionId, droppedUserId, otherUserId }, "Force-ended session due to network drop");
+      } catch (error) {
+        logger.error({ error, sessionId, droppedUserId }, "Failed to force-end on network drop");
+      }
+    };
 
     wss.on("connection", async (ws: WebSocket, req: IncomingMessage) => {
       let userId: string | null = null;
@@ -211,6 +279,14 @@ const startServer = async () => {
         }
 
         PresenceService.addClient(userId, ws);
+
+        // Cancel any pending network-drop timer (user reconnected within grace period)
+        const pendingTimer = networkDisconnectTimers.get(userId);
+        if (pendingTimer) {
+          clearTimeout(pendingTimer);
+          networkDisconnectTimers.delete(userId);
+          logger.info({ userId }, "Network-drop grace timer cancelled — user reconnected");
+        }
 
         try {
           const [userProfile] = await db
@@ -267,8 +343,31 @@ const startServer = async () => {
               );
               break;
 
+            case "subscribeMonitoring":
+              if (userId) {
+                adminMonitoringClients.set(userId, ws);
+                logger.info({ userId }, "Admin subscribed to monitoring updates");
+                // Send immediate initial data
+                try {
+                  const initialData = await MonitoringService.getCombined();
+                  ws.send(JSON.stringify({
+                    type: "adminMonitoringUpdate",
+                    payload: initialData,
+                  }));
+                } catch (err) {
+                  logger.warn({ err }, "Failed to send initial monitoring data");
+                }
+              }
+              break;
+
+            case "unsubscribeMonitoring":
+              if (userId) {
+                adminMonitoringClients.delete(userId);
+                logger.info({ userId }, "Admin unsubscribed from monitoring updates");
+              }
+              break;
+
             default:
-              // No other client messages expected on the billing WS
               break;
           }
         } catch (error) {
@@ -281,6 +380,26 @@ const startServer = async () => {
         clearInterval(heartbeatInterval);
 
         if (userId) {
+          // Check if user is in an active call — start network-drop grace timer
+          try {
+            const activeSession = await SessionService.getActiveSessionForUser(userId);
+            if (activeSession && activeSession.state === "active") {
+              logger.info({ userId, sessionId: activeSession.id }, "WS closed during active call — starting 10s grace timer");
+
+              const existingTimer = networkDisconnectTimers.get(userId);
+              if (existingTimer) clearTimeout(existingTimer);
+
+              const timer = setTimeout(() => {
+                networkDisconnectTimers.delete(userId);
+                forceEndDueToNetworkDrop(userId, activeSession.id);
+              }, NETWORK_DROP_GRACE_MS);
+
+              networkDisconnectTimers.set(userId, timer);
+            }
+          } catch (err) {
+            logger.warn({ err, userId }, "Failed to check active session on WS close");
+          }
+
           // Broadcast offline status BEFORE removing the client
           // so all connected dashboards update instantly
           PresenceService.broadcastPresenceUpdate(userId, "offline");
@@ -293,6 +412,8 @@ const startServer = async () => {
           }
 
           PresenceService.removeClient(userId);
+          // Remove from admin monitoring subscribers on disconnect
+          adminMonitoringClients.delete(userId);
           logger.info({ userId }, "WS disconnected");
         }
       });
@@ -331,6 +452,14 @@ const startServer = async () => {
       );
 
       clearInterval(cleanupInterval);
+      clearInterval(monitoringPushInterval);
+
+      // Clear all network-drop grace timers
+      for (const [id, timer] of networkDisconnectTimers) {
+        clearTimeout(timer);
+        logger.info({ userId: id }, "Cleared network-drop timer during shutdown");
+      }
+      networkDisconnectTimers.clear();
 
       server.close(async () => {
         logger.info("HTTP server closed");
