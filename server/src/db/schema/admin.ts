@@ -61,6 +61,7 @@ export const payout = pgTable("payout", {
   processedBy: text("processed_by").references(() => user.id),
   processedAt: timestamp("processed_at"),
   referenceId: text("reference_id"),
+  rejectionReason: text("rejection_reason"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

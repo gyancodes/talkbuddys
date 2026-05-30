@@ -10,8 +10,10 @@ import {
   createOrderSchema,
   transactionsQuerySchema,
   type TransactionsQuery,
+  type WithdrawalsQuery,
   verifyPaymentSchema,
   withdrawSchema,
+  withdrawalsQuerySchema,
 } from "../validators/wallet.validators.js";
 import type { GatewayWebhookEvent } from "../types/index.js";
 import type { AuthenticatedRequest } from "../types/express.js";
@@ -282,6 +284,35 @@ router.post(
           code: "WITHDRAWAL_FAILED",
           message: error.message || "Earnings withdrawal failed",
         },
+      });
+    }
+  },
+);
+
+// ─── GET /api/wallet/withdrawals ─────────────────────────────────
+// Returns paginated withdrawal history for the authenticated companion.
+
+router.get(
+  "/withdrawals",
+  authMiddleware,
+  validateRequest({ query: withdrawalsQuerySchema }),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const { limit, offset } = req.query as unknown as WithdrawalsQuery;
+      const result = await WalletService.getWithdrawalHistory(user.id, {
+        limit,
+        offset,
+      });
+      res.json({ success: true, data: result });
+    } catch (error) {
+      logger.error(
+        { error, userId: (req as any).user?.id },
+        "Failed to fetch withdrawal history",
+      );
+      res.status(500).json({
+        success: false,
+        error: { code: "INTERNAL_ERROR", message: "Failed to fetch withdrawal history" },
       });
     }
   },

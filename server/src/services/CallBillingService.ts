@@ -1,6 +1,3 @@
-import { eq, sql } from "drizzle-orm";
-import { db } from "../lib/db.js";
-import { profile } from "../db/schema.js";
 import { WalletService } from "./WalletService.js";
 import { SessionService } from "./SessionService.js";
 import { PresenceService } from "./PresenceService.js";
@@ -54,7 +51,24 @@ export class CallBillingService {
     startTime: Date,
   ): Promise<void> {
     // Stop any existing billing for this session (idempotent)
-    this.stopBilling(sessionId);
+    await this.stopBilling(sessionId);
+
+    // Prevent duplicate active billing for the same caller or callee.
+    // If the user is already in an active billing session, stop it.
+    for (const [existingId, existing] of this.activeBillingSessions) {
+      if (
+        existing.callerId === callerId ||
+        existing.calleeId === callerId ||
+        existing.callerId === calleeId ||
+        existing.calleeId === calleeId
+      ) {
+        logger.warn(
+          { existingId, newSessionId: sessionId, callerId, calleeId },
+          "Duplicate active billing session detected — stopping existing",
+        );
+        await this.stopBillingAndEndCall(existingId, "duplicate_session");
+      }
+    }
 
     // Check if caller has sufficient balance for at least 1 minute
     const walletBalance = await WalletService.getBalance(callerId);
@@ -135,7 +149,7 @@ export class CallBillingService {
         { sessionId, state: session?.state },
         "Session no longer active, stopping interval billing",
       );
-      this.stopBilling(sessionId);
+      await this.stopBilling(sessionId);
       return;
     }
 
@@ -180,23 +194,15 @@ export class CallBillingService {
     }
 
     try {
-      // Deduct coins for this interval (no transaction record — recorded at call end).
+      // Deduct caller coins and credit companion earnings atomically in one DB transaction.
       const debitResult = await WalletService.debitCreditsQuiet(
         billingSession.callerId,
         chargeableCredits,
+        billingSession.calleeId, // passes calleeId so earnings are credited in same transaction
       );
 
       // Update total billed amount
       billingSession.totalBilled += chargeableCredits;
-
-      // Update companion earnings with the actual billed amount.
-      await db
-        .update(profile)
-        .set({
-          earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${chargeableCredits}`,
-          earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${chargeableCredits}`,
-        })
-        .where(eq(profile.userId, billingSession.calleeId));
 
       // Notify caller of balance update via WebSocket
       await PresenceService.notifyUser(billingSession.callerId, {
@@ -264,7 +270,7 @@ export class CallBillingService {
     const calleeId = billingSession?.calleeId;
 
     // Stop billing first (this also records the consolidated transaction)
-    this.stopBilling(sessionId);
+    await this.stopBilling(sessionId);
 
     try {
       // End the session
@@ -295,20 +301,22 @@ export class CallBillingService {
 
   /**
    * Stops billing for a session (when call ends normally).
-   * Records a single consolidated wallet transaction for the entire call.
+   * Records a single consolidated wallet transaction for the entire call (synchronous).
    * Does not end the call - assumes SessionService.endSession was already called.
    */
-  static stopBilling(sessionId: string): void {
+  static async stopBilling(sessionId: string): Promise<void> {
     const billingSession = this.activeBillingSessions.get(sessionId);
-    if (billingSession) {
-      clearInterval(billingSession.intervalId);
+    if (!billingSession) return;
 
-      const totalBilled = billingSession.totalBilled;
-      const durationSeconds = Math.floor(
-        (Date.now() - billingSession.startTime.getTime()) / 1000,
-      );
+    clearInterval(billingSession.intervalId);
 
-      // Store total billed before deleting
+    const totalBilled = billingSession.totalBilled;
+    const durationSeconds = Math.floor(
+      (Date.now() - billingSession.startTime.getTime()) / 1000,
+    );
+
+    // Store in completed maps BEFORE deleting from active (for endSession read)
+    if (totalBilled > 0) {
       this.completedBillingTotals.set(sessionId, totalBilled);
       this.completedBillingMeta.set(sessionId, {
         callerId: billingSession.callerId,
@@ -317,33 +325,53 @@ export class CallBillingService {
         ratePerMinute: billingSession.ratePerMinute,
         startTime: billingSession.startTime,
       });
-      this.activeBillingSessions.delete(sessionId);
+    }
+    this.activeBillingSessions.delete(sessionId);
 
-      // Record consolidated wallet transaction asynchronously
-      if (totalBilled > 0) {
-        WalletService.recordCallCharge(
-          billingSession.callerId,
-          totalBilled,
-          durationSeconds,
-          {
-            sessionId,
-            calleeId: billingSession.calleeId,
-            callType: billingSession.callType,
-            ratePerMinute: billingSession.ratePerMinute,
-          },
-        ).catch((err) => {
+    // Record consolidated wallet transaction synchronously (with retry)
+    if (totalBilled > 0) {
+      const maxRetries = 3;
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          await WalletService.recordCallCharge(
+            billingSession.callerId,
+            totalBilled,
+            durationSeconds,
+            {
+              sessionId,
+              calleeId: billingSession.calleeId,
+              callType: billingSession.callType,
+              ratePerMinute: billingSession.ratePerMinute,
+            },
+          );
+          break; // success
+        } catch (err) {
           logger.error(
-            { err, sessionId, totalBilled },
+            { err, sessionId, totalBilled, attempt },
             "Failed to record consolidated call charge transaction",
           );
-        });
+          if (attempt === maxRetries) {
+            logger.error(
+              { sessionId, totalBilled },
+              "Exhausted retries for consolidated call charge — wallet debited but no transaction record",
+            );
+          } else {
+            await new Promise((r) => setTimeout(r, 200 * attempt));
+          }
+        }
       }
-
-      logger.info(
-        { sessionId, totalBilled, durationSeconds },
-        "Stopped billing for call",
-      );
     }
+
+    // Clean up completed maps after 5 minutes (grace period for getBilledAmount)
+    setTimeout(() => {
+      this.completedBillingTotals.delete(sessionId);
+      this.completedBillingMeta.delete(sessionId);
+    }, 5 * 60_000);
+
+    logger.info(
+      { sessionId, totalBilled, durationSeconds },
+      "Stopped billing for call",
+    );
   }
 
   /**

@@ -208,7 +208,7 @@ export class SessionService {
     const endTime = new Date();
 
     // Stop real-time billing first
-    CallBillingService.stopBilling(sessionId);
+    await CallBillingService.stopBilling(sessionId);
 
     return await db.transaction(async (tx) => {
       // 1. Fetch current session details
@@ -244,6 +244,28 @@ export class SessionService {
       const billedAmount = CallBillingService.getBilledAmount(sessionId);
       if (billedAmount > 0) {
         cost = billedAmount;
+      } else if (existing.state === "active" && duration > 10) {
+        // Session was active but billing state was lost (e.g. server restart).
+        // Calculate cost from duration and debit immediately to prevent coin loss.
+        const minutes = Math.max(1, Math.ceil(duration / 60));
+        cost = minutes * rate;
+        try {
+          await WalletService.debitCreditsQuiet(
+            existing.callerId,
+            cost,
+            existing.calleeId,
+          );
+          logger.info(
+            { sessionId, callerId: existing.callerId, calleeId: existing.calleeId, cost, duration },
+            "Recovered billing for orphaned active session",
+          );
+        } catch (debitErr) {
+          logger.error(
+            { debitErr, sessionId, cost },
+            "Failed to debit wallet for orphaned session — call goes unbilled",
+          );
+          cost = 0;
+        }
       } else {
         // Fallback: calculate from duration (for calls that never became active)
         const minutes = Math.ceil(duration / 60);
@@ -322,10 +344,13 @@ export class SessionService {
    */
   static async timeoutStaleSessions(
     cutoffMs: number = 60000,
+    activeCutoffMs: number = 300_000, // 5 minutes for orphaned active sessions
   ): Promise<Session[]> {
     const cutoff = new Date(Date.now() - cutoffMs);
+    const activeCutoff = new Date(Date.now() - activeCutoffMs);
 
-    const rows = await db
+    // Timeout stale initiated sessions (normal flow: no answer after cutoff)
+    const initiatedRows = await db
       .update(callSession)
       .set({ state: "timeout", endTime: new Date() })
       .where(
@@ -336,7 +361,30 @@ export class SessionService {
       )
       .returning();
 
-    return rows.map(this.mapFromDb);
+    // Timeout orphaned active sessions (e.g. after server restart where billing state was lost)
+    // These sessions have no real-time billing running and need to be cleaned up
+    // so the user can make/receive new calls.
+    const activeRows = await db
+      .update(callSession)
+      .set({ state: "timeout", endTime: new Date() })
+      .where(
+        and(
+          eq(callSession.state, "active"),
+          lt(callSession.startTime, activeCutoff),
+        ),
+      )
+      .returning();
+
+    const allTimedOut = [...initiatedRows, ...activeRows];
+
+    if (activeRows.length > 0) {
+      logger.warn(
+        { count: activeRows.length, cutoff: activeCutoff },
+        "Timed out orphaned active sessions (possible server restart)",
+      );
+    }
+
+    return allTimedOut.map(this.mapFromDb);
   }
 
   /**

@@ -7,7 +7,6 @@ import { logger } from "../../lib/logger.js";
 import { validateRequest } from "../../middleware/validate.js";
 import {
   adminAnalyticsDaysQuerySchema,
-  adminAnalyticsPeriodQuerySchema,
   adminCompanionsQuerySchema,
   adminIdParamSchema,
   adminLeaderboardQuerySchema,
@@ -205,6 +204,20 @@ router.get("/companions/:id/metrics", validateRequest({ params: adminIdParamSche
   }
 });
 
+// GET /api/admin/companions/:id/payouts — Get companion payout history
+router.get("/companions/:id/payouts", validateRequest({ params: adminIdParamSchema, query: adminPaginationQuerySchema }), async (req, res) => {
+  try {
+    const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const limit = req.query.limit ? Number(req.query.limit) : 20;
+    const offset = req.query.offset ? Number(req.query.offset) : 0;
+    const result = await AdminService.getCompanionPayouts(idParam, limit, offset);
+    res.json(result);
+  } catch (error) {
+    logger.error({ error }, "Failed to get companion payouts");
+    res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to get companion payouts" } });
+  }
+});
+
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // REVENUE MANAGEMENT
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -278,7 +291,45 @@ router.post(
   },
 );
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// POST /api/admin/payouts/:id/complete  Complete a payout
+router.post(
+  "/payouts/:id/complete",
+  validateRequest({ params: adminIdParamSchema }),
+  auditAction("payout_complete", "payout"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const referenceId = req.body.referenceId as string | undefined;
+      await AdminService.completePayout(idParam, adminId, referenceId);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error({ error }, "Failed to complete payout");
+      res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to complete payout" } });
+    }
+  },
+);
+
+// POST /api/admin/payouts/:id/reject  Reject a payout
+router.post(
+  "/payouts/:id/reject",
+  validateRequest({ params: adminIdParamSchema }),
+  auditAction("payout_reject", "payout"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const reason = req.body.reason as string | undefined;
+      await AdminService.rejectPayout(idParam, adminId, reason);
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error({ error }, "Failed to reject payout");
+      const status = error.message?.includes("Only pending") ? 400 : 500;
+      res.status(status).json({ success: false, error: { code: status === 400 ? "BAD_REQUEST" : "INTERNAL_ERROR", message: error.message || "Failed to reject payout" } });
+    }
+  },
+);
+
 // VERIFICATION
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
@@ -348,18 +399,6 @@ router.get("/analytics/metrics", async (req, res) => {
 });
 
 // GET /api/admin/analytics/user-growth â€” User registration trends
-router.get("/analytics/user-growth", validateRequest({ query: adminAnalyticsPeriodQuerySchema }), async (req, res) => {
-  try {
-    const period = (req.query.period as "day" | "week" | "month") || "day";
-    const days = req.query.days ? Number(req.query.days) : 30;
-    const growth = await AdminAnalyticsService.getUserGrowth(period, days);
-    res.json(growth);
-  } catch (error) {
-    logger.error({ error }, "Failed to get user growth");
-    res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to get user growth" } });
-  }
-});
-
 // GET /api/admin/analytics/sessions â€” Session analytics
 router.get("/analytics/sessions", validateRequest({ query: adminAnalyticsDaysQuerySchema }), async (req, res) => {
   try {
@@ -496,7 +535,51 @@ router.get("/monitoring/uptime", async (req, res) => {
   }
 });
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// GET /api/admin/monitoring/per-route - Per-route response time breakdown
+router.get("/monitoring/per-route", async (req, res) => {
+  try {
+    const metrics = MonitoringService.getPerRouteMetrics();
+    res.json(metrics);
+  } catch (error) {
+    logger.error({ error }, "Failed to get per-route metrics");
+    res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to get per-route metrics" } });
+  }
+});
+
+// GET /api/admin/monitoring/call-metrics - Today's call stats
+router.get("/monitoring/call-metrics", async (req, res) => {
+  try {
+    const metrics = await MonitoringService.getCallMetrics();
+    res.json(metrics);
+  } catch (error) {
+    logger.error({ error }, "Failed to get call metrics");
+    res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to get call metrics" } });
+  }
+});
+
+// GET /api/admin/monitoring/alerts - System-generated alerts
+router.get("/monitoring/alerts", async (req, res) => {
+  try {
+    const alerts = MonitoringService.getSystemAlerts();
+    res.json(alerts);
+  } catch (error) {
+    logger.error({ error }, "Failed to get system alerts");
+    res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to get system alerts" } });
+  }
+});
+
+// GET /api/admin/monitoring/combined - All monitoring data in one call
+router.get("/monitoring/combined", async (req, res) => {
+  try {
+    const data = await MonitoringService.getCombined();
+    res.json(data);
+  } catch (error) {
+    logger.error({ error }, "Failed to get combined monitoring data");
+    res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to get combined monitoring data" } });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // SETTINGS
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 

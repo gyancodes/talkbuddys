@@ -14,6 +14,7 @@ import {
   adminSettings,
 } from "../db/schema.js";
 import { logger } from "../lib/logger.js";
+import { NotificationService } from "./NotificationService.js";
 import {
   DEFAULT_VIDEO_CALL_RATE,
   DEFAULT_VOICE_CALL_RATE,
@@ -437,6 +438,12 @@ export class AdminService {
             updatedAt: new Date(),
           })
           .where(eq(profile.userId, doc.userId));
+
+        NotificationService.sendToUser(doc.userId, {
+          type: "verification_approved",
+          title: "Profile Verified!",
+          body: "Your documents have been approved. You are now a verified companion.",
+        });
       } else if (status === "rejected") {
         await db
           .update(profile)
@@ -600,8 +607,10 @@ export class AdminService {
           amount: payout.amount,
           status: payout.status,
           paymentMethod: payout.paymentMethod,
+          paymentDetails: payout.paymentDetails,
           processedAt: payout.processedAt,
           referenceId: payout.referenceId,
+          rejectionReason: payout.rejectionReason,
           createdAt: payout.createdAt,
           companionName: user.name,
           companionEmail: user.email,
@@ -638,6 +647,83 @@ export class AdminService {
       .where(eq(payout.id, payoutId));
 
     await this.createAuditLog(adminId, "payout_process", "payout", payoutId);
+  }
+
+  static async completePayout(payoutId: string, adminId: string, referenceId?: string) {
+    await db
+      .update(payout)
+      .set({
+        status: "completed",
+        processedBy: adminId,
+        processedAt: new Date(),
+        referenceId: referenceId || null,
+      })
+      .where(eq(payout.id, payoutId));
+
+    await this.createAuditLog(adminId, "payout_complete", "payout", payoutId);
+  }
+
+  static async rejectPayout(payoutId: string, adminId: string, reason?: string) {
+    const [existing] = await db
+      .select()
+      .from(payout)
+      .where(eq(payout.id, payoutId))
+      .limit(1);
+
+    if (!existing) throw new Error("Payout not found");
+    if (existing.status !== "pending") throw new Error("Only pending payouts can be rejected");
+
+    await db
+      .update(payout)
+      .set({
+        status: "failed",
+        processedBy: adminId,
+        processedAt: new Date(),
+        rejectionReason: reason || null,
+      })
+      .where(eq(payout.id, payoutId));
+
+    const [userProfile] = await db
+      .select()
+      .from(profile)
+      .where(eq(profile.userId, existing.companionId))
+      .limit(1);
+
+    if (userProfile) {
+      await db
+        .update(profile)
+        .set({
+          earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${existing.amount}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(profile.userId, existing.companionId));
+    }
+
+    await this.createAuditLog(adminId, "payout_reject", "payout", payoutId);
+  }
+
+  static async getCompanionPayouts(companionId: string, limit = 20, offset = 0) {
+    const [payouts, totalResult] = await Promise.all([
+      db
+        .select()
+        .from(payout)
+        .where(eq(payout.companionId, companionId))
+        .orderBy(desc(payout.createdAt))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ count: count() })
+        .from(payout)
+        .where(eq(payout.companionId, companionId)),
+    ]);
+
+    return {
+      payouts,
+      total: totalResult[0]?.count || 0,
+      limit,
+      offset,
+      hasMore: offset + limit < (totalResult[0]?.count || 0),
+    };
   }
 
   // ─── Settings ──────────────────────────────────────────────

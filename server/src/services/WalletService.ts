@@ -5,10 +5,12 @@ import {
   walletTransaction,
   profile,
   paymentGatewayEvent,
+  payout,
 } from "../db/schema.js";
 import { config } from "../config/index.js";
 import { logger } from "../lib/logger.js";
 import { logAudit } from "../lib/logger.js";
+import { NotificationService } from "./NotificationService.js";
 import { getPaymentGateway } from "./PaymentGateway.js";
 import type { GatewayOrder, GatewayWebhookEvent } from "../types/index.js";
 
@@ -369,6 +371,17 @@ export class WalletService {
         "Wallet credited successfully",
       );
 
+      NotificationService.sendToUser(userId, {
+        type: "wallet_credited",
+        title: "Wallet Top-Up Successful",
+        body: `${pendingTx.credits} credits added. Balance: ${updatedWallet.balance} credits`,
+        data: {
+          credits: String(pendingTx.credits),
+          newBalance: String(updatedWallet.balance),
+          transactionId: pendingTx.id,
+        },
+      });
+
       return {
         success: true,
         credits: pendingTx.credits,
@@ -645,10 +658,12 @@ export class WalletService {
   /**
    * Silently debit credits from a user's wallet WITHOUT creating a transaction record.
    * Used for real-time 10s billing ticks — the consolidated transaction is recorded at call end.
+   * If calleeId is provided, companion earnings are credited atomically in the same transaction.
    */
   static async debitCreditsQuiet(
     userId: string,
     credits: number,
+    calleeId?: string,
   ) {
     return await db.transaction(async (tx) => {
       const w = await tx.query.wallet.findFirst({
@@ -682,6 +697,18 @@ export class WalletService {
           updatedAt: new Date(),
         })
         .where(eq(profile.userId, userId));
+
+      // Credit companion earnings in the SAME transaction (prevents lost earnings on crash)
+      if (calleeId && credits > 0) {
+        await tx
+          .update(profile)
+          .set({
+            earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${credits}`,
+            earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${credits}`,
+            updatedAt: new Date(),
+          })
+          .where(eq(profile.userId, calleeId));
+      }
 
       return {
         newBalance: updatedWallet.balance,
@@ -861,5 +888,39 @@ export class WalletService {
 
       return payoutRec;
     });
+  }
+
+  // ─── Withdrawal History ─────────────────────────────────────
+
+  static async getWithdrawalHistory(
+    userId: string,
+    options?: { limit?: number; offset?: number },
+  ) {
+    const limit = options?.limit ?? 20;
+    const offset = options?.offset ?? 0;
+
+    const [rows, totalResult] = await Promise.all([
+      db
+        .select()
+        .from(payout)
+        .where(eq(payout.companionId, userId))
+        .orderBy(desc(payout.createdAt))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ count: sql<number>`COUNT(*)` })
+        .from(payout)
+        .where(eq(payout.companionId, userId)),
+    ]);
+
+    const total = Number(totalResult[0]?.count ?? 0);
+
+    return {
+      withdrawals: rows,
+      total,
+      limit,
+      offset,
+      hasMore: offset + limit < total,
+    };
   }
 }

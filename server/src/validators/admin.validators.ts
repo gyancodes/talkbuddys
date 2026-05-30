@@ -63,11 +63,6 @@ export const adminReviewDocumentBodySchema = z.object({
   notes: z.string().trim().max(1000).optional(),
 }).strict();
 
-export const adminAnalyticsPeriodQuerySchema = z.object({
-  period: z.enum(["day", "week", "month"]).default("day"),
-  days: z.coerce.number().int().min(1).max(365).default(30),
-}).strict();
-
 export const adminAnalyticsDaysQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(365).default(30),
 }).strict();

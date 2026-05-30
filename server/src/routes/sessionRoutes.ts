@@ -7,6 +7,7 @@ import { PresenceService } from "../services/PresenceService.js";
 import { TokenService } from "../services/TokenService.js";
 import { AgoraTokenService } from "../services/AgoraTokenService.js";
 import { WalletService } from "../services/WalletService.js";
+import { NotificationService } from "../services/NotificationService.js";
 import { logger, logAudit, logSecurity } from "../lib/logger.js";
 import { AuthenticatedRequest } from "../types/express.js";
 import {
@@ -128,8 +129,17 @@ router.post(
         callType,
       });
 
-      // NOTE: Incoming call notification is now sent via Agora RTM on the client side.
-      // The caller sends an RTM message to the callee after this API returns.
+      NotificationService.sendToUser(calleeId, {
+        type: "incoming_call",
+        title: "Incoming Call",
+        body: `You have an incoming ${callType} call`,
+        data: {
+          sessionId: session.id,
+          callerId,
+          callType,
+          channelName: session.id,
+        },
+      });
 
       res.json({
         success: true,
@@ -218,6 +228,17 @@ router.post(
 
       // NOTE: Call-accepted notification is now sent via Agora RTM on the client side.
       // The callee relays the caller's token after this API returns.
+
+      NotificationService.sendToUser(session.callerId, {
+        type: "call_accepted",
+        title: "Call Accepted",
+        body: "Your call has been accepted",
+        data: {
+          sessionId,
+          channelName,
+          callType: session.callType,
+        },
+      });
 
       // Update presence to busy
       await PresenceService.setUserPresence(session.callerId, "busy");
@@ -356,6 +377,19 @@ router.post(
         duration: endedSession.duration,
         cost: endedSession.cost,
         callType: session.callType,
+      });
+
+      NotificationService.sendToUser(session.callerId, {
+        type: "call_ended",
+        title: "Call Ended",
+        body: `Call lasted ${endedSession.duration || 0}s`,
+        data: { sessionId, duration: String(endedSession.duration || 0) },
+      });
+      NotificationService.sendToUser(session.calleeId, {
+        type: "call_ended",
+        title: "Call Ended",
+        body: `Call lasted ${endedSession.duration || 0}s`,
+        data: { sessionId, duration: String(endedSession.duration || 0) },
       });
 
       // NOTE: Call-ended notification is now sent via Agora RTM on the client side.

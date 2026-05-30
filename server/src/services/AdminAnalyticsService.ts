@@ -56,38 +56,6 @@ export class AdminAnalyticsService {
   }
 
   /**
-   * User registration growth over time.
-   */
-  static async getUserGrowth(period: "day" | "week" | "month" = "month", days = 30) {
-    const startDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-
-    let dateFormat: string;
-    switch (period) {
-      case "day":
-        dateFormat = "YYYY-MM-DD";
-        break;
-      case "week":
-        dateFormat = "IYYY-IW";
-        break;
-      case "month":
-        dateFormat = "YYYY-MM";
-        break;
-    }
-
-    const growth = await db
-      .select({
-        period: sql<string>`TO_CHAR(${user.createdAt}, ${dateFormat})`,
-        count: count(),
-      })
-      .from(user)
-      .where(gte(user.createdAt, startDate))
-      .groupBy(sql`TO_CHAR(${user.createdAt}, ${dateFormat})`)
-      .orderBy(sql`TO_CHAR(${user.createdAt}, ${dateFormat})`);
-
-    return growth;
-  }
-
-  /**
    * Session analytics — sessions over time, duration distribution, peak hours.
    */
   static async getSessionAnalytics(days = 30) {
