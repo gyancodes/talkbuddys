@@ -3,12 +3,61 @@ info:
   title: "TalkBuddys Backend API"
   version: "1.0.0"
   description: |
-    Express backend mounted under `/api`. All first-party JSON endpoints (except Better Auth passthrough
-    and `/api/wallet/webhook`) return a normalized envelope via `apiResponseMiddleware`:
-    - Success: `{ success: true, message, data, meta: {}, error: null }`
-    - Error: `{ success: false, message, data: null, meta: {}, errors, errorCode, error: { code, message, requestId?, details? } }`
-    The raw handler error shape is: `{ success: false, error: { code, message, requestId? } }`.
-    Better Auth routes skip the envelope and return their own format. CSV exports return `text/csv`.
+    Express backend mounted under `/api`. All first-party JSON endpoints (except those listed below)
+    return a normalized envelope via `apiResponseMiddleware` (`server/src/lib/apiResponse.ts`).
+
+    ### Response Envelope
+
+    **Success (2xx):**
+    ```json
+    {
+      "success": true,
+      "message": "Request completed successfully",
+      "data": { ... },
+      "meta": {},
+      "error": null
+    }
+    ```
+
+    **Error (4xx/5xx):**
+    ```json
+    {
+      "success": false,
+      "message": "Error description",
+      "data": null,
+      "meta": {},
+      "errors": [],
+      "errorCode": "ERROR_CODE",
+      "error": {
+        "code": "ERROR_CODE",
+        "message": "Error description",
+        "requestId": "req_xxx",
+        "details": { ... } // optional, debug info
+      }
+    }
+    ```
+
+    The `apiResponseMiddleware` intercepts `res.json()` and wraps the response. It also
+    handles responses that already have `success`, `data`, or `error` fields — passing them
+    through with the standard envelope structure.
+
+    **Exceptions (raw body, no envelope):**
+    - `/api/auth/*` — Better Auth handles its own response format
+    - `/api/wallet/webhook` — Razorpay expects specific response shape
+    - CSV exports (`/api/admin/export/*`) — returns `text/csv` content-type
+    - Server-sent errors already matching `{ success: false, error: {...} }` pass through
+
+    ### Status Code Conventions
+    - `200` — Success
+    - `201` — Resource created
+    - `400` — Validation error
+    - `401` — Not authenticated
+    - `402` — Insufficient balance
+    - `403` — Forbidden (wrong role, blocked, suspended)
+    - `404` — Resource not found
+    - `409` — Conflict (duplicate)
+    - `429` — Rate limited
+    - `500` — Internal error
 servers:
   - url: "https://api.talkbuddys.com"
     description: "Production"
@@ -25,6 +74,10 @@ tags:
   - name: "Reviews"
   - name: "Reports"
   - name: "Admin"
+  - name: "Push"
+    description: "Push notification device registration. Uses Firebase Cloud Messaging (FCM) for Android/iOS."
+  - name: "Docs"
+    description: "Platform documentation endpoint."
   - name: "Realtime"
 paths:
   # ─── Health ─────────────────────────────────────────────────────
@@ -142,6 +195,81 @@ paths:
         "200":
           $ref: "#/components/responses/AuthSession"
         "401":
+          $ref: "#/components/responses/Error"
+
+  /api/auth/verify-email:
+    post:
+      tags:
+        - "Auth"
+      summary: "Verify email address with token"
+      operationId: "authVerifyEmail"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/AuthGeneric"
+        "400":
+          $ref: "#/components/responses/Error"
+
+  /api/auth/forget-password:
+    post:
+      tags:
+        - "Auth"
+      summary: "Send password reset email"
+      operationId: "authForgetPassword"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "200":
+          $ref: "#/components/responses/AuthGeneric"
+        "400":
+          $ref: "#/components/responses/Error"
+
+  /api/auth/reset-password:
+    post:
+      tags:
+        - "Auth"
+      summary: "Reset password with token"
+      operationId: "authResetPassword"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+                - newPassword
+              properties:
+                token:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+      responses:
+        "200":
+          $ref: "#/components/responses/AuthGeneric"
+        "400":
           $ref: "#/components/responses/Error"
 
   # ─── Users ─────────────────────────────────────────────────────
@@ -1338,6 +1466,154 @@ paths:
         "500":
           $ref: "#/components/responses/Error"
 
+  # ─── Push Notifications ──────────────────────────────────────────
+  /api/push/subscribe:
+    post:
+      tags:
+        - "Push"
+      summary: "Register device for push notifications"
+      operationId: "pushSubscribe"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - platform
+                - token
+              properties:
+                platform:
+                  type: string
+                  enum: [android, ios]
+                token:
+                  type: string
+                deviceInfo:
+                  type: object
+      responses:
+        "200":
+          $ref: "#/components/responses/GenericSuccess"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+
+  /api/push/unsubscribe:
+    post:
+      tags:
+        - "Push"
+      summary: "Unregister device from push notifications"
+      operationId: "pushUnsubscribe"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/GenericSuccess"
+        "401":
+          $ref: "#/components/responses/Error"
+
+  /api/push/subscriptions:
+    get:
+      tags:
+        - "Push"
+      summary: "List registered device subscriptions"
+      operationId: "pushGetSubscriptions"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/PushSubscription"
+        "401":
+          $ref: "#/components/responses/Error"
+
+  /api/push/send:
+    post:
+      tags:
+        - "Push"
+      summary: "Send push notification (admin only)"
+      operationId: "pushSend"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId:
+                  type: string
+                role:
+                  type: string
+                  enum: [user, companion, admin]
+                broadcast:
+                  type: boolean
+                type:
+                  type: string
+                title:
+                  type: string
+                body:
+                  type: string
+                data:
+                  type: object
+                  additionalProperties:
+                    type: string
+                imageUrl:
+                  type: string
+                  format: uri
+      responses:
+        "200":
+          $ref: "#/components/responses/GenericSuccess"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+
+  # ─── API Docs ────────────────────────────────────────────────────
+  /api/docs:
+    get:
+      tags:
+        - "Docs"
+      summary: "Get platform documentation (HTML)"
+      operationId: "getDocs"
+      responses:
+        "200":
+          description: "HTML documentation page"
+          content:
+            text/html:
+              schema:
+                type: string
+
   # ─── Companions ────────────────────────────────────────────────
   /api/companions:
     get:
@@ -1816,6 +2092,42 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
+
+  /api/admin/companions/{id}/payouts:
+    get:
+      tags:
+        - "Admin"
+      summary: "Get companion payout history"
+      operationId: "adminGetCompanionPayouts"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Payout"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
         "500":
           $ref: "#/components/responses/Error"
 
@@ -1960,6 +2272,72 @@ paths:
           required: true
           schema:
             type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessOnly"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/admin/payouts/{id}/complete:
+    post:
+      tags:
+        - "Admin"
+      summary: "Complete a payout with reference ID"
+      operationId: "adminCompletePayout"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                referenceId:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessOnly"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/admin/payouts/{id}/reject:
+    post:
+      tags:
+        - "Admin"
+      summary: "Reject a payout with reason"
+      operationId: "adminRejectPayout"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
       responses:
         "200":
           $ref: "#/components/responses/SuccessOnly"
@@ -2450,6 +2828,74 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
         "500":
+          $ref: "#/components/responses/Error"
+
+  /api/admin/monitoring/per-route:
+    get:
+      tags:
+        - "Admin"
+      summary: "Per-route response time breakdown"
+      operationId: "adminMonitoringPerRoute"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+
+  /api/admin/monitoring/call-metrics:
+    get:
+      tags:
+        - "Admin"
+      summary: "Today's call statistics"
+      operationId: "adminMonitoringCallMetrics"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+
+  /api/admin/monitoring/alerts:
+    get:
+      tags:
+        - "Admin"
+      summary: "System-generated alerts"
+      operationId: "adminMonitoringAlerts"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+
+  /api/admin/monitoring/combined:
+    get:
+      tags:
+        - "Admin"
+      summary: "All monitoring data in one call"
+      operationId: "adminMonitoringCombined"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "OK"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
           $ref: "#/components/responses/Error"
 
   # ─── Admin Settings ────────────────────────────────────────────
@@ -3558,3 +4004,46 @@ components:
             type: string
           value:
             type: number
+
+    PushSubscription:
+      type: object
+      properties:
+        id:
+          type: string
+        platform:
+          type: string
+          enum: [android, ios]
+        deviceInfo:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+
+    Payout:
+      type: object
+      properties:
+        id:
+          type: string
+        companionId:
+          type: string
+        amount:
+          type: number
+        status:
+          $ref: "#/components/schemas/PayoutStatus"
+        paymentMethod:
+          type: string
+        paymentDetails:
+          type: object
+        processedBy:
+          type: string
+          nullable: true
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+        referenceId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
