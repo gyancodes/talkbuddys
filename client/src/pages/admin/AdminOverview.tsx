@@ -6,7 +6,6 @@ import {
   Phone,
   DollarSign,
   Clock,
-  TrendingUp,
   Activity,
   Loader2,
 } from "lucide-react";
@@ -30,22 +29,17 @@ interface KeyMetrics {
 
 export default function AdminOverview() {
   const [metrics, setMetrics] = useState<KeyMetrics | null>(null);
-  const [registrations, setRegistrations] = useState(0);
   const [revenueTotal, setRevenueTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [metricsData, growthData, revData] = await Promise.all([
+        const [metricsData, revData] = await Promise.all([
           api.admin.analytics.getMetrics(),
-          api.admin.analytics.getUserGrowth("day", 14),
           api.admin.analytics.getRevenue(14),
         ]);
         setMetrics(metricsData);
-        setRegistrations(
-          growthData.reduce((sum: number, d: any) => sum + (d.count || 0), 0),
-        );
         setRevenueTotal(
           (revData.revenueOverTime || []).reduce(
             (sum: number, d: any) => sum + (d.revenue || 0),
@@ -153,21 +147,6 @@ export default function AdminOverview() {
 
       {/* Stats Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-        <Card className="border-zinc-200 dark:border-zinc-800">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-                Registrations (14 days)
-              </span>
-              <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/30">
-                <TrendingUp className="w-4 h-4 text-blue-600" />
-              </div>
-            </div>
-            <div className="text-3xl font-bold">
-              {registrations.toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
         <Card className="border-zinc-200 dark:border-zinc-800">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-3">

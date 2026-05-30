@@ -145,10 +145,16 @@ export function ActiveCallInterface({
           className="fixed inset-0 z-50 bg-gray-900 flex flex-col"
         >
           {/* Connection status banner */}
-          {isReconnecting && (
+          {connectionState === "RECONNECTING" && (
             <div className="absolute top-0 left-0 right-0 z-20 bg-yellow-500 text-black text-center py-2 text-sm font-semibold flex items-center justify-center gap-2">
               <AlertTriangle className="w-4 h-4" />
-              Reconnecting... Please wait
+              Connection unstable — reconnecting...
+            </div>
+          )}
+          {connectionState === "DISCONNECTED" && (
+            <div className="absolute top-0 left-0 right-0 z-20 bg-red-500 text-white text-center py-2 text-sm font-semibold flex items-center justify-center gap-2">
+              <AlertTriangle className="w-4 h-4" />
+              Connection lost — ending call
             </div>
           )}
 
@@ -330,8 +336,8 @@ export function ActiveCallInterface({
                     )}
                   </button>
 
-                  {/* End Call (only for caller) */}
-                  {isCaller && (
+                  {/* End Call — shown for caller always, for companion when connection lost */}
+                  {(isCaller || connectionState !== "CONNECTED") && (
                     <button
                       onClick={onEndCall}
                       className="w-16 h-16 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-all shadow-lg"

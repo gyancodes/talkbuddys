@@ -18,8 +18,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  AreaChart,
-  Area,
   BarChart,
   Bar,
   PieChart,
@@ -38,7 +36,6 @@ const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"
 export default function AnalyticsDashboard() {
   const [loading, setLoading] = useState(true);
   const [days, setDays] = useState(30);
-  const [userGrowth, setUserGrowth] = useState<any[]>([]);
   const [sessionData, setSessionData] = useState<any>(null);
   const [revenueData, setRevenueData] = useState<any>(null);
   const [geoData, setGeoData] = useState<any[]>([]);
@@ -49,15 +46,13 @@ export default function AnalyticsDashboard() {
     const fetchAll = async () => {
       try {
         setLoading(true);
-        const [growth, sessions, revenue, geo, leaders, ret] = await Promise.all([
-          api.admin.analytics.getUserGrowth("day", days),
+        const [sessions, revenue, geo, leaders, ret] = await Promise.all([
           api.admin.analytics.getSessions(days),
           api.admin.analytics.getRevenue(days),
           api.admin.analytics.getGeographic(),
           api.admin.analytics.getLeaderboard("rating", 10),
           api.admin.analytics.getRetention(days),
         ]);
-        setUserGrowth(growth);
         setSessionData(sessions);
         setRevenueData(revenue);
         setGeoData(geo.slice(0, 10));
@@ -150,28 +145,6 @@ export default function AnalyticsDashboard() {
 
       {/* Charts Row 1 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* User Growth */}
-        <Card className="border-zinc-200 dark:border-zinc-800">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Users className="w-4 h-4 text-blue-600" /> User Growth
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[250px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={userGrowth}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-zinc-200 dark:stroke-zinc-800" />
-                  <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => v?.slice(-5) || v} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip contentStyle={{ backgroundColor: "#18181b", border: "1px solid #3f3f46", borderRadius: "8px", color: "#fff", fontSize: "12px" }} />
-                  <Area type="monotone" dataKey="count" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.1} strokeWidth={2} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Sessions Over Time */}
         <Card className="border-zinc-200 dark:border-zinc-800">
           <CardHeader className="pb-2">

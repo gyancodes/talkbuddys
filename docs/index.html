@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TalkBuddys — Platform Documentation</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-secondary: #f8f9fa;
+    --bg-tertiary: #e9ecef;
+    --bg-code: #f1f3f5;
+    --text: #212529;
+    --text-secondary: #495057;
+    --text-muted: #868e96;
+    --border: #dee2e6;
+    --primary: #6c5ce7;
+    --primary-light: #a29bfe;
+    --primary-bg: #dbd4ff;
+    --accent: #00b894;
+    --accent-bg: #c3fae8;
+    --warning: #fdcb6e;
+    --warning-bg: #fff3bf;
+    --danger: #e17055;
+    --danger-bg: #ffe3de;
+    --sidebar-width: 280px;
+  }
+  .dark {
+    --bg: #1a1a2e;
+    --bg-secondary: #16213e;
+    --bg-tertiary: #0f3460;
+    --bg-code: #1e1e3a;
+    --text: #e8e8e8;
+    --text-secondary: #b0b0b0;
+    --text-muted: #777;
+    --border: #2a2a4a;
+    --primary: #a29bfe;
+    --primary-light: #6c5ce7;
+    --primary-bg: #2d2566;
+    --accent: #55efc4;
+    --accent-bg: #1a3a32;
+    --warning: #ffeaa7;
+    --warning-bg: #3a3520;
+    --danger: #fab1a0;
+    --danger-bg: #3a201a;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    display: flex;
+    min-height: 100vh;
+  }
+  /* Sidebar */
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: var(--sidebar-width);
+    height: 100vh;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    z-index: 100;
+    padding: 1.5rem;
+  }
+  .sidebar-header {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-bottom: 1.5rem;
+    color: var(--primary);
+  }
+  .sidebar-header span { color: var(--text); }
+  .sidebar nav a {
+    display: block;
+    padding: 0.4rem 0.5rem;
+    color: var(--text-secondary);
+    text-decoration: none;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    transition: background 0.15s, color 0.15s;
+  }
+  .sidebar nav a:hover { background: var(--bg-tertiary); color: var(--text); }
+  .sidebar nav a.active { background: var(--primary-bg); color: var(--primary); font-weight: 600; }
+  .sidebar nav .nav-section {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-top: 1.2rem;
+    margin-bottom: 0.3rem;
+    padding: 0 0.5rem;
+  }
+  .theme-toggle { margin-top: 1.5rem; cursor: pointer; font-size: 0.8rem; color: var(--text-muted); background: none; border: 1px solid var(--border); padding: 0.35rem 0.75rem; border-radius: 6px; }
+  .theme-toggle:hover { background: var(--bg-tertiary); }
+
+  /* Content */
+  .content {
+    margin-left: var(--sidebar-width);
+    padding: 3rem 4rem;
+    width: calc(100% - var(--sidebar-width));
+    max-width: 1000px;
+  }
+  h1 { font-size: 2.4rem; font-weight: 800; margin-bottom: 0.3rem; color: var(--primary); }
+  h1 + p { color: var(--text-muted); font-size: 1.1rem; margin-bottom: 2rem; }
+  h2 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-top: 3rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 2px solid var(--border);
+    scroll-margin-top: 1rem;
+  }
+  h3 { font-size: 1.2rem; font-weight: 600; margin-top: 1.8rem; margin-bottom: 0.6rem; scroll-margin-top: 1rem; }
+  h4 { font-size: 1rem; font-weight: 600; margin-top: 1.4rem; margin-bottom: 0.4rem; }
+  p { margin-bottom: 0.8rem; }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Code */
+  code {
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.85rem;
+    background: var(--bg-code);
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+  }
+  pre {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    overflow-x: auto;
+    margin: 1rem 0;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  pre code { background: none; padding: 0; border-radius: 0; font-size: inherit; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.875rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-secondary);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  tr:hover td { background: var(--bg-secondary); }
+
+  /* Badges */
+  .badge {
+    display: inline-block;
+    padding: 0.15em 0.55em;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-right: 0.3rem;
+  }
+  .badge-get { background: #c3fae8; color: #087f5b; }
+  .badge-post { background: #dbd4ff; color: #5f3dc4; }
+  .badge-put { background: #fff3bf; color: #e67700; }
+  .badge-delete { background: #ffe3de; color: #c92a2a; }
+  .dark .badge-get { background: #1a3a32; color: #55efc4; }
+  .dark .badge-post { background: #2d2566; color: #a29bfe; }
+  .dark .badge-put { background: #3a3520; color: #ffeaa7; }
+  .dark .badge-delete { background: #3a201a; color: #fab1a0; }
+
+  .method-badge {
+    display: inline-block;
+    width: 3rem;
+    text-align: center;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 0.2em 0;
+    border-radius: 4px;
+    margin-right: 0.5rem;
+  }
+  .method-get { background: var(--accent-bg); color: var(--accent); }
+  .method-post { background: var(--primary-bg); color: var(--primary); }
+  .method-put { background: var(--warning-bg); color: var(--warning); }
+
+  /* Cards */
+  .card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.2rem;
+    margin: 1rem 0;
+    background: var(--bg-secondary);
+  }
+  .card-title { font-weight: 700; margin-bottom: 0.5rem; color: var(--primary); }
+
+  /* Steps */
+  .step-list { counter-reset: step; list-style: none; padding-left: 0; }
+  .step-list li {
+    counter-increment: step;
+    padding-left: 2.5rem;
+    position: relative;
+    margin-bottom: 1rem;
+  }
+  .step-list li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0; top: 0;
+    width: 1.6rem; height: 1.6rem;
+    background: var(--primary-bg);
+    color: var(--primary);
+    border-radius: 50%;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .endpoint {
+    padding: 0.35rem 0;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 0.85rem;
+  }
+
+  /* Responsive */
+  @media (max-width: 860px) {
+    .sidebar { transform: translateX(-100%); transition: transform 0.2s; }
+    .sidebar.open { transform: translateX(0); }
+    .content { margin-left: 0; padding: 1.5rem; width: 100%; }
+    .mobile-menu-btn {
+      display: block;
+      position: fixed;
+      top: 1rem; right: 1rem;
+      z-index: 200;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.7rem;
+      font-size: 1.2rem;
+      cursor: pointer;
+      color: var(--text);
+    }
+  }
+  @media (min-width: 861px) {
+    .mobile-menu-btn { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">TalkBuddys <span>Docs</span></div>
+  <nav>
+    <a href="#overview" class="active">Overview</a>
+    <a href="#getting-started">Getting Started</a>
+    <div class="nav-section">Architecture</div>
+    <a href="#architecture">System Architecture</a>
+    <a href="#project-structure">Project Structure</a>
+    <a href="#middleware">Middleware Stack</a>
+    <div class="nav-section">Database</div>
+    <a href="#db-schema">Database Schema</a>
+    <a href="#db-enums">Enums</a>
+    <a href="#db-relationships">Relationships</a>
+    <div class="nav-section">Auth</div>
+    <a href="#auth-flow">Authentication Flow</a>
+    <a href="#session-flow">Session Verification</a>
+    <div class="nav-section">API Reference</div>
+    <a href="#api-conventions">Conventions</a>
+    <a href="#api-auth">Auth Endpoints</a>
+    <a href="#api-sessions">Session Endpoints</a>
+    <a href="#api-users">User Endpoints</a>
+    <a href="#api-wallet">Wallet Endpoints</a>
+    <a href="#api-companions">Companion Endpoints</a>
+    <a href="#api-admin">Admin Endpoints</a>
+    <div class="nav-section">Realtime</div>
+    <a href="#websocket">WebSocket Events</a>
+    <a href="#call-lifecycle">Call Lifecycle</a>
+    <a href="#agora-integration">Agora Integration</a>
+    <div class="nav-section">Frontend</div>
+    <a href="#frontend-arch">Frontend Architecture</a>
+    <a href="#routing">Routing</a>
+    <a href="#call-ui">Call UI Flow</a>
+    <a href="#payment-ui">Payment UI Flow</a>
+    <div class="nav-section">Operations</div>
+    <a href="#env-vars">Environment Variables</a>
+    <a href="#scripts">Scripts</a>
+    <a href="#deployment">Deployment</a>
+  </nav>
+  <button class="theme-toggle" onclick="toggleTheme()">Toggle dark mode</button>
+</aside>
+
+<button class="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+
+<main class="content">
+
+<!-- ==================== OVERVIEW ==================== -->
+<h1>TalkBuddys</h1>
+<p>Real-time companion platform — documentation for developers, integrators, and contributors.</p>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <p>
+    TalkBuddys is a real-time companion platform enabling users to connect with companions
+    through audio and video calls. The platform features a built-in credit wallet system,
+    real-time presence tracking, and an integrated Razorpay payment gateway.
+  </p>
+
+  <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:1rem; margin:1.5rem 0;">
+    <div class="card">
+      <div class="card-title">🎙 Voice &amp; Video</div>
+      Agora RTC SDK with per-minute billing
+    </div>
+    <div class="card">
+      <div class="card-title">💰 Wallet</div>
+      Credit-based system with Razorpay integration
+    </div>
+    <div class="card">
+      <div class="card-title">🟢 Presence</div>
+      Real-time online/offline/busy status
+    </div>
+    <div class="card">
+      <div class="card-title">🛡 Auth</div>
+      Better Auth with session-based security
+    </div>
+    <div class="card">
+      <div class="card-title">📊 Admin</div>
+      Full analytics, monitoring, moderation dashboard
+    </div>
+    <div class="card">
+      <div class="card-title">📱 Push</div>
+      Firebase + Web Push notifications
+    </div>
+  </div>
+
+  <h3>Tech Stack</h3>
+  <table>
+    <tr><th>Layer</th><th>Technology</th></tr>
+    <tr><td>Frontend</td><td>React 19, Vite 7, TanStack Router/Query, Tailwind CSS 4, Framer Motion</td></tr>
+    <tr><td>Backend</td><td>Express 5, TypeScript, Drizzle ORM, Pino logging</td></tr>
+    <tr><td>Database</td><td>PostgreSQL</td></tr>
+    <tr><td>Authentication</td><td>Better Auth (session-based, Drizzle adapter)</td></tr>
+    <tr><td>Real-time</td><td>WebSockets (ws) for presence/billing, Agora RTM for call signaling</td></tr>
+    <tr><td>Media</td><td>Agora Video SDK + Agora Token Server</td></tr>
+    <tr><td>Payments</td><td>Razorpay (live/test mode)</td></tr>
+    <tr><td>Push</td><td>Firebase Cloud Messaging + Web Push API</td></tr>
+  </table>
+</section>
+
+<!-- ==================== GETTING STARTED ==================== -->
+<section id="getting-started">
+  <h2>Getting Started</h2>
+
+  <h3>Prerequisites</h3>
+  <ul>
+    <li>Node.js 18 or higher</li>
+    <li>PostgreSQL instance (local or hosted)</li>
+  </ul>
+
+  <h3>1. Clone &amp; Install</h3>
+  <pre><code>git clone &lt;repo-url&gt;
+cd talkbuddys/server && npm install
+cd ../client && npm install</code></pre>
+
+  <h3>2. Environment Configuration</h3>
+  <div class="card">
+    <div class="card-title">server/.env</div>
+    <pre><code>PORT=3001
+NODE_ENV=development
+DATABASE_URL=postgresql://user:pass@localhost:5432/talkbuddys
+BETTER_AUTH_SECRET=your_32_char_secret_here_abc
+BETTER_AUTH_URL=http://localhost:3001
+CORS_ORIGIN=http://localhost:5173
+AGORA_APP_ID=your_agora_id
+AGORA_APP_CERTIFICATE=your_agora_certificate
+RAZORPAY_KEY_ID=rzp_test_...
+RAZORPAY_KEY_SECRET=your_secret
+RAZORPAY_WEBHOOK_SECRET=your_webhook_secret</code></pre>
+  </div>
+  <div class="card">
+    <div class="card-title">client/.env</div>
+    <pre><code>VITE_API_URL=http://localhost:3001
+VITE_AGORA_APP_ID=your_agora_id</code></pre>
+  </div>
+
+  <h3>3. Database Migration</h3>
+  <pre><code>cd server
+npx drizzle-kit push</code></pre>
+
+  <h3>4. Run</h3>
+  <pre><code># Terminal 1 — server
+cd server && npm run dev    # → http://localhost:3001
+
+# Terminal 2 — client
+cd client && npm run dev    # → http://localhost:5173</code></pre>
+</section>
+
+<!-- ==================== ARCHITECTURE ==================== -->
+<section id="architecture">
+  <h2>System Architecture</h2>
+  <pre><code>
+┌─────────────────────────────────────────────────────────┐
+│                    Browser (Client)                      │
+│  React SPA → TanStack Router → Pages/Components        │
+│  ├─ useAgora (RTC) ──── Agora SD-RTN (media)           │
+│  ├─ useAgoraSignaling ─ Agora RTM (call signaling)     │
+│  ├─ BillingWebSocket ─── ws:// (billing + presence)    │
+│  └─ REST API Client ──── http:// (auth, data, actions) │
+└─────────────────────────────────────────────────────────┘
+          │              │              │
+          ▼              ▼              ▼
+┌─────────────────────────────────────────────────────────┐
+│                  Server (Express 5)                      │
+│  Middleware → Routes → Services → Drizzle ORM → PG      │
+│  ├─ /api/auth/*     (Better Auth)                       │
+│  ├─ /api/sessions/* (call lifecycle)                    │
+│  ├─ /api/users/*    (profile, presence)                 │
+│  ├─ /api/wallet/*   (credits, Razorpay)                 │
+│  ├─ /api/companions (browse, search)                    │
+│  ├─ /api/push/*     (notification tokens)               │
+│  ├─ /api/admin/*    (dashboard, moderation)             │
+│  └─ /ws             (WebSocket for billing + presence)  │
+└─────────────────────────────────────────────────────────┘
+          │
+  ┌───────┼───────┐
+  ▼       ▼       ▼
+PostgreSQL   Agora     Razorpay</code></pre>
+
+  <h3>Service Layer</h3>
+  <table>
+    <tr><th>Service</th><th>Responsibility</th></tr>
+    <tr><td>SessionService</td><td>Call lifecycle, state transitions, history</td></tr>
+    <tr><td>CallBillingService</td><td>Real-time 10s billing cycle, balance deduction, auto-end on zero balance</td></tr>
+    <tr><td>WalletService</td><td>Balance management, credit operations, transaction recording</td></tr>
+    <tr><td>PaymentGateway</td><td>Razorpay order creation, signature verification</td></tr>
+    <tr><td>PresenceService</td><td>WebSocket client management, presence tracking, broadcasts</td></tr>
+    <tr><td>AgoraTokenService</td><td>Secure token generation for Agora RTC/RTM channels</td></tr>
+    <tr><td>UserService</td><td>User CRUD, profile updates, presence state</td></tr>
+    <tr><td>AuthService</td><td>Better Auth integration, fingerprinting</td></tr>
+    <tr><td>NotificationService</td><td>Firebase + Web Push delivery</td></tr>
+    <tr><td>AdminService</td><td>Admin operations, user/companion management</td></tr>
+    <tr><td>AdminAnalyticsService</td><td>Dashboard analytics and statistics</td></tr>
+    <tr><td>MonitoringService</td><td>Real-time stats, server health, error tracking</td></tr>
+  </table>
+</section>
+
+<section id="project-structure">
+  <h2>Project Structure</h2>
+  <pre><code>talkbuddys/
+├── client/                     # React SPA
+│   ├── src/
+│   │   ├── pages/              # Route pages
+│   │   ├── components/         # UI (call/, landing/, profile/, ui/)
+│   │   ├── hooks/              # useAgora, useAgoraSignaling, usePushNotifications
+│   │   ├── router/             # TanStack Router + subdomain admin routing
+│   │   └── lib/                # API client, auth client, WebSocket, Razorpay
+│   └── vite.config.ts
+├── server/                     # Express API + WebSocket
+│   ├── src/
+│   │   ├── routes/             # REST endpoints (6 route files)
+│   │   ├── services/           # Business logic (13 service classes)
+│   │   ├── middleware/         # Auth, error, rate-limit, security, logging, validate
+│   │   ├── db/schema/          # Drizzle schema (modular: auth, profile, calls, wallet, admin, push)
+│   │   ├── config/             # Environment config with validation
+│   │   ├── errors/             # AppError class hierarchy
+│   │   ├── validators/         # Zod request validation schemas
+│   │   └── types/              # TypeScript interfaces
+│   └── drizzle.config.ts
+├── drizzle/                    # SQL migrations
+├── docs/                       # This documentation
+├── API_REFERENCE.md
+├── ARCHITECTURE.md
+├── CLIENT_CALL_ARCHITECTURE.md
+├── DEPLOYMENT.md
+├── PAYMENT_GATEWAY_ARCHITECTURE.md
+└── PUSH_NOTIFICATION_ARCHITECTURE.md</code></pre>
+</section>
+
+<section id="middleware">
+  <h2>Middleware Stack</h2>
+  <p>Applied in order on every request:</p>
+  <ol>
+    <li><strong>helmet</strong> — HTTP security headers</li>
+    <li><strong>cors</strong> — Origin-based access control (credentials enabled)</li>
+    <li><strong>express.json / urlencoded</strong> — Body parsing (1MB / 32KB limits)</li>
+    <li><strong>securityHeaders</strong> — Cache-Control, X-Content-Type-Options, X-Frame-Options, Referrer-Policy</li>
+    <li><strong>headerSizeGuard</strong> — Blocks oversized Auth/Cookie headers</li>
+    <li><strong>userAgentGuard</strong> — Blocks known attack tools</li>
+    <li><strong>requestIdMiddleware</strong> — X-Request-Id generation</li>
+    <li><strong>createHttpLogger</strong> — pino-http structured access logs</li>
+    <li><strong>requestMetricsMiddleware</strong> — Response time tracking</li>
+    <li><strong>apiResponseMiddleware</strong> — Envelope wrapper (excludes /api/auth/* and webhook)</li>
+    <li><strong>Rate limiting</strong> — 120 req/min generic, 20 req/min sessions, 20 req/hour sign-up</li>
+    <li><strong>authApiSecurity</strong> — Input sanitization on auth endpoints</li>
+    <li><strong>authMiddleware / requireAdmin</strong> — Route-level session checks</li>
+    <li><strong>validate</strong> — Zod schema validation (route-level)</li>
+  </ol>
+</section>
+
+<!-- ==================== DATABASE ==================== -->
+<section id="db-schema">
+  <h2>Database Schema</h2>
+  <p>PostgreSQL via Drizzle ORM. Table names are auto-generated from schema definitions.</p>
+
+  <h3>Core Tables</h3>
+
+  <h4>user — Auth identity (Better Auth managed)</h4>
+  <table>
+    <tr><th>Column</th><th>Type</th><th>Constraints</th></tr>
+    <tr><td>id</td><td>text</td><td>PK</td></tr>
+    <tr><td>name</td><td>text</td><td>NOT NULL</td></tr>
+    <tr><td>email</td><td>text</td><td>NOT NULL, UNIQUE</td></tr>
+    <tr><td>email_verified</td><td>boolean</td><td>default false</td></tr>
+    <tr><td>role</td><td>user_role</td><td>default 'user'</td></tr>
+    <tr><td>status</td><td>user_status</td><td>default 'active'</td></tr>
+    <tr><td>created_at</td><td>timestamp</td><td></td></tr>
+    <tr><td>updated_at</td><td>timestamp</td><td></td></tr>
+  </table>
+
+  <h4>profile — Extended user profile</h4>
+  <table>
+    <tr><th>Column</th><th>Type</th><th>Default / Notes</th></tr>
+    <tr><td>user_id</td><td>text</td><td>PK, FK → user.id CASCADE</td></tr>
+    <tr><td>bio, avatar, gender, address, phone, city, country</td><td>text</td><td>nullable</td></tr>
+    <tr><td>languages, interests, tags</td><td>text[]</td><td>nullable</td></tr>
+    <tr><td>dob</td><td>timestamp</td><td>nullable</td></tr>
+    <tr><td>price_voice</td><td>integer</td><td>default 5</td></tr>
+    <tr><td>price_video</td><td>integer</td><td>default 12</td></tr>
+    <tr><td>price_chat</td><td>integer</td><td>default 0</td></tr>
+    <tr><td>rating</td><td>real</td><td>default 0</td></tr>
+    <tr><td>review_count</td><td>integer</td><td>default 0</td></tr>
+    <tr><td>verified</td><td>boolean</td><td>default false</td></tr>
+    <tr><td>verification_status</td><td>verification_status</td><td>default 'pending'</td></tr>
+    <tr><td>balance</td><td>real</td><td>default 0 (companion earnings)</td></tr>
+    <tr><td>earnings_total</td><td>real</td><td>default 0</td></tr>
+    <tr><td>earnings_pending</td><td>real</td><td>default 0</td></tr>
+    <tr><td>is_online</td><td>boolean</td><td>default false</td></tr>
+    <tr><td>last_seen</td><td>timestamp</td><td>nullable</td></tr>
+    <tr><td>presence_state</td><td>presence_state</td><td>default 'offline'</td></tr>
+  </table>
+
+  <h4>call_session — Call sessions</h4>
+  <table>
+    <tr><th>Column</th><th>Type</th><th>Constraints</th></tr>
+    <tr><td>id</td><td>uuid</td><td>PK, default random</td></tr>
+    <tr><td>caller_id</td><td>text</td><td>FK → user.id</td></tr>
+    <tr><td>callee_id</td><td>text</td><td>FK → user.id</td></tr>
+    <tr><td>state</td><td>session_state</td><td>default 'initiated'</td></tr>
+    <tr><td>call_type</td><td>call_type</td><td>default 'voice'</td></tr>
+    <tr><td>room_id</td><td>text</td><td>nullable (Agora channel)</td></tr>
+    <tr><td>channel_name</td><td>text</td><td>nullable</td></tr>
+    <tr><td>start_time</td><td>timestamp</td><td>default now()</td></tr>
+    <tr><td>end_time</td><td>timestamp</td><td>nullable</td></tr>
+    <tr><td>duration</td><td>integer</td><td>nullable (seconds)</td></tr>
+    <tr><td>per_minute_rate</td><td>real</td><td>nullable</td></tr>
+    <tr><td>cost</td><td>real</td><td>nullable</td></tr>
+    <tr><td>total_amount</td><td>real</td><td>nullable</td></tr>
+  </table>
+
+  <h4>wallet — User credit wallets</h4>
+  <table>
+    <tr><th>Column</th><th>Type</th><th>Constraints</th></tr>
+    <tr><td>id</td><td>uuid</td><td>PK</td></tr>
+    <tr><td>user_id</td><td>text</td><td>FK → user.id, UNIQUE</td></tr>
+    <tr><td>balance</td><td>real</td><td>default 0</td></tr>
+    <tr><td>total_credited</td><td>real</td><td>default 0</td></tr>
+    <tr><td>total_debited</td><td>real</td><td>default 0</td></tr>
+  </table>
+
+  <h4>wallet_transaction — Payment ledger</h4>
+  <table>
+    <tr><th>Column</th><th>Type</th><th>Notes</th></tr>
+    <tr><td>id</td><td>uuid</td><td>PK</td></tr>
+    <tr><td>wallet_id</td><td>uuid</td><td>FK → wallet.id CASCADE</td></tr>
+    <tr><td>user_id</td><td>text</td><td>FK → user.id</td></tr>
+    <tr><td>gateway_provider</td><td>text</td><td>default 'razorpay'</td></tr>
+    <tr><td>gateway_order_id</td><td>text</td><td>UNIQUE</td></tr>
+    <tr><td>gateway_payment_id</td><td>text</td><td>nullable</td></tr>
+    <tr><td>gateway_signature</td><td>text</td><td>nullable</td></tr>
+    <tr><td>amount_inr</td><td>real</td><td>NOT NULL</td></tr>
+    <tr><td>credits</td><td>integer</td><td>NOT NULL</td></tr>
+    <tr><td>type</td><td>wallet_tx_type</td><td>NOT NULL</td></tr>
+    <tr><td>status</td><td>wallet_tx_status</td><td>default 'pending'</td></tr>
+    <tr><td>created_at, updated_at</td><td>timestamp</td><td></td></tr>
+  </table>
+
+  <h4>Admin tables</h4>
+  <table>
+    <tr><th>Table</th><th>Key Columns</th></tr>
+    <tr><td>audit_log</td><td>admin_id, action, target_type, target_id, details (jsonb)</td></tr>
+    <tr><td>verification_document</td><td>user_id, document_type, document_url, status, reviewed_by</td></tr>
+    <tr><td>payout</td><td>companion_id, amount, status, payment_method, payment_details (jsonb)</td></tr>
+    <tr><td>admin_settings</td><td>key (UNIQUE), value (jsonb), updated_by</td></tr>
+    <tr><td>push_subscription</td><td>user_id, platform, token (UNIQUE), web_push_keys (jsonb)</td></tr>
+    <tr><td>block</td><td>blocker_id (FK→user), blocked_id (FK→user)</td></tr>
+    <tr><td>review</td><td>call_session_id, reviewer_id, target_id, rating (1-5), comment</td></tr>
+    <tr><td>payment_gateway_event</td><td>wallet_transaction_id, event_type, payload (jsonb)</td></tr>
+  </table>
+</section>
+
+<section id="db-enums">
+  <h2>Enums</h2>
+  <table>
+    <tr><th>Enum</th><th>Values</th></tr>
+    <tr><td>user_role</td><td>user, companion, admin</td></tr>
+    <tr><td>user_status</td><td>active, suspended, banned</td></tr>
+    <tr><td>presence_state</td><td>online, busy, offline</td></tr>
+    <tr><td>session_state</td><td>initiated, active, ended, declined, timeout</td></tr>
+    <tr><td>call_type</td><td>voice, video</td></tr>
+    <tr><td>wallet_tx_type</td><td>credit_purchase, debit_call, payout, bonus, refund</td></tr>
+    <tr><td>wallet_tx_status</td><td>pending, success, failed</td></tr>
+    <tr><td>verification_status</td><td>pending, approved, rejected</td></tr>
+    <tr><td>payout_status</td><td>pending, processing, completed, failed</td></tr>
+  </table>
+</section>
+
+<section id="db-relationships">
+  <h2>Relationships</h2>
+  <ul>
+    <li>user <strong>1:1</strong> profile (via user_id, CASCADE delete)</li>
+    <li>user <strong>1:N</strong> call_session (as caller or callee)</li>
+    <li>user <strong>1:1</strong> wallet (via user_id, CASCADE delete)</li>
+    <li>wallet <strong>1:N</strong> wallet_transaction</li>
+    <li>wallet_transaction <strong>1:N</strong> payment_gateway_event</li>
+    <li>call_session <strong>1:N</strong> review</li>
+    <li>block — M:N between users (blocker ↔ blocked), unique constraint on pair</li>
+    <li>verification_document <strong>N:1</strong> user</li>
+    <li>payout <strong>N:1</strong> user (companion)</li>
+    <li>push_subscription <strong>N:1</strong> user</li>
+  </ul>
+</section>
+
+<!-- ==================== AUTH ==================== -->
+<section id="auth-flow">
+  <h2>Authentication Flow</h2>
+
+  <p><strong>Framework:</strong> Better Auth v1.4+ with Drizzle ORM + PostgreSQL adapter.</p>
+  <p><strong>Strategy:</strong> Email + Password (emailAndPassword plugin).</p>
+
+  <div class="card">
+    <div class="card-title">Auth Configuration</div>
+    <ul>
+      <li>Password: min 10 chars, max 128 (enforced by authApiSecurity middleware)</li>
+      <li>Session: 7-day expiry, refreshes every 24h</li>
+      <li>Cookies: httpOnly, sameSite: none in production, secure: true in production</li>
+      <li>Role: Set at signup — limited to <code>user</code> or <code>companion</code> (admin blocked at signup)</li>
+      <li>Post-signup hook: Auto-creates profile row; companions get auto-verified</li>
+    </ul>
+  </div>
+
+  <h3>Sign-Up Flow</h3>
+  <ol>
+    <li>Client submits <code>name</code>, <code>email</code>, <code>password</code>, <code>role</code> to <code>POST /api/auth/sign-up/email</code></li>
+    <li>Input passes through authApiSecurity (body validation, pollution protection, password strength)</li>
+    <li>Better Auth creates user in <code>user</code> table + session in <code>session</code> table</li>
+    <li>Post-signup hook creates <code>profile</code> row</li>
+    <li>If role=companion, profile.verified = true (auto-verified in dev)</li>
+    <li>Session cookie returned, client redirected to dashboard</li>
+  </ol>
+
+  <h3>Sign-In Flow</h3>
+  <ol>
+    <li>Client submits <code>email</code>, <code>password</code> to <code>POST /api/auth/sign-in/email</code></li>
+    <li>Better Auth verifies credentials via bcryptjs compare</li>
+    <li>New session created in <code>session</code> table</li>
+    <li>Session cookie returned</li>
+    <li>Role-based redirect: companion → /companion, user → /dashboard, admin → /admin</li>
+  </ol>
+</section>
+
+<section id="session-flow">
+  <h2>Session Verification</h2>
+  <p>The <code>authMiddleware</code> runs on all protected routes:</p>
+  <ol class="step-list">
+    <li>Calls <code>auth.api.getSession()</code> via Better Auth — extracts user.id, name, email, role</li>
+    <li>Checks user status — returns 403 if suspended or banned</li>
+    <li>Generates request fingerprint (SHA-256 of User-Agent + Accept-Language)</li>
+    <li>Extracts client IP from X-Forwarded-For header</li>
+    <li>Attaches <code>req.user</code>, <code>req.authSession</code>, <code>req.security</code> to request</li>
+  </ol>
+  <p><strong>requireAdmin middleware:</strong> Same as above + checks <code>role === "admin"</code> — logs unauthorized attempts.</p>
+
+  <h3>WebSocket Auth</h3>
+  <ul>
+    <li><strong>Primary:</strong> Query param <code>?token=&lt;session_token&gt;</code> — server queries <code>session</code> table</li>
+    <li><strong>Fallback:</strong> Better Auth cookie-based session</li>
+  </ul>
+</section>
+
+<!-- ==================== API REFERENCE ==================== -->
+<section id="api-conventions">
+  <h2>API Conventions</h2>
+
+  <h3>Response Envelope</h3>
+  <p>All API responses (except <code>/api/auth/*</code> and <code>/api/wallet/webhook</code>) are wrapped:</p>
+
+  <h4>Success</h4>
+  <pre><code>{
+  "success": true,
+  "message": "Request completed successfully",
+  "data": { /* your actual payload */ },
+  "meta": {},
+  "error": null
+}</code></pre>
+
+  <h4>Error</h4>
+  <pre><code>{
+  "success": false,
+  "message": "Something went wrong",
+  "data": null,
+  "meta": {},
+  "errors": [],
+  "errorCode": "NOT_FOUND",
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Something went wrong",
+    "requestId": "550e8400-e29b-41d4-a716-446655440000"
+  }
+}</code></pre>
+
+  <h3>Error Codes</h3>
+  <table>
+    <tr><th>Code</th><th>HTTP</th><th>Meaning</th></tr>
+    <tr><td>NOT_FOUND</td><td>404</td><td>Resource not found</td></tr>
+    <tr><td>CONFLICT</td><td>409</td><td>State conflict (e.g. already in a call)</td></tr>
+    <tr><td>FORBIDDEN</td><td>403</td><td>Not authorized for this action</td></tr>
+    <tr><td>UNAUTHORIZED</td><td>401</td><td>Not authenticated</td></tr>
+    <tr><td>BAD_REQUEST</td><td>400</td><td>Invalid request</td></tr>
+    <tr><td>VALIDATION_ERROR</td><td>400</td><td>Input validation failed</td></tr>
+    <tr><td>PAYMENT_REQUIRED</td><td>402</td><td>Insufficient wallet balance</td></tr>
+    <tr><td>RATE_LIMITED</td><td>429</td><td>Too many requests</td></tr>
+    <tr><td>INTERNAL_ERROR</td><td>500</td><td>Unexpected server error</td></tr>
+    <tr><td>SERVICE_UNAVAILABLE</td><td>503</td><td>External service unavailable</td></tr>
+  </table>
+
+  <p><strong>Always extract <code>data</code>:</strong> On success, your actual payload is always inside the <code>.data</code> field.</p>
+</section>
+
+<section id="api-auth">
+  <h2>Auth Endpoints</h2>
+  <p>All routes are under <code>/api/auth/*</code>, auto-generated by Better Auth. Responses are <strong>not enveloped</strong>.</p>
+
+  <div class="endpoint"><span class="method-badge method-post">POST</span> <code>/api/auth/sign-up/email</code></div>
+  <p>Create account. Rate limited: 20 req/hour.</p>
+  <pre><code>// Request
+{ "name": "John", "email": "john@example.com", "password": "securePass123" }
+
+// Success (200)
+{ "user": { "id": "...", "name": "John", "email": "..." }, "session": { "token": "..." } }</code></pre>
+
+  <div class="endpoint"><span class="method-badge method-post">POST</span> <code>/api/auth/sign-in/email</code></div>
+  <pre><code>// Request
+{ "email": "john@example.com", "password": "securePass123" }
+
+// Success (200)
+{ "user": { "id": "...", "name": "...", "role": "user" }, "session": { "token": "..." } }</code></pre>
+
+  <div class="endpoint"><span class="method-badge method-post">POST</span> <code>/api/auth/sign-out</code></div>
+  <p>Clears session. Returns <code>{}</code>.</p>
+
+  <div class="endpoint"><span class="method-badge method-get">GET</span> <code>/api/auth/session</code></div>
+  <p>Get current session. Returns user + session object, or <code>{ "success": false }</code> if unauthenticated.</p>
+</section>
+
+<section id="api-sessions">
+  <h2>Session Endpoints</h2>
+  <p>All require authentication. Rate limited: 20 req/min.</p>
+
+  <h3>POST /api/sessions/create</h3>
+  <p>Initiate a call to a companion.</p>
+  <pre><code>// Request
+{ "calleeId": "usr_xxx", "callType": "video" }
+
+// Success
+{ "data": { "sessionId": "uuid", "state": "initiated", "callType": "video", "startTime": "..." } }
+
+// Errors: BAD_REQUEST (self-call), NOT_FOUND (callee), CONFLICT (already in call),
+//         FORBIDDEN (blocked), PAYMENT_REQUIRED (insufficient balance)</code></pre>
+
+  <h3>POST /api/sessions/accept</h3>
+  <p>Accept an incoming call. Generates Agora tokens for both parties.</p>
+  <pre><code>// Request
+{ "sessionId": "uuid" }
+
+// Success — note: "token" is YOUR token, "callerToken" is the caller's
+{ "data": {
+    "sessionId": "uuid", "state": "active",
+    "channelName": "tb_xxx", "token": "007...", "uid": 123,
+    "callerToken": "007...", "callerUid": 456, "appId": "agora_xxx",
+    "callType": "video", "callerId": "usr_xxx"
+}}</code></pre>
+
+  <h3>POST /api/sessions/decline</h3>
+  <pre><code>{ "sessionId": "uuid" } → { "data": { "sessionId": "uuid", "state": "declined" } }</code></pre>
+
+  <h3>POST /api/sessions/end</h3>
+  <p>End active call. Calculates duration, deducts balance, restores presence.</p>
+  <pre><code>{ "sessionId": "uuid" } → { "data": { "sessionId": "uuid", "state": "ended", "duration": 330 } }</code></pre>
+
+  <h3>POST /api/sessions/refresh-token</h3>
+  <p>Refresh Agora token mid-call (~30s before expiry).</p>
+  <pre><code>{ "channelName": "tb_xxx", "uid": 123 } → { "data": { "token": "007..." } }</code></pre>
+
+  <h3>GET /api/sessions/active</h3>
+  <p>Get current active session (if any). Returns <code>null</code> in data if none.</p>
+
+  <h3>GET /api/sessions/history</h3>
+  <p>Paginated history: <code>?limit=20&amp;offset=0</code></p>
+  <pre><code>{ "data": { "sessions": [...], "total": 42 } }</code></pre>
+
+  <h3>GET /api/sessions/:sessionId</h3>
+  <p>Get a single session by ID.</p>
+</section>
+
+<section id="api-users">
+  <h2>User Endpoints</h2>
+
+  <h3>GET /api/users/me</h3>
+  <p>Get authenticated user's full profile.</p>
+
+  <h3>PUT /api/users/me/profile</h3>
+  <p>Update profile fields (name, avatar, bio, gender, phone, city, country, interests, languages, tags, dob).</p>
+
+  <h3>PUT /api/users/me/status</h3>
+  <pre><code>{ "isOnline": true } → { "data": { "isOnline": true } }</code></pre>
+
+  <h3>GET /api/users/me/rtm-token</h3>
+  <p>Fetch Agora RTM token for signaling/presence.</p>
+  <pre><code>{ "data": { "token": "007...", "appId": "agora_xxx" } }</code></pre>
+
+  <h3>GET /api/users</h3>
+  <p>List all users (searchable/filterable).</p>
+
+  <h3>GET /api/users/:userId</h3>
+  <p>Get user by ID.</p>
+
+  <h3>GET /api/users/:userId/presence</h3>
+  <p>Get a user's presence state.</p>
+</section>
+
+<section id="api-wallet">
+  <h2>Wallet Endpoints</h2>
+
+  <h3>GET /api/wallet/balance</h3>
+  <pre><code>{ "data": { "balance": 500, "totalCredited": 1500, "totalDebited": 1000 } }</code></pre>
+
+  <h3>GET /api/wallet/summary</h3>
+  <p>Full wallet summary with timestamps.</p>
+
+  <h3>POST /api/wallet/create-order</h3>
+  <pre><code>// Request
+{ "amount": 500 }
+
+// Success — use gatewayConfig for Razorpay checkout
+{ "data": {
+    "orderId": "order_xxx", "amount": 500, "currency": "INR",
+    "credits": 500, "transactionId": "txn_uuid",
+    "gatewayConfig": { "key": "rzp_...", "amount": 50000, ... }
+}}</code></pre>
+
+  <h3>POST /api/wallet/verify-payment</h3>
+  <pre><code>// Request
+{ "orderId": "order_xxx", "paymentId": "pay_xxx", "signature": "sig..." }
+
+// Success
+{ "data": { "success": true, "credits": 500, "newBalance": 1000, "transactionId": "txn_uuid" } }</code></pre>
+
+  <h3>GET /api/wallet/transactions</h3>
+  <p>Paginated, filterable: <code>?type=debit_call&amp;status=success&amp;from=...&amp;to=...&amp;sort=desc</code></p>
+
+  <h3>POST /api/wallet/withdraw</h3>
+  <p>Companion requests payout of pending earnings.</p>
+  <pre><code>{ "amount": 200, "paymentMethod": "upi", "paymentDetails": "user@upi" }</code></pre>
+
+  <h3>POST /api/wallet/add-demo-coins</h3>
+  <p>Add demo credits for testing (dev only).</p>
+
+  <h3>POST /api/wallet/webhook</h3>
+  <p>Razorpay webhook endpoint. <strong>NOT enveloped</strong>. Signature-verified.</p>
+</section>
+
+<section id="api-companions">
+  <h2>Companion Endpoints</h2>
+  <p>Public — no authentication required.</p>
+
+  <h3>GET /api/companions</h3>
+  <p>Search/browse companions. Query params: <code>gender</code>, <code>language</code>, <code>minPrice</code>, <code>maxPrice</code>, <code>isOnline</code>.</p>
+  <pre><code>{ "data": { "companions": [{
+    "id": "usr_xxx", "name": "...", "avatar": "...",
+    "priceVoice": 5, "priceVideo": 12,
+    "rating": 4.5, "reviewCount": 42,
+    "isOnline": true, "presenceState": "online",
+    "verified": true, "tags": [...], "languages": [...]
+}]}}</code></pre>
+
+  <h3>GET /api/companions/:id</h3>
+  <p>Get single companion details.</p>
+</section>
+
+<section id="api-admin">
+  <h2>Admin Endpoints</h2>
+  <p>All under <code>/api/admin/*</code>. Require <code>requireAdmin</code> middleware.</p>
+
+  <h3>User Management</h3>
+  <table>
+    <tr><th>Method</th><th>Path</th><th>Purpose</th></tr>
+    <tr><td>GET</td><td>/api/admin/users</td><td>List all users</td></tr>
+    <tr><td>GET</td><td>/api/admin/users/:id</td><td>Get user detail</td></tr>
+    <tr><td>POST</td><td>/api/admin/users/:id/ban</td><td>Ban a user</td></tr>
+    <tr><td>POST</td><td>/api/admin/users/:id/unban</td><td>Unban a user</td></tr>
+    <tr><td>POST</td><td>/api/admin/users/:id/suspend</td><td>Suspend a user</td></tr>
+    <tr><td>PUT</td><td>/api/admin/users/:id/role</td><td>Change user role</td></tr>
+    <tr><td>GET</td><td>/api/admin/users/:id/activity</td><td>Get user activity</td></tr>
+  </table>
+
+  <h3>Companion Management</h3>
+  <table>
+    <tr><td>GET</td><td>/api/admin/companions</td><td>List companions</td></tr>
+    <tr><td>GET</td><td>/api/admin/companions/:id</td><td>Companion detail</td></tr>
+    <tr><td>GET</td><td>/api/admin/companions/:id/metrics</td><td>Companion metrics</td></tr>
+  </table>
+
+  <h3>Revenue &amp; Transactions</h3>
+  <table>
+    <tr><td>GET</td><td>/api/admin/revenue/overview</td><td>Revenue overview</td></tr>
+    <tr><td>GET</td><td>/api/admin/revenue/transactions</td><td>All transactions</td></tr>
+  </table>
+
+  <h3>Payouts</h3>
+  <table>
+    <tr><td>GET</td><td>/api/admin/payouts</td><td>List payout requests</td></tr>
+    <tr><td>POST</td><td>/api/admin/payouts/:id/process</td><td>Process a payout</td></tr>
+  </table>
+
+  <h3>Verification</h3>
+  <table>
+    <tr><td>GET</td><td>/api/admin/verification/pending</td><td>Pending verifications</td></tr>
+    <tr><td>POST</td><td>/api/admin/verification/documents/:id/review</td><td>Review document</td></tr>
+    <tr><td>GET</td><td>/api/admin/verification/history/:userId</td><td>User verification history</td></tr>
+  </table>
+
+  <h3>Analytics (6 endpoints)</h3>
+  <table>
+    <tr><td>GET</td><td>/api/admin/analytics/metrics</td><td>Key metrics</td></tr>
+    <tr><td>GET</td><td>/api/admin/analytics/user-growth</td><td>User growth chart</td></tr>
+    <tr><td>GET</td><td>/api/admin/analytics/sessions</td><td>Session analytics</td></tr>
+    <tr><td>GET</td><td>/api/admin/analytics/revenue</td><td>Revenue analytics</td></tr>
+    <tr><td>GET</td><td>/api/admin/analytics/geographic</td><td>Geographic distribution</td></tr>
+    <tr><td>GET</td><td>/api/admin/analytics/leaderboard</td><td>Top companions</td></tr>
+    <tr><td>GET</td><td>/api/admin/analytics/retention</td><td>User retention</td></tr>
+  </table>
+
+  <h3>Monitoring (5 endpoints)</h3>
+  <table>
+    <tr><td>GET</td><td>/api/admin/monitoring/realtime</td><td>Real-time stats</td></tr>
+    <tr><td>GET</td><td>/api/admin/monitoring/websocket</td><td>WebSocket status</td></tr>
+    <tr><td>GET</td><td>/api/admin/monitoring/health</td><td>Server health</td></tr>
+    <tr><td>GET</td><td>/api/admin/monitoring/database</td><td>Database health</td></tr>
+    <tr><td>GET</td><td>/api/admin/monitoring/errors</td><td>Recent errors</td></tr>
+    <tr><td>GET</td><td>/api/admin/monitoring/uptime</td><td>Server uptime</td></tr>
+  </table>
+
+  <h3>Settings &amp; Audit</h3>
+  <table>
+    <tr><td>GET</td><td>/api/admin/settings</td><td>All settings</td></tr>
+    <tr><td>PUT</td><td>/api/admin/settings/:key</td><td>Update setting</td></tr>
+    <tr><td>GET</td><td>/api/admin/audit-logs</td><td>Audit log</td></tr>
+  </table>
+
+  <h3>Exports</h3>
+  <table>
+    <tr><td>GET</td><td>/api/admin/export/users</td><td>Export user list</td></tr>
+    <tr><td>GET</td><td>/api/admin/export/transactions</td><td>Export transactions</td></tr>
+    <tr><td>GET</td><td>/api/admin/export/companions</td><td>Export companion list</td></tr>
+  </table>
+</section>
+
+<!-- ==================== WEBSOCKET ==================== -->
+<section id="websocket">
+  <h2>WebSocket Events</h2>
+  <p>Connected at <code>ws://localhost:3001/ws</code> (dev) or <code>wss://api.talkbuddys.com/ws</code> (production).</p>
+  <p>Authenticated via session cookie or <code>?token=&lt;session_token&gt;</code> query param.</p>
+  <p>Heartbeat: server pings every 30s — client must respond with pong.</p>
+
+  <h3>Server → Client Events</h3>
+  <table>
+    <tr><th>Event</th><th>Payload</th><th>Description</th></tr>
+    <tr>
+      <td><code>walletBalanceUpdate</code></td>
+      <td><code>{ sessionId, newBalance, deducted }</code></td>
+      <td>Real-time balance deduction every 10s during call</td>
+    </tr>
+    <tr>
+      <td><code>callBillingWarning</code></td>
+      <td><code>{ sessionId, remainingBalance, estimatedMinutesLeft }</code></td>
+      <td>Low balance — less than 2 minutes remaining</td>
+    </tr>
+    <tr>
+      <td><code>callBillingEnd</code></td>
+      <td><code>{ sessionId }</code></td>
+      <td>Call ended by server due to zero balance</td>
+    </tr>
+    <tr>
+      <td><code>callEnded</code></td>
+      <td><code>{ sessionId }</code></td>
+      <td>Remote party ended the call</td>
+    </tr>
+    <tr>
+      <td><code>presenceUpdate</code></td>
+      <td><code>{ userId, state }</code></td>
+      <td>Real-time online/offline/busy status change</td>
+    </tr>
+    <tr>
+      <td><code>callTimeout</code></td>
+      <td><code>{ sessionId }</code></td>
+      <td>Initiated session timed out (60s)</td>
+    </tr>
+  </table>
+
+  <h3>Reconnection</h3>
+  <p>Client-side <code>BillingWebSocket</code> auto-reconnects with exponential backoff: 1s → 2s → 4s → 8s → 10s (max 5 attempts).</p>
+</section>
+
+<!-- ==================== CALL LIFECYCLE ==================== -->
+<section id="call-lifecycle">
+  <h2>Call Lifecycle</h2>
+
+  <h3>State Machine</h3>
+  <pre><code>initiated → active → ended
+              ↘ declined
+              ↘ timeout   (60s no response)</code></pre>
+
+  <h3>1. Initiation</h3>
+  <ol>
+    <li>Caller clicks [Voice Call] or [Video Call] on CompanionCard</li>
+    <li>Client checks wallet balance ≥ 1 minute of the call rate</li>
+    <li><code>POST /api/sessions/create</code> — server validates users, checks blocks/conflicts</li>
+    <li>Server creates <code>callSession</code> (state: "initiated")</li>
+    <li>WebSocket notifies callee of incoming call</li>
+    <li>UI shows CallingModal with ringing animation and cancel button</li>
+  </ol>
+
+  <h3>2. Acceptance</h3>
+  <ol>
+    <li>Callee clicks Accept → <code>POST /api/sessions/accept</code></li>
+    <li>Server verifies caller has sufficient balance for 1 minute</li>
+    <li>State → "active", startTime reset</li>
+    <li>Agora RTC tokens generated for both parties</li>
+    <li>Both clients join Agora channel using tokens</li>
+    <li><code>CallBillingService.startBilling()</code> begins 10-second billing cycle</li>
+    <li>Fullscreen ActiveCallInterface renders with remote video and controls</li>
+  </ol>
+
+  <h3>3. Active Call — Billing</h3>
+  <ul>
+    <li><strong>Rates:</strong> Voice = 5 credits/min, Video = 12 credits/min (configurable per companion)</li>
+    <li><strong>Cycle:</strong> 10-second intervals with fractional credit accumulation</li>
+    <li>Every 10s: credits deducted from caller's wallet via WebSocket (<code>walletBalanceUpdate</code>)</li>
+    <li>Companion earnings updated in real-time</li>
+    <li>Balance &lt; 2 minutes remaining → <code>callBillingWarning</code> sent</li>
+    <li>Balance = 0 → server calls <code>callBillingEnd</code>, auto-ends call</li>
+    <li>Single consolidated <code>walletTransaction</code> created at call end (not per interval)</li>
+  </ul>
+
+  <h3>4. Teardown</h3>
+  <ol>
+    <li>Either party clicks End → <code>POST /api/sessions/end</code></li>
+    <li><code>CallBillingService.stopBilling()</code> records final transaction</li>
+    <li>Session state → "ended" with duration and cost</li>
+    <li>Presence restored to "online" for both users</li>
+    <li>WebSocket broadcasts <code>callEnded</code> to the other party</li>
+    <li>Both clients leave Agora channel, cleanup tracks</li>
+  </ol>
+</section>
+
+<section id="agora-integration">
+  <h2>Agora Integration</h2>
+
+  <h3>RTC (Video/Audio) — useAgora hook</h3>
+  <table>
+    <tr><td>Config</td><td><code>{ mode: "rtc", codec: "vp8" }</code></td></tr>
+    <tr><td>Join</td><td><code>client.join(appId, channel, token, uid)</code></td></tr>
+    <tr><td>Audio</td><td><code>AgoraRTC.createMicrophoneAudioTrack()</code></td></tr>
+    <tr><td>Video</td><td><code>AgoraRTC.createCameraVideoTrack()</code> (video calls only)</td></tr>
+    <tr><td>Publish</td><td><code>client.publish([audioTrack, videoTrack])</code></td></tr>
+  </table>
+  <p>Events handled: <code>user-published</code>, <code>user-unpublished</code>, <code>user-joined</code>, <code>user-left</code>, <code>connection-state-change</code>, <code>token-privilege-will-expire</code> (auto-refresh).</p>
+
+  <h3>RTM (Signaling/Presence) — useAgoraSignaling hook</h3>
+  <ul>
+    <li>Singleton <code>sharedRtm</code> instance (prevents multiple logins per tab)</li>
+    <li>Connects via RTM token from <code>/api/users/me/rtm-token</code></li>
+    <li>Subscribes to <code>tb_presence</code> channel with presence events</li>
+    <li>Message types over RTM: <code>call</code>, <code>callAccepted</code>, <code>callDeclined</code>, <code>callEnded</code></li>
+    <li>Presence state: <code>setState({ status: "online"|"offline" })</code></li>
+    <li>Events: REMOTE_JOIN, REMOTE_STATE_CHANGED, REMOTE_LEAVE, REMOTE_TIMEOUT, SNAPSHOT</li>
+    <li>Falls back to WebSocket <code>presenceUpdate</code> for instant presence</li>
+  </ul>
+</section>
+
+<!-- ==================== FRONTEND ==================== -->
+<section id="frontend-arch">
+  <h2>Frontend Architecture</h2>
+
+  <h3>Component Tree</h3>
+  <pre><code>main.tsx
+├── QueryClientProvider (@tanstack/react-query)
+│   ├── TooltipProvider
+│   │   ├── Toaster (sonner)
+│   │   ├── PushNotificationInitializer
+│   │   └── RouterProvider
+│   │       └── AppLayout
+│   │           ├── Home (landing page)
+│   │           ├── AuthPage (login/signup)
+│   │           ├── Dashboard (user: browse/profile/wallet)
+│   │           ├── CompanionDashboard
+│   │           ├── AdminLayout → 10 admin pages
+│   │           └── NotFound</code></pre>
+
+  <h3>State Management</h3>
+  <table>
+    <tr><th>Mechanism</th><th>Scope</th><th>Purpose</th></tr>
+    <tr><td>@tanstack/react-query</td><td>App-wide</td><td>Server state caching, staleTime: Infinity</td></tr>
+    <tr><td>better-auth useSession()</td><td>App-wide</td><td>Auth session (user, role, login state)</td></tr>
+    <tr><td>use-toast</td><td>App-wide</td><td>Toast notifications (reducer, singleton state)</td></tr>
+    <tr><td>useAgora</td><td>Per-page</td><td>RTC client + tracks + remote users</td></tr>
+    <tr><td>useAgoraSignaling</td><td>Per-page</td><td>RTM client (shared singleton)</td></tr>
+    <tr><td>BillingWebSocket</td><td>Singleton</td><td>Billing events + presence</td></tr>
+    <tr><td>Local state</td><td>Per-page</td><td>Tabs, call state machines, forms, dark mode</td></tr>
+  </table>
+
+  <h3>Key Hooks</h3>
+  <table>
+    <tr><td>useAgora</td><td>RTC: joinChannel, leaveChannel, toggleAudio, toggleVideo, switchCamera, token refresh</td></tr>
+    <tr><td>useAgoraSignaling</td><td>RTM: connect, sendCallInvitation, sendCallAccepted, sendCallDeclined, sendCallEnded, presence</td></tr>
+    <tr><td>usePushNotifications</td><td>Web Push: enable, disable, isSupported, permission check</td></tr>
+    <tr><td>useIsMobile</td><td>Media query breakpoint (768px)</td></tr>
+    <tr><td>useToast</td><td>Toast state + toast() function</td></tr>
+  </table>
+</section>
+
+<section id="routing">
+  <h2>Routing</h2>
+  <p><strong>TanStack Router</strong> v1 — file-based, type-safe. Subdomain-aware via <code>isAdminSubdomain()</code>.</p>
+
+  <h3>Main Domain</h3>
+  <table>
+    <tr><td><code>/</code></td><td>Home (landing page)</td></tr>
+    <tr><td><code>/login</code></td><td>AuthPage (mode="login")</td></tr>
+    <tr><td><code>/signup</code></td><td>AuthPage (mode="signup")</td></tr>
+    <tr><td><code>/dashboard</code></td><td>User Dashboard</td></tr>
+    <tr><td><code>/companion</code></td><td>Companion Dashboard</td></tr>
+    <tr><td><code>/admin</code></td><td>AdminLayout → Overview</td></tr>
+    <tr><td><code>/admin/users</code></td><td>UserManagement</td></tr>
+    <tr><td><code>/admin/users/$userId</code></td><td>UserDetail</td></tr>
+    <tr><td><code>/admin/companions</code></td><td>CompanionManagement</td></tr>
+    <tr><td><code>/admin/revenue</code></td><td>RevenueManagement</td></tr>
+    <tr><td><code>/admin/verification</code></td><td>VerificationQueue</td></tr>
+    <tr><td><code>/admin/analytics</code></td><td>AnalyticsDashboard</td></tr>
+    <tr><td><code>/admin/monitoring</code></td><td>AppMonitoring</td></tr>
+    <tr><td><code>/admin/settings</code></td><td>AdminSettings</td></tr>
+  </table>
+
+  <h3>Admin Subdomain (<code>admin.talkbuddys.com</code>)</h3>
+  <p>When detected on admin subdomain, admin routes are served at root (<code>/</code> instead of <code>/admin</code>). A separate <code>/login</code> renders a specialized AdminLogin page.</p>
+</section>
+
+<section id="call-ui">
+  <h2>Call UI Flow</h2>
+
+  <h3>Outgoing Call</h3>
+  <ol>
+    <li>User clicks [Voice/Video Call] on CompanionCard</li>
+    <li>Dashboard verifies wallet balance</li>
+    <li><code>api.sessions.create()</code> → creates session</li>
+    <li><code>signaling.sendCallInvitation()</code> → RTM "call" message</li>
+    <li><strong>CallingModal</strong> shown — ringing animation + cancel button</li>
+    <li>On cancel: <code>api.sessions.end()</code> + RTM callEnded</li>
+  </ol>
+
+  <h3>Incoming Call</h3>
+  <ol>
+    <li>RTM receives "call" message → <code>signaling.onCallInvitation</code></li>
+    <li><strong>IncomingCallModal</strong> appears — 30s auto-decline countdown</li>
+    <li>Accept → <code>api.sessions.accept()</code> → join Agora → ActiveCallInterface</li>
+    <li>Decline → <code>api.sessions.decline()</code> → RTM callDeclined</li>
+  </ol>
+
+  <h3>Active Call UI</h3>
+  <pre><code>ActiveCallInterface (fullscreen overlay)
+├── Remote video (fullscreen) / Avatar + audio viz (voice)
+├── Local video (PIP, bottom-right)
+├── Connection status banner (RECONNECTING)
+├── BillingDisplay (top bar)
+│   ├── Timer (HH:MM:SS)
+│   ├── Cost so far (₹)
+│   ├── Rate/min
+│   ├── Remaining balance
+│   └── Low balance warning (&lt; 2 min)
+└── Bottom controls
+    ├── Mic toggle | Video toggle | Speaker toggle
+    ├── Switch Camera (video only)
+    └── End Call (red)</code></pre>
+</section>
+
+<section id="payment-ui">
+  <h2>Payment UI Flow</h2>
+
+  <h3>Adding Credits</h3>
+  <ol>
+    <li>User opens Wallet tab in Dashboard</li>
+    <li>Selects ₹100, ₹500, ₹1000, or custom amount</li>
+    <li><code>api.wallet.createOrder(amount)</code> → gets orderId + gatewayConfig</li>
+    <li><code>openRazorpayCheckout()</code> — loads Razorpay checkout.js dynamically</li>
+    <li>User completes payment in Razorpay modal</li>
+    <li>Modal resolves with <code>{ payment_id, order_id, signature }</code></li>
+    <li><code>api.wallet.verifyPayment()</code> — server verifies HMAC-SHA256 signature</li>
+    <li>Wallet balance updated, toast confirmation shown</li>
+  </ol>
+
+  <h3>Companion Withdrawal</h3>
+  <ol>
+    <li>Companion opens WithdrawDialog from CompanionDashboard</li>
+    <li>Enters amount (min ₹100, max = earningsPending)</li>
+    <li>Selects payment method: Bank Transfer or UPI</li>
+    <li>Enters account details</li>
+    <li><code>api.wallet.withdraw()</code> → creates payout record</li>
+  </ol>
+</section>
+
+<!-- ==================== OPS ==================== -->
+<section id="env-vars">
+  <h2>Environment Variables</h2>
+
+  <h3>Server</h3>
+  <table>
+    <tr><th>Variable</th><th>Required</th><th>Description</th></tr>
+    <tr><td>PORT</td><td>Yes</td><td>Server port (default 3001)</td></tr>
+    <tr><td>NODE_ENV</td><td>Yes</td><td>development | production</td></tr>
+    <tr><td>DATABASE_URL</td><td>Yes</td><td>PostgreSQL connection string</td></tr>
+    <tr><td>BETTER_AUTH_SECRET</td><td>Yes</td><td>Auth signing secret (32+ chars)</td></tr>
+    <tr><td>BETTER_AUTH_URL</td><td>Yes</td><td>Auth server base URL</td></tr>
+    <tr><td>CORS_ORIGIN</td><td>Yes</td><td>Comma-separated allowed origins</td></tr>
+    <tr><td>AGORA_APP_ID</td><td>Yes</td><td>Agora app ID</td></tr>
+    <tr><td>AGORA_APP_CERTIFICATE</td><td>Yes</td><td>Agora certificate for token generation</td></tr>
+    <tr><td>RAZORPAY_KEY_ID</td><td>Yes</td><td>Razorpay key ID</td></tr>
+    <tr><td>RAZORPAY_KEY_SECRET</td><td>Yes</td><td>Razorpay key secret</td></tr>
+    <tr><td>RAZORPAY_WEBHOOK_SECRET</td><td>Yes</td><td>Razorpay webhook secret</td></tr>
+    <tr><td>RAZORPAY_TEST_KEY_ID</td><td>No</td><td>Test mode key</td></tr>
+    <tr><td>RAZORPAY_TEST_KEY_SECRET</td><td>No</td><td>Test mode secret</td></tr>
+    <tr><td>AGORA_TOKEN_EXPIRY</td><td>No</td><td>Token expiry in seconds (default 3600)</td></tr>
+    <tr><td>CREDIT_CONVERSION_RATE</td><td>No</td><td>INR → credits ratio (default 1)</td></tr>
+    <tr><td>MIN_RECHARGE_AMOUNT</td><td>No</td><td>Min recharge in INR (default 50)</td></tr>
+    <tr><td>MAX_RECHARGE_AMOUNT</td><td>No</td><td>Max recharge in INR (default 50000)</td></tr>
+    <tr><td>DB_CONNECTION_TIMEOUT_MS</td><td>No</td><td>DB connection timeout (default 5000)</td></tr>
+    <tr><td>STARTUP_DEPENDENCY_TIMEOUT_MS</td><td>No</td><td>Startup dependency wait (default 4000)</td></tr>
+  </table>
+
+  <h3>Client</h3>
+  <table>
+    <tr><td>VITE_API_URL</td><td>API base URL</td></tr>
+    <tr><td>VITE_AGORA_APP_ID</td><td>Agora app ID</td></tr>
+    <tr><td>VITE_FIREBASE_*</td><td>Firebase config (API key, project ID, etc.)</td></tr>
+  </table>
+</section>
+
+<section id="scripts">
+  <h2>Scripts</h2>
+
+  <h3>Server</h3>
+  <table>
+    <tr><td><code>npm run dev</code></td><td>Start dev server (tsx watch)</td></tr>
+    <tr><td><code>npm run build</code></td><td>Compile TypeScript</td></tr>
+    <tr><td><code>npm start</code></td><td>Run compiled server</td></tr>
+    <tr><td><code>npm test</code></td><td>Run tests (vitest)</td></tr>
+    <tr><td><code>npm run test:run</code></td><td>Run tests once</td></tr>
+    <tr><td><code>npm run db:generate</code></td><td>Generate Drizzle migrations</td></tr>
+    <tr><td><code>npm run db:migrate</code></td><td>Run Drizzle migrations</td></tr>
+    <tr><td><code>npm run db:push</code></td><td>Push schema to DB (dev)</td></tr>
+    <tr><td><code>npm run db:studio</code></td><td>Open Drizzle Studio</td></tr>
+  </table>
+
+  <h3>Client</h3>
+  <table>
+    <tr><td><code>npm run dev</code></td><td>Start Vite dev server</td></tr>
+    <tr><td><code>npm run build</code></td><td>TypeScript check + Vite build</td></tr>
+    <tr><td><code>npm run lint</code></td><td>ESLint</td></tr>
+    <tr><td><code>npm run preview</code></td><td>Preview production build</td></tr>
+  </table>
+</section>
+
+<section id="deployment">
+  <h2>Deployment</h2>
+
+  <h3>Build</h3>
+  <pre><code># Server
+cd server && npm run build    # → dist/
+
+# Client
+cd client && npm run build    # → dist/</code></pre>
+
+  <h3>Production Server</h3>
+  <pre><code>cd server
+npm start    # node dist/server.js</code></pre>
+
+  <h3>Security Checklist</h3>
+  <ul>
+    <li>Set <code>NODE_ENV=production</code></li>
+    <li>Use strong <code>BETTER_AUTH_SECRET</code> (32+ chars)</li>
+    <li>Enable <code>secure: true</code> cookies (automatic in production)</li>
+    <li>Configure <code>CORS_ORIGIN</code> to exact production domains</li>
+    <li>Use live Razorpay keys (not test keys)</li>
+    <li>Set up Razorpay webhook endpoint with secret verification</li>
+    <li>Enable HTTPS for both client and server</li>
+    <li>Use a connection pool for PostgreSQL</li>
+    <li>Set up monitoring alerts for WebSocket health</li>
+    <li>Configure proper Agora token expiry</li>
+  </ul>
+
+  <h3>Database Hosting</h3>
+  <p>Designed to work with Neon, Render, or Railway PostgreSQL. Set <code>DATABASE_URL</code> to your hosted instance.</p>
+</section>
+
+</main>
+
+<script>
+// Sidebar active tracking
+const sections = document.querySelectorAll('section[id]');
+const navLinks = document.querySelectorAll('.sidebar nav a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      navLinks.forEach(a => a.classList.remove('active'));
+      const active = document.querySelector(`.sidebar nav a[href="#${entry.target.id}"]`);
+      if (active) active.classList.add('active');
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+sections.forEach(s => observer.observe(s));
+
+// Dark mode
+function toggleTheme() {
+  document.documentElement.classList.toggle('dark');
+  localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+}
+if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+  document.documentElement.classList.add('dark');
+}
+</script>
+</body>
+</html>

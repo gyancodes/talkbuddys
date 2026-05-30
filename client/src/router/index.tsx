@@ -117,12 +117,6 @@ const adminVerificationRoute = createRoute({
   component: Admin.VerificationQueue,
 });
 
-const adminAnalyticsRoute = createRoute({
-  getParentRoute: () => adminRoute,
-  path: "analytics",
-  component: Admin.AnalyticsDashboard,
-});
-
 const adminMonitoringRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "monitoring",
@@ -135,6 +129,12 @@ const adminSettingsRoute = createRoute({
   component: Admin.AdminSettings,
 });
 
+const adminPayoutsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "payouts",
+  component: Admin.PayoutManagement,
+});
+
 const adminChildren = [
   adminIndexRoute,
   adminUsersRoute,
@@ -143,9 +143,9 @@ const adminChildren = [
   adminCompanionDetailRoute,
   adminRevenueRoute,
   adminVerificationRoute,
-  adminAnalyticsRoute,
   adminMonitoringRoute,
   adminSettingsRoute,
+  adminPayoutsRoute,
 ];
 
 // ─── Subdomain Admin Routes (at root level on admin.*) ──────
@@ -214,12 +214,6 @@ const subAdminVerificationRoute = createRoute({
   component: Admin.VerificationQueue,
 });
 
-const subAdminAnalyticsRoute = createRoute({
-  getParentRoute: () => subdomainAdminRoute,
-  path: "/analytics",
-  component: Admin.AnalyticsDashboard,
-});
-
 const subAdminMonitoringRoute = createRoute({
   getParentRoute: () => subdomainAdminRoute,
   path: "/monitoring",
@@ -232,6 +226,12 @@ const subAdminSettingsRoute = createRoute({
   component: Admin.AdminSettings,
 });
 
+const subAdminPayoutsRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/payouts",
+  component: Admin.PayoutManagement,
+});
+
 const subdomainAdminChildren = [
   subAdminIndexRoute,
   subAdminUsersRoute,
@@ -240,9 +240,9 @@ const subdomainAdminChildren = [
   subAdminCompanionDetailRoute,
   subAdminRevenueRoute,
   subAdminVerificationRoute,
-  subAdminAnalyticsRoute,
   subAdminMonitoringRoute,
   subAdminSettingsRoute,
+  subAdminPayoutsRoute,
 ];
 
 // ─── NotFound route ─────────────────────────────────────────

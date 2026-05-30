@@ -1,4 +1,4 @@
-import { Phone, Video } from "lucide-react";
+import { Phone, Video, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getDisplayedRate } from "@/lib/callRates";
 
@@ -117,6 +117,19 @@ export function CompanionCard({
             <p className="text-white/60 text-xs mt-0.5 line-clamp-1 drop-shadow">
               {companion.bio}
             </p>
+          )}
+          {(companion.rating ?? 0) > 0 && (
+            <div className="flex items-center gap-1 mt-1">
+              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+              <span className="text-white/80 text-xs font-medium">
+                {companion.rating?.toFixed(1)}
+              </span>
+              {companion.reviewCount ? (
+                <span className="text-white/40 text-[10px]">
+                  ({companion.reviewCount})
+                </span>
+              ) : null}
+            </div>
           )}
         </div>
       </div>

@@ -5,7 +5,7 @@ export { default as UserDetail } from "./UserDetail";
 export { default as CompanionManagement } from "./CompanionManagement";
 export { default as RevenueManagement } from "./RevenueManagement";
 export { default as VerificationQueue } from "./VerificationQueue";
-export { default as AnalyticsDashboard } from "./AnalyticsDashboard";
 export { default as AppMonitoring } from "./AppMonitoring";
 export { default as AdminSettings } from "./AdminSettings";
+export { default as PayoutManagement } from "./PayoutManagement";
 export { default as AdminLogin } from "./AdminLogin";

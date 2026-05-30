@@ -174,29 +174,15 @@ export function useAgora() {
             prevState: ConnectionState,
             reason?: ConnectionDisconnectedReason,
           ) => {
-            // Log removed for production
             setState((prev) => ({
               ...prev,
               connectionState: curState,
             }));
-
-            if (curState === "DISCONNECTED") {
-              // Log removed for production
-            }
-
-            if (curState === "RECONNECTING") {
-              // Log removed for production
-            }
-
-            if (curState === "CONNECTED" && prevState === "RECONNECTING") {
-              // Log removed for production
-            }
           },
         );
 
         // Handle token expiry — refresh token mid-call
         client.on("token-privilege-will-expire", async () => {
-          // Log removed for production
           try {
             const info = channelInfoRef.current;
             if (info) {
@@ -215,11 +201,13 @@ export function useAgora() {
               const data = await res.json();
               if (data.success && data.data.token) {
                 await client.renewToken(data.data.token);
-                // Log removed for production
+              } else {
+                console.warn("Token refresh returned no token — call may drop when token expires");
               }
             }
           } catch (err) {
-            // Error hidden for production
+            console.warn("Token refresh failed — call may drop when token expires", err);
+            // Network drop timer will handle the disconnection if it occurs
           }
         });
 

@@ -10,19 +10,20 @@ import {
   Clock,
   RefreshCw,
   Loader2,
+  Cpu,
+  HardDrive,
+  Users,
+  UserCheck,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export default function AppMonitoring() {
-  const [realtime, setRealtime] = useState<any>(null);
-  const [health, setHealth] = useState<any>(null);
-  const [dbStatus, setDbStatus] = useState<any>(null);
-  const [errors, setErrors] = useState<any[]>([]);
-  const [uptime, setUptime] = useState<any>(null);
+  const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const intervalRef = useRef<any>(null);
 
   const fetchAll = async () => {
@@ -34,11 +35,8 @@ export default function AppMonitoring() {
         api.admin.monitoring.getErrors(20),
         api.admin.monitoring.getUptime(),
       ]);
-      setRealtime(rt);
-      setHealth(h);
-      setDbStatus(db);
-      setErrors(errs);
-      setUptime(up);
+      setData({ realtime: rt, health: h, database: db, errors: errs, uptime: up });
+      setLastUpdated(new Date());
     } catch (error) {
       console.error("Failed to fetch monitoring data:", error);
     } finally {
@@ -67,16 +65,28 @@ export default function AppMonitoring() {
     );
   }
 
+  const rt = data?.realtime || {};
+  const h = data?.health || {};
+  const db = data?.database || {};
+  const errs = data?.errors || [];
+  const up = data?.uptime || {};
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">App Monitoring</h1>
+          <h1 className="text-2xl font-bold tracking-tight">App Monitoring</h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            Real-time system health and performance metrics.
+            Real-time system health, performance, and call metrics.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          {lastUpdated && (
+            <span className="text-xs text-zinc-400">
+              Last updated: {lastUpdated.toLocaleTimeString()}
+            </span>
+          )}
           <Button
             variant={autoRefresh ? "default" : "outline"}
             size="sm"
@@ -85,81 +95,135 @@ export default function AppMonitoring() {
             <RefreshCw
               className={`w-4 h-4 mr-2 ${autoRefresh ? "animate-spin" : ""}`}
             />
-            {autoRefresh ? "Auto-refresh ON" : "Auto-refresh OFF"}
+            {autoRefresh ? "Auto ON" : "Auto OFF"}
           </Button>
           <Button variant="outline" size="sm" onClick={fetchAll}>
-            Refresh Now
+            Refresh
           </Button>
         </div>
       </div>
 
-      {/* Real-time Counters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Key Metrics Row */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        <MetricCard
+          icon={<Users className="w-4 h-4 text-blue-600" />}
+          bg="bg-blue-50 dark:bg-blue-950/30"
+          value={rt.onlineUsers || 0}
+          label="Online Users"
+        />
+        <MetricCard
+          icon={<UserCheck className="w-4 h-4 text-green-600" />}
+          bg="bg-green-50 dark:bg-green-950/30"
+          value={rt.onlineCompanions || 0}
+          label="Online Companions"
+        />
+        <MetricCard
+          icon={<Wifi className="w-4 h-4 text-purple-600" />}
+          bg="bg-purple-50 dark:bg-purple-950/30"
+          value={rt.connectedClients || 0}
+          label="WS Connections"
+        />
+        <MetricCard
+          icon={<Activity className="w-4 h-4 text-amber-600" />}
+          bg="bg-amber-50 dark:bg-amber-950/30"
+          value={rt.activeSessions || 0}
+          label="Active Calls"
+        />
+      </div>
+
+      {/* CPU & Memory */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="border-zinc-200 dark:border-zinc-800">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/30">
-                <Activity className="w-5 h-5 text-blue-600" />
-              </div>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <Cpu className="w-4 h-4" /> CPU
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
               <div>
-                <p className="text-2xl font-bold">
-                  {realtime?.onlineUsers || 0}
-                </p>
-                <p className="text-xs text-zinc-500">Online Users</p>
+                <div className="flex justify-between text-sm mb-1">
+                  <span className="text-zinc-500">Usage</span>
+                  <span className="font-medium">{up?.cpu?.percent || 0}%</span>
+                </div>
+                <div className="w-full bg-zinc-200 dark:bg-zinc-700 rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full transition-all ${
+                      (up?.cpu?.percent || 0) > 80
+                        ? "bg-red-500"
+                        : (up?.cpu?.percent || 0) > 50
+                          ? "bg-amber-500"
+                          : "bg-green-500"
+                    }`}
+                    style={{ width: `${Math.min(up?.cpu?.percent || 0, 100)}%` }}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-zinc-500">Cores</span>
+                  <span className="font-medium">{up?.cpu?.cores || "—"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-500">Load (1m)</span>
+                  <span className="font-medium">
+                    {up?.cpu?.loadAvg?.[0]?.toFixed(1) || "—"}
+                  </span>
+                </div>
               </div>
             </div>
           </CardContent>
         </Card>
+
         <Card className="border-zinc-200 dark:border-zinc-800">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-50 dark:bg-green-950/30">
-                <Activity className="w-5 h-5 text-green-600" />
-              </div>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <HardDrive className="w-4 h-4" /> Memory
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
               <div>
-                <p className="text-2xl font-bold">
-                  {realtime?.onlineCompanions || 0}
-                </p>
-                <p className="text-xs text-zinc-500">Online Companions</p>
+                <div className="flex justify-between text-sm mb-1">
+                  <span className="text-zinc-500">System Memory</span>
+                  <span className="font-medium">
+                    {up?.systemMemory?.usedPercent || 0}%
+                  </span>
+                </div>
+                <div className="w-full bg-zinc-200 dark:bg-zinc-700 rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full transition-all ${
+                      (up?.systemMemory?.usedPercent || 0) > 90
+                        ? "bg-red-500"
+                        : (up?.systemMemory?.usedPercent || 0) > 75
+                          ? "bg-amber-500"
+                          : "bg-green-500"
+                    }`}
+                    style={{ width: `${Math.min(up?.systemMemory?.usedPercent || 0, 100)}%` }}
+                  />
+                </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-zinc-200 dark:border-zinc-800">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-purple-50 dark:bg-purple-950/30">
-                <Wifi className="w-5 h-5 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">
-                  {realtime?.connectedClients || 0}
-                </p>
-                <p className="text-xs text-zinc-500">WebSocket Connections</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-zinc-200 dark:border-zinc-800">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30">
-                <Activity className="w-5 h-5 text-amber-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">
-                  {realtime?.activeSessions || 0}
-                </p>
-                <p className="text-xs text-zinc-500">Active Sessions</p>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-zinc-500">RAM</span>
+                  <span className="font-medium">
+                    {up?.systemMemory?.free ?? "—"}GB / {up?.systemMemory?.total ?? "—"}GB
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-500">Heap</span>
+                  <span className="font-medium">
+                    {up?.memoryUsage?.heapUsed || 0}MB / {up?.memoryUsage?.heapTotal || 0}MB
+                  </span>
+                </div>
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Health Status */}
+      {/* Server Health & Database */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Server Health */}
         <Card className="border-zinc-200 dark:border-zinc-800">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -169,37 +233,41 @@ export default function AppMonitoring() {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Avg Response Time</span>
-              <span className="font-medium">
-                {health?.avgResponseTime || 0}ms
-              </span>
+              <span className="font-medium">{h.avgResponseTime || 0}ms</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">P95 Response Time</span>
-              <span className="font-medium">
-                {health?.p95ResponseTime || 0}ms
-              </span>
+              <span className="font-medium">{h.p95ResponseTime || 0}ms</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Error Rate</span>
               <span
-                className={`font-medium ${(health?.errorRate || 0) > 5 ? "text-red-600" : "text-green-600"}`}
+                className={`font-medium ${(h.errorRate || 0) > 5 ? "text-red-600" : (h.errorRate || 0) > 2 ? "text-amber-600" : "text-green-600"}`}
               >
-                {(health?.errorRate || 0).toFixed(1)}%
+                {(h.errorRate || 0).toFixed(1)}%
+                <span className="text-xs text-zinc-400 ml-1">
+                  ({h.errorRequests || 0} errors)
+                </span>
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Total Requests (5m)</span>
-              <span className="font-medium">{health?.totalRequests || 0}</span>
+              <span className="font-medium">{h.totalRequests || 0}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-zinc-500">RSS Memory</span>
+              <span className="font-medium">
+                {up?.memoryUsage?.rss || 0}MB
+              </span>
             </div>
           </CardContent>
         </Card>
 
-        {/* Database Status */}
         <Card className="border-zinc-200 dark:border-zinc-800">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
               <Database className="w-4 h-4" /> Database
-              <HealthDot status={dbStatus?.status} />
+              <HealthDot status={db?.status} />
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -207,23 +275,44 @@ export default function AppMonitoring() {
               <span className="text-sm text-zinc-500">Status</span>
               <Badge
                 variant={
-                  dbStatus?.status === "healthy" ? "default" : "destructive"
+                  db?.status === "healthy" ? "default" : "destructive"
                 }
               >
-                {dbStatus?.status || "unknown"}
+                {db?.status || "unknown"}
               </Badge>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Ping</span>
-              <span className="font-medium">{dbStatus?.pingMs || "—"}ms</span>
+              <span className="font-medium">
+                {db?.pingMs != null ? `${db.pingMs}ms` : "—"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-zinc-500">Active Connections</span>
+              <span className="font-medium">
+                {db?.activeConnections ?? "—"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-zinc-200 dark:border-zinc-700">
+              <span className="text-sm text-zinc-500">Hostname</span>
+              <span className="font-medium text-sm">
+                {up?.hostname || "—"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-zinc-500">Platform</span>
+              <span className="font-medium text-sm">
+                {up?.platform || "—"}
+              </span>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* System Info */}
+
+
+      {/* Uptime & Errors */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Uptime */}
         <Card className="border-zinc-200 dark:border-zinc-800">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -234,38 +323,36 @@ export default function AppMonitoring() {
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Uptime</span>
               <span className="font-medium">
-                {formatUptime(uptime?.uptimeSeconds || 0)}
+                {formatUptime(up?.uptimeSeconds || 0)}
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Started At</span>
               <span className="text-sm">
-                {uptime?.startedAt
-                  ? new Date(uptime.startedAt).toLocaleString()
+                {up?.startedAt
+                  ? new Date(up.startedAt).toLocaleString()
                   : "—"}
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Node Version</span>
-              <span className="font-medium">{uptime?.nodeVersion || "—"}</span>
+              <span className="font-medium">{up?.nodeVersion || "—"}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-zinc-500">Memory (Heap)</span>
+              <span className="text-sm text-zinc-500">Heap Usage</span>
               <span className="font-medium">
-                {uptime?.memoryUsage?.heapUsed || 0}MB /{" "}
-                {uptime?.memoryUsage?.heapTotal || 0}MB
+                {up?.memoryUsage?.heapUsedPercent || 0}%
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-zinc-500">Memory (RSS)</span>
               <span className="font-medium">
-                {uptime?.memoryUsage?.rss || 0}MB
+                {up?.memoryUsage?.rss || 0}MB
               </span>
             </div>
           </CardContent>
         </Card>
 
-        {/* Recent Errors */}
         <Card className="border-zinc-200 dark:border-zinc-800">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -273,14 +360,14 @@ export default function AppMonitoring() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {errors.length === 0 ? (
+            {errs.length === 0 ? (
               <div className="text-center py-8">
                 <CheckCircle className="w-8 h-8 text-green-500 mx-auto mb-2" />
                 <p className="text-sm text-zinc-500">No recent errors</p>
               </div>
             ) : (
               <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                {errors.map((err) => (
+                {errs.map((err: any) => (
                   <div
                     key={err.id}
                     className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800"
@@ -302,6 +389,34 @@ export default function AppMonitoring() {
         </Card>
       </div>
     </div>
+  );
+}
+
+function MetricCard({
+  icon,
+  bg,
+  value,
+  label,
+}: {
+  icon: React.ReactNode;
+  bg: string;
+  value: string | number;
+  label: string;
+}) {
+  return (
+    <Card className="border-zinc-200 dark:border-zinc-800">
+      <CardContent className="p-3">
+        <div className="flex items-center gap-3">
+          <div className={`p-2 rounded-lg ${bg}`}>{icon}</div>
+          <div className="min-w-0">
+            <p className="text-lg font-bold leading-tight truncate">
+              {value}
+            </p>
+            <p className="text-[11px] text-zinc-500 truncate">{label}</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
