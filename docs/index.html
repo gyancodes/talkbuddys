@@ -467,11 +467,11 @@ PostgreSQL  Agora   Razorpay</code></pre>
 │   │   │   ├── review/             # ReviewWidget
 │   │   │   ├── ui/                 # 56 shadcn/ui components
 │   │   │   ├── AppLayout.tsx, Wallet.tsx, TransactionHistory.tsx
-│   │   │   └── PushNotificationInitializer.tsx
-│   │   ├── hooks/                  # useAgora, useAgoraSignaling, usePushNotifications, etc.
+│   │   │   └── review/ReviewWidget.tsx
+│   │   ├── hooks/                  # useAgora, useAgoraSignaling, etc.
 │   │   ├── lib/                    # api.ts, auth.ts, socket.ts, razorpay.ts, utils.ts, etc.
 │   │   └── router/                 # index.tsx (TanStack Router config)
-│   ├── public/service-worker.js    # Web Push service worker
+│   ├── public/                    # Static assets (favicon, images)
 │   ├── vercel.json                 # Rewrites /api/* → api.talkbuddys.com
 │   └── vite.config.ts              # Dev proxy: /api + /ws → localhost:3001
 ├── server/
@@ -1371,7 +1371,7 @@ PostgreSQL  Agora   Razorpay</code></pre>
   <p>Clients register their device tokens via <code>POST /api/push/subscribe</code> with <code>{ platform (android|ios), token, deviceInfo? }</code>. Tokens are stored in <code>pushSubscription</code> table.</p>
 
   <h3>Client Setup (Android / iOS)</h3>
-  <p>Native app registers FCM token via <code>POST /api/push/subscribe</code> on startup. <code>PushNotificationInitializer</code> component (web) is no longer used.</p>
+  <p>Native app registers FCM token via <code>POST /api/push/subscribe</code> on startup.</p>
 
   <h3>FCM Data Message Format</h3>
   <p>Push arrives as a data message — the app decides how to display it:</p>
@@ -1407,7 +1407,6 @@ PostgreSQL  Agora   Razorpay</code></pre>
 ├── QueryClientProvider
 │   ├── TooltipProvider
 │   │   ├── Toaster
-│   │   ├── PushNotificationInitializer
 │   │   └── RouterProvider
 │   │       └── AppLayout
 │   │           ├── Home (landing page)
