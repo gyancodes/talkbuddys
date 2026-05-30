@@ -176,11 +176,7 @@ export const config = {
       privateKey: optionalEnv("FIREBASE_PRIVATE_KEY", ""),
       clientEmail: optionalEnv("FIREBASE_CLIENT_EMAIL", ""),
     },
-    webPush: {
-      subject: optionalEnv("WEB_PUSH_SUBJECT", "mailto:admin@talkbuddys.com"),
-      publicKey: optionalEnv("WEB_PUSH_PUBLIC_KEY", ""),
-      privateKey: optionalEnv("WEB_PUSH_PRIVATE_KEY", ""),
-    },
+
   },
 };
 

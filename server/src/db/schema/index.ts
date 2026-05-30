@@ -27,6 +27,7 @@ export {
   verificationStatusEnum,
   userStatusEnum,
   payoutStatusEnum,
+  reportStatusEnum,
 } from "./enums.js";
 
 // Auth (Better Auth managed)
@@ -56,3 +57,6 @@ export {
 
 // Push notifications
 export { pushSubscription } from "./push.js";
+
+// Reports
+export { report } from "./report.js";

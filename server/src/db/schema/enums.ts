@@ -64,3 +64,10 @@ export const payoutStatusEnum = pgEnum("payout_status", [
   "completed",
   "failed",
 ]);
+
+// ─── Reports ────────────────────────────────────────────────────
+export const reportStatusEnum = pgEnum("report_status", [
+  "pending",
+  "resolved",
+  "dismissed",
+]);

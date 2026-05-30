@@ -1,14 +1,8 @@
 import { z } from "zod";
 
 export const subscribePushSchema = z.object({
-  platform: z.enum(["android", "web", "ios"]),
+  platform: z.enum(["android", "ios"]),
   token: z.string().min(1, "Token is required"),
-  webPushKeys: z
-    .object({
-      p256dh: z.string(),
-      auth: z.string(),
-    })
-    .optional(),
   deviceInfo: z.record(z.unknown()).optional(),
 });
 

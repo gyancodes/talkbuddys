@@ -23,7 +23,7 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       const { user } = req as unknown as AuthenticatedRequest;
-      const { platform, token, webPushKeys, deviceInfo } = req.body;
+      const { platform, token, deviceInfo } = req.body;
 
       await db
         .insert(pushSubscription)
@@ -31,7 +31,6 @@ router.post(
           userId: user.id,
           platform,
           token,
-          webPushKeys: webPushKeys ?? null,
           deviceInfo: deviceInfo ?? null,
         })
         .onConflictDoUpdate({
@@ -39,7 +38,6 @@ router.post(
           set: {
             userId: user.id,
             platform,
-            webPushKeys: webPushKeys ?? null,
             deviceInfo: deviceInfo ?? null,
             updatedAt: new Date(),
           },

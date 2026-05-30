@@ -24,6 +24,8 @@ import companionRoutes from "./routes/companion.routes.js";
 import adminRoutes from "./routes/admin/index.js";
 import pushRoutes from "./routes/pushRoutes.js";
 import reviewRoutes from "./routes/review.routes.js";
+import reportRoutes from "./routes/report.routes.js";
+import docsRoutes from "./routes/docsRoute.js";
 import { requestIdMiddleware } from "./middleware/requestId.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { securityHeaders, headerSizeGuard, userAgentGuard } from "./middleware/security.js";
@@ -125,6 +127,8 @@ app.use("/api/companions", apiLimiter, companionRoutes);
 app.use("/api/admin", apiLimiter, adminRoutes);
 app.use("/api/push", apiLimiter, pushRoutes);
 app.use("/api/reviews", apiLimiter, reviewRoutes);
+app.use("/api/reports", apiLimiter, reportRoutes);
+app.use("/api/docs", docsRoutes);
 
 // ─── Health check ───────────────────────────────────────────────
 app.get("/api/health", async (_req, res) => {

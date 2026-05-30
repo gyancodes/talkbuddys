@@ -1,5 +1,4 @@
 import admin from "firebase-admin";
-import webpush from "web-push";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../lib/db.js";
 import { pushSubscription, user } from "../db/schema.js";
@@ -15,7 +14,6 @@ export interface PushPayload {
 }
 
 let firebaseInitialized = false;
-let webPushConfigured = false;
 
 export class NotificationService {
   static init(): void {
@@ -37,16 +35,6 @@ export class NotificationService {
       } catch (error) {
         logger.error({ error }, "Failed to initialize Firebase Admin SDK");
       }
-    }
-
-    if (config.push.webPush.publicKey && config.push.webPush.privateKey) {
-      webpush.setVapidDetails(
-        config.push.webPush.subject,
-        config.push.webPush.publicKey,
-        config.push.webPush.privateKey,
-      );
-      webPushConfigured = true;
-      logger.info("Web Push VAPID configured");
     }
   }
 
@@ -134,48 +122,31 @@ export class NotificationService {
       sentAt: new Date().toISOString(),
     };
 
-    if (sub.platform === "android" || sub.platform === "ios") {
-      if (!firebaseInitialized) return;
+    if (sub.platform !== "android" && sub.platform !== "ios") return;
+    if (!firebaseInitialized) return;
 
-      await admin.messaging().send({
-        token: sub.token,
-        data: message as Record<string, string>,
-        android: {
+    await admin.messaging().send({
+      token: sub.token,
+      data: message as Record<string, string>,
+      android: {
+        priority: "high",
+        notification: {
+          channelId: payload.type === "incoming_call" ? "incoming_calls" : "general",
           priority: "high",
-          notification: {
-            channelId: payload.type === "incoming_call" ? "incoming_calls" : "general",
-            priority: "high",
-            sound: payload.type === "incoming_call" ? "ringtone" : "default",
-            visibility: "public",
+          sound: payload.type === "incoming_call" ? "ringtone" : "default",
+          visibility: "public",
+        },
+      },
+      apns: {
+        payload: {
+          aps: {
+            sound: payload.type === "incoming_call" ? "ringtone.wav" : "default",
+            contentAvailable: true,
+            mutableContent: true,
           },
         },
-        apns: {
-          payload: {
-            aps: {
-              sound: payload.type === "incoming_call" ? "ringtone.wav" : "default",
-              contentAvailable: true,
-              mutableContent: true,
-            },
-          },
-        },
-      });
-    } else if (sub.platform === "web") {
-      if (!webPushConfigured || !sub.webPushKeys) return;
-
-      await webpush.sendNotification(
-        {
-          endpoint: sub.token,
-          keys: sub.webPushKeys,
-        },
-        JSON.stringify({
-          ...message,
-          icon: "/favicon.ico",
-          badge: "/badge.png",
-          tag: message.type,
-          requireInteraction: message.type === "incoming_call",
-        }),
-      );
-    }
+      },
+    });
   }
 
   private static isUnregisteredError(error: unknown): boolean {

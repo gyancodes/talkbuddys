@@ -630,6 +630,81 @@ router.get("/audit-logs", validateRequest({ query: adminPaginationQuerySchema })
 });
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// REPORTS
+//
+
+// GET /api/admin/reports — List all reports
+router.get("/reports", validateRequest({ query: adminPaginationQuerySchema }), async (req, res) => {
+  try {
+    const { ReportService } = await import("../../services/ReportService.js");
+    const result = await ReportService.getAllReports({
+      status: req.query.status as string | undefined,
+      limit: req.query.limit ? Number(req.query.limit) : undefined,
+      offset: req.query.offset ? Number(req.query.offset) : undefined,
+    });
+    res.json(result);
+  } catch (error) {
+    logger.error({ error }, "Failed to list reports");
+    res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to list reports" } });
+  }
+});
+
+// GET /api/admin/reports/:id — Get report detail
+router.get("/reports/:id", validateRequest({ params: adminIdParamSchema }), async (req, res) => {
+  try {
+    const { ReportService } = await import("../../services/ReportService.js");
+    const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const result = await ReportService.getReportById(idParam);
+    if (!result) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Report not found" } });
+    }
+    res.json({ success: true, data: result });
+  } catch (error) {
+    logger.error({ error }, "Failed to get report detail");
+    res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to get report detail" } });
+  }
+});
+
+// PATCH /api/admin/reports/:id/resolve — Resolve a report
+router.patch(
+  "/reports/:id/resolve",
+  validateRequest({ params: adminIdParamSchema }),
+  auditAction("report_resolve", "report"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      const { ReportService } = await import("../../services/ReportService.js");
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const result = await ReportService.resolveReport(idParam, adminId);
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      const status = error.message?.includes("not found") ? 404 : error.message?.includes("already") ? 400 : 500;
+      logger.error({ error }, "Failed to resolve report");
+      res.status(status).json({ success: false, error: { code: status === 500 ? "INTERNAL_ERROR" : "BAD_REQUEST", message: error.message || "Failed to resolve report" } });
+    }
+  },
+);
+
+// PATCH /api/admin/reports/:id/dismiss — Dismiss a report
+router.patch(
+  "/reports/:id/dismiss",
+  validateRequest({ params: adminIdParamSchema }),
+  auditAction("report_dismiss", "report"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      const { ReportService } = await import("../../services/ReportService.js");
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const result = await ReportService.dismissReport(idParam, adminId);
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      const status = error.message?.includes("not found") ? 404 : error.message?.includes("already") ? 400 : 500;
+      logger.error({ error }, "Failed to dismiss report");
+      res.status(status).json({ success: false, error: { code: status === 500 ? "INTERNAL_ERROR" : "BAD_REQUEST", message: error.message || "Failed to dismiss report" } });
+    }
+  },
+);
+
 // EXPORT
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 

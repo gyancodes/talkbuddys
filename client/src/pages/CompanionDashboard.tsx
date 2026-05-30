@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useSession, signOut } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import type { UserProfile, PayoutRecord } from "@/lib/api";
+import type { UserProfile, PayoutRecord, ReportRecord } from "@/lib/api";
 import { useAgora } from "@/hooks/useAgora";
 import {
   useAgoraSignaling,
@@ -103,6 +103,7 @@ interface CompanionProfile {
 
 interface SessionHistory {
   id: string;
+  otherUserId: string;
   otherUserName: string;
   otherUserAvatar?: string;
   callType: "voice" | "video";
@@ -313,6 +314,7 @@ export default function CompanionDashboard() {
             const history: SessionHistory[] = historyRes.sessions.map(
               (s: any) => ({
                 id: s.id,
+                otherUserId: s.role === "caller" ? s.calleeId : s.callerId,
                 otherUserName: s.otherUserName,
                 otherUserAvatar: s.otherUserAvatar,
                 callType: s.callType,
@@ -1032,6 +1034,7 @@ function DashboardTab({
                   <ReportUserDialog
                     sessionId={session.id}
                     userName={session.otherUserName}
+                    reportedUserId={session.otherUserId}
                   />
                 </div>
               </div>
@@ -1126,21 +1129,22 @@ function DashboardTab({
 function ReportUserDialog({
   sessionId,
   userName,
+  reportedUserId,
 }: {
   sessionId: string;
   userName: string;
+  reportedUserId: string;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [description, setDescription] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const { toast } = useToast();
 
-  const handleReport = () => {
-    // Mock API call
-    // Log removed for production"Reporting user for session:", sessionId, reason, description);
-
-    // Simulate success
-    setTimeout(() => {
+  const handleReport = async () => {
+    setSubmitting(true);
+    try {
+      await api.reports.create(reportedUserId, reason, description, sessionId);
       setOpen(false);
       setDescription("");
       setReason("");
@@ -1149,7 +1153,15 @@ function ReportUserDialog({
         description:
           "Thank you for keeping our community safe. We will review this.",
       });
-    }, 500);
+    } catch (error: any) {
+      toast({
+        title: "Failed to Submit",
+        description: error.message || "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

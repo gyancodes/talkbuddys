@@ -135,6 +135,12 @@ const adminPayoutsRoute = createRoute({
   component: Admin.PayoutManagement,
 });
 
+const adminReportsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "reports",
+  component: Admin.ReportManagement,
+});
+
 const adminChildren = [
   adminIndexRoute,
   adminUsersRoute,
@@ -146,6 +152,7 @@ const adminChildren = [
   adminMonitoringRoute,
   adminSettingsRoute,
   adminPayoutsRoute,
+  adminReportsRoute,
 ];
 
 // ─── Subdomain Admin Routes (at root level on admin.*) ──────
@@ -232,6 +239,12 @@ const subAdminPayoutsRoute = createRoute({
   component: Admin.PayoutManagement,
 });
 
+const subAdminReportsRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/reports",
+  component: Admin.ReportManagement,
+});
+
 const subdomainAdminChildren = [
   subAdminIndexRoute,
   subAdminUsersRoute,
@@ -243,6 +256,7 @@ const subdomainAdminChildren = [
   subAdminMonitoringRoute,
   subAdminSettingsRoute,
   subAdminPayoutsRoute,
+  subAdminReportsRoute,
 ];
 
 // ─── NotFound route ─────────────────────────────────────────

@@ -112,6 +112,33 @@ export interface PaginatedReviews {
   hasMore: boolean;
 }
 
+export interface ReportRecord {
+  id: string;
+  reporterId: string;
+  reportedUserId: string;
+  reason: string;
+  description: string | null;
+  callSessionId: string | null;
+  status: "pending" | "resolved" | "dismissed";
+  reporterName?: string;
+  reporterEmail?: string;
+  reportedUserName?: string;
+  reportedUserEmail?: string;
+  reportedUserAvatar?: string | null;
+  resolvedByName?: string | null;
+  resolvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaginatedReports {
+  reports: ReportRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -333,6 +360,38 @@ export const api = {
       return unwrapApiData(await res.json());
     },
   },
+  reports: {
+    create: async (
+      reportedUserId: string,
+      reason: string,
+      description?: string,
+      callSessionId?: string,
+    ) => {
+      const res = await fetch(`${API_BASE}/api/reports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ reportedUserId, reason, description, callSessionId }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.message || "Failed to submit report");
+      }
+      return unwrapApiData(await res.json());
+    },
+    getMy: async (filters?: { limit?: number; offset?: number }) => {
+      const params = new URLSearchParams();
+      if (filters?.limit) params.append("limit", String(filters.limit));
+      if (filters?.offset) params.append("offset", String(filters.offset));
+      const qs = params.toString();
+      const res = await fetch(
+        `${API_BASE}/api/reports/my${qs ? `?${qs}` : ""}`,
+        { credentials: "include" },
+      );
+      if (!res.ok) throw new Error("Failed to fetch reports");
+      return unwrapApiData(await res.json());
+    },
+  },
   sessions: {
     create: async (calleeId: string, callType: "video" | "voice") => {
       const res = await fetch(`${API_BASE}/api/sessions/create`, {
@@ -490,16 +549,15 @@ export const api = {
   },
   push: {
     subscribe: async (
-      platform: "android" | "web" | "ios",
+      platform: "android" | "ios",
       token: string,
-      webPushKeys?: { p256dh: string; auth: string },
       deviceInfo?: Record<string, unknown>,
     ) => {
       const res = await fetch(`${API_BASE}/api/push/subscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ platform, token, webPushKeys, deviceInfo }),
+        body: JSON.stringify({ platform, token, deviceInfo }),
       });
       if (!res.ok) throw new Error("Failed to subscribe push");
       return (await res.json()).success;
@@ -579,6 +637,35 @@ export const api = {
       getActivity: async (id: string) => {
         const res = await fetch(`/api/admin/users/${id}/activity`);
         if (!res.ok) throw new Error("Failed to fetch activity");
+        return unwrapApiData(await res.json());
+      },
+    },
+
+    // ─── Reports ─────────────────────────────────────────
+    reports: {
+      list: async (filters?: { status?: string; limit?: number; offset?: number }) => {
+        const params = new URLSearchParams();
+        if (filters?.status) params.append("status", filters.status);
+        if (filters?.limit) params.append("limit", String(filters.limit));
+        if (filters?.offset) params.append("offset", String(filters.offset));
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/reports${qs ? `?${qs}` : ""}`);
+        if (!res.ok) throw new Error("Failed to fetch reports");
+        return unwrapApiData(await res.json());
+      },
+      getById: async (id: string) => {
+        const res = await fetch(`/api/admin/reports/${id}`);
+        if (!res.ok) throw new Error("Failed to fetch report detail");
+        return unwrapApiData(await res.json());
+      },
+      resolve: async (id: string) => {
+        const res = await fetch(`/api/admin/reports/${id}/resolve`, { method: "PATCH" });
+        if (!res.ok) throw new Error("Failed to resolve report");
+        return unwrapApiData(await res.json());
+      },
+      dismiss: async (id: string) => {
+        const res = await fetch(`/api/admin/reports/${id}/dismiss`, { method: "PATCH" });
+        if (!res.ok) throw new Error("Failed to dismiss report");
         return unwrapApiData(await res.json());
       },
     },

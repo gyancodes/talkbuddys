@@ -22,6 +22,8 @@ tags:
   - name: "Sessions"
   - name: "Wallet"
   - name: "Companions"
+  - name: "Reviews"
+  - name: "Reports"
   - name: "Admin"
   - name: "Realtime"
 paths:
@@ -1089,6 +1091,248 @@ paths:
                         type: object
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/wallet/withdrawals:
+    get:
+      tags:
+        - "Wallet"
+      summary: "Get withdrawal history for the authenticated companion"
+      operationId: "getWithdrawalHistory"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/WithdrawalPage"
+        "401":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  # ─── Reviews ───────────────────────────────────────────────────
+  /api/reviews:
+    post:
+      tags:
+        - "Reviews"
+      summary: "Submit a review for a companion"
+      operationId: "createReview"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - targetId
+                - rating
+              properties:
+                targetId:
+                  type: string
+                  description: "ID of the companion being reviewed"
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+                  maxLength: 1000
+                callSessionId:
+                  type: string
+                  format: uuid
+                  description: "Optional call session to associate with the review"
+      responses:
+        "201":
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Review"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          description: "Duplicate review"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/responses/Error"
+                  - type: object
+                    properties:
+                      error:
+                        properties:
+                          code:
+                            type: string
+                            example: "DUPLICATE_REVIEW"
+
+  /api/reviews/{targetId}:
+    get:
+      tags:
+        - "Reviews"
+      summary: "Get reviews for a companion (public)"
+      operationId: "getReviewsForTarget"
+      parameters:
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ReviewPage"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/reviews/user/{userId}:
+    get:
+      tags:
+        - "Reviews"
+      summary: "Get reviews submitted by a user"
+      operationId: "getReviewsByUser"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ReviewPage"
+        "401":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  # ─── Reports ───────────────────────────────────────────────────
+  /api/reports:
+    post:
+      tags:
+        - "Reports"
+      summary: "Submit a report against a user (companion only)"
+      operationId: "createReport"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reportedUserId
+                - reason
+              properties:
+                reportedUserId:
+                  type: string
+                  description: "ID of the user being reported"
+                reason:
+                  type: string
+                  enum:
+                    - harassment
+                    - inappropriate_content
+                    - spam
+                    - underage
+                    - other
+                description:
+                  type: string
+                  maxLength: 1000
+                callSessionId:
+                  type: string
+                  format: uuid
+      responses:
+        "201":
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/reports/my:
+    get:
+      tags:
+        - "Reports"
+      summary: "Get reports submitted by the current user"
+      operationId: "getMyReports"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ReportPage"
         "401":
           $ref: "#/components/responses/Error"
         "500":
@@ -2377,6 +2621,156 @@ paths:
         "500":
           $ref: "#/components/responses/Error"
 
+  # ─── Admin Reports ─────────────────────────────────────────────
+  /api/admin/reports:
+    get:
+      tags:
+        - "Admin"
+      summary: "List all reports with pagination"
+      operationId: "adminListReports"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - resolved
+              - dismissed
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReportPage"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/admin/reports/{id}:
+    get:
+      tags:
+        - "Admin"
+      summary: "Get report detail"
+      operationId: "adminGetReport"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AdminReportDetail"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/admin/reports/{id}/resolve:
+    patch:
+      tags:
+        - "Admin"
+      summary: "Resolve a report"
+      operationId: "adminResolveReport"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/admin/reports/{id}/dismiss:
+    patch:
+      tags:
+        - "Admin"
+      summary: "Dismiss a report"
+      operationId: "adminDismissReport"
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -2807,6 +3201,244 @@ components:
           type: integer
         offset:
           type: integer
+
+    # ─── Reviews ──────────────────────────────────────────────
+    Review:
+      type: object
+      properties:
+        id:
+          type: string
+        reviewerId:
+          type: string
+        targetId:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          nullable: true
+        callSessionId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewPage:
+      type: object
+      properties:
+        reviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/Review"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+
+    # ─── Reports ────────────────────────────────────────────────
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reporterId:
+          type: string
+        reportedUserId:
+          type: string
+        reason:
+          type: string
+          enum:
+            - harassment
+            - inappropriate_content
+            - spam
+            - underage
+            - other
+        description:
+          type: string
+          nullable: true
+        callSessionId:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          enum:
+            - pending
+            - resolved
+            - dismissed
+        resolvedBy:
+          type: string
+          nullable: true
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ReportPage:
+      type: object
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+
+    AdminReportPage:
+      type: object
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminReportRecord"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+
+    AdminReportRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+        callSessionId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        reporterId:
+          type: string
+        reporterName:
+          type: string
+        reporterEmail:
+          type: string
+        reportedUserId:
+          type: string
+        reportedUserName:
+          type: string
+        reportedUserEmail:
+          type: string
+        reportedUserAvatar:
+          type: string
+          nullable: true
+
+    AdminReportDetail:
+      allOf:
+        - $ref: "#/components/schemas/AdminReportRecord"
+        - type: object
+          properties:
+            reportedUserBio:
+              type: string
+              nullable: true
+            reportedUserGender:
+              type: string
+              nullable: true
+            reportedUserCountry:
+              type: string
+              nullable: true
+            resolvedByName:
+              type: string
+              nullable: true
+
+    PayoutStatus:
+      type: string
+      enum:
+        - pending
+        - processing
+        - completed
+        - failed
+
+    PayoutRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        companionId:
+          type: string
+        amount:
+          type: number
+        status:
+          $ref: "#/components/schemas/PayoutStatus"
+        paymentMethod:
+          type: string
+          nullable: true
+        paymentDetails:
+          type: object
+          nullable: true
+        processedBy:
+          type: string
+          nullable: true
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+        referenceId:
+          type: string
+          nullable: true
+        rejectionReason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    WithdrawalPage:
+      type: object
+      properties:
+        withdrawals:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayoutRecord"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
 
     # ─── Companions ────────────────────────────────────────────
     Companion:
