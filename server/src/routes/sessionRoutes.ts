@@ -325,7 +325,12 @@ router.post(
 
       const declinedSession = await SessionService.declineSession(sessionId);
 
-      // NOTE: Call-declined notification is now sent via Agora RTM on the client side.
+      NotificationService.sendToUser(session.callerId, {
+        type: "call_declined",
+        title: "Call Declined",
+        body: "Your call was declined",
+        data: { sessionId },
+      }).catch((err) => logger.warn({ err, sessionId }, "FCM call_declined failed"));
 
       res.json({
         success: true,

@@ -959,15 +959,20 @@ export const api = {
       body: string;
       data?: Record<string, string>;
       imageUrl?: string;
-    }) => {
+    }): Promise<{ devices: number; sent: number; failed: number }> => {
       const res = await fetch(`/api/push/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error("Failed to send push notification");
-      return (await res.json()).success;
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(
+          json?.error?.message || "Failed to send push notification",
+        );
+      }
+      return json.data ?? { devices: 0, sent: 0, failed: 0 };
     },
     auditLogs: {
       list: async (limit?: number, offset?: number) => {

@@ -75,19 +75,34 @@ export default function PushNotifications() {
         payload.broadcast = true;
       }
 
-      const result = await api.admin.sendPush(payload);
-      if (result) {
+      const delivery = await api.admin.sendPush(payload);
+
+      if (delivery.devices === 0) {
         toast({
-          title: "Notification Sent",
+          title: "No Devices Registered",
           description:
-            targetType === "all"
-              ? "Push notification sent to all users."
-              : targetType === "role"
-                ? `Push notification sent to ${targetRole}s.`
-                : "Push notification sent to the specified user.",
+            "No Android/iOS devices have registered an FCM token for this target. The native app must call POST /api/push/subscribe after login.",
+          variant: "destructive",
         });
-        reset();
+        return;
       }
+
+      if (delivery.sent === 0) {
+        toast({
+          title: "Delivery Failed",
+          description: `Found ${delivery.devices} device(s) but FCM delivery failed for all. Check server logs and Firebase credentials.`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      toast({
+        title: "Notification Sent",
+        description: `Delivered to ${delivery.sent} of ${delivery.devices} device(s)${
+          delivery.failed > 0 ? ` (${delivery.failed} failed)` : ""
+        }.`,
+      });
+      reset();
     } catch (err: any) {
       toast({
         title: "Failed to Send",

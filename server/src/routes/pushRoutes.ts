@@ -1,5 +1,5 @@
 import { Router, Request, Response } from "express";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db } from "../lib/db.js";
 import { pushSubscription } from "../db/schema.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
@@ -42,6 +42,11 @@ router.post(
             updatedAt: new Date(),
           },
         });
+
+      logger.info(
+        { userId: user.id, platform, tokenPrefix: token.substring(0, 10) },
+        "Push device subscribed",
+      );
 
       res.json({ success: true });
     } catch (error) {
@@ -121,17 +126,39 @@ router.post(
       const { userId, role, broadcast, type, title, body, data, imageUrl } =
         req.body;
 
-      const payload = { type, title, body, data, imageUrl };
-
-      if (userId) {
-        await NotificationService.sendToUser(userId, payload);
-      } else if (role) {
-        await NotificationService.sendToRole(role, payload);
-      } else if (broadcast) {
-        await NotificationService.sendToAll(payload);
+      if (!NotificationService.isConfigured()) {
+        res.status(503).json({
+          success: false,
+          error: {
+            code: "PUSH_NOT_CONFIGURED",
+            message:
+              "FCM is not configured on the server. Set FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_PROJECT_ID + FIREBASE_PRIVATE_KEY + FIREBASE_CLIENT_EMAIL.",
+          },
+        });
+        return;
       }
 
-      res.json({ success: true });
+      const payload = { type, title, body, data, imageUrl };
+
+      let delivery;
+      if (userId) {
+        delivery = await NotificationService.sendToUser(userId, payload);
+      } else if (role) {
+        delivery = await NotificationService.sendToRole(role, payload);
+      } else if (broadcast) {
+        delivery = await NotificationService.sendToAll(payload);
+      } else {
+        res.status(400).json({
+          success: false,
+          error: {
+            code: "BAD_REQUEST",
+            message: "Specify userId, role, or broadcast=true",
+          },
+        });
+        return;
+      }
+
+      res.json({ success: true, data: delivery });
     } catch (error) {
       logger.error({ error }, "Failed to send push notification");
       res.status(500).json({
@@ -139,6 +166,43 @@ router.post(
         error: { code: "INTERNAL_ERROR", message: "Failed to send push" },
       });
     }
+  },
+);
+
+router.get(
+  "/status",
+  authMiddleware,
+  requireAdmin,
+  async (_req: Request, res: Response) => {
+    const fcmInitialized = NotificationService.isConfigured();
+
+    const [{ count: totalDevices }] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(pushSubscription);
+
+    const platformCounts = await db
+      .select({
+        platform: pushSubscription.platform,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(pushSubscription)
+      .groupBy(pushSubscription.platform);
+
+    const userCount = await db
+      .select({ count: sql<number>`count(distinct ${pushSubscription.userId})::int` })
+      .from(pushSubscription);
+
+    res.json({
+      success: true,
+      data: {
+        fcmInitialized,
+        totalDevices,
+        uniqueUsers: userCount[0]?.count ?? 0,
+        byPlatform: Object.fromEntries(
+          platformCounts.map((p) => [p.platform, p.count]),
+        ),
+      },
+    });
   },
 );
 

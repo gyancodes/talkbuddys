@@ -452,6 +452,12 @@ export class AdminService {
             updatedAt: new Date(),
           })
           .where(eq(profile.userId, doc.userId));
+
+        NotificationService.sendToUser(doc.userId, {
+          type: "verification_rejected",
+          title: "Verification Update",
+          body: "Your verification documents were not approved. Please review and resubmit.",
+        });
       }
     }
 
