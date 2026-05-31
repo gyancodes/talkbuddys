@@ -49,41 +49,41 @@
 }
 
 :root {
-  /* Base - Warm Off-White */
-  --background: 40 20% 98%; /* Creamy white */
-  --foreground: 0 0% 10%;   /* Almost black */
+  /* Base - Clean Neutral */
+  --background: 0 0% 97%;  /* #f7f7f7 - light grey */
+  --foreground: 0 0% 9%;   /* #171717 - near black */
 
-  /* Cards - White with slight tint */
+  /* Cards - Pure white */
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 10%;
+  --card-foreground: 0 0% 9%;
 
   /* Popover */
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 10%;
+  --popover-foreground: 0 0% 9%;
 
-  /* Primary - Pink/Red Gradient Main Color */
-  --primary: 340 85% 60%; /* Vibrant Pink */
+  /* Primary - Vibrant Pink */
+  --primary: 340 85% 60%;
   --primary-foreground: 0 0% 100%;
 
-  /* Secondary - Purple/Lavender */
-  --secondary: 260 80% 90%; /* Soft Purple Background */
-  --secondary-foreground: 260 50% 30%; /* Dark Purple Text */
+  /* Secondary - Soft Purple */
+  --secondary: 260 80% 90%;
+  --secondary-foreground: 260 50% 30%;
 
-  /* Muted */
-  --muted: 240 10% 95%;
-  --muted-foreground: 240 10% 40%;
+  /* Muted - Neutral grey */
+  --muted: 0 0% 93%;
+  --muted-foreground: 0 0% 45%;
 
-  /* Accent - Used for highlights */
-  --accent: 320 90% 90%; /* Soft Pink */
+  /* Accent */
+  --accent: 320 90% 90%;
   --accent-foreground: 320 50% 30%;
 
   /* Destructive */
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 0 0% 98%;
 
-  /* Borders - Thick and Dark for Brutalism */
-  --border: 0 0% 10%; /* Black borders */
-  --input: 0 0% 10%;
+  /* Borders - Subtle grey */
+  --border: 0 0% 88%;
+  --input: 0 0% 88%;
   --ring: 340 85% 60%;
 
   --radius: 0.25rem;

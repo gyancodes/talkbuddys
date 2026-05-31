@@ -13,9 +13,11 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Filter,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -142,6 +144,10 @@ interface TransactionHistoryProps {
   compact?: boolean;
   /** Max height for scrollable area */
   maxHeight?: string;
+  /** Enable smooth collapsible toggle */
+  collapsible?: boolean;
+  /** Default collapsed state (only when collapsible is true) */
+  defaultCollapsed?: boolean;
 }
 
 export function TransactionHistory({
@@ -149,7 +155,10 @@ export function TransactionHistory({
   showFilters = true,
   compact = false,
   maxHeight,
+  collapsible = false,
+  defaultCollapsed = false,
 }: TransactionHistoryProps) {
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [data, setData] = useState<PaginatedTransactions | null>(null);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<TransactionFilters>({
@@ -199,24 +208,62 @@ export function TransactionHistory({
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3
-          className={`font-semibold flex items-center gap-2 ${compact ? "text-base" : "text-lg"}`}
+        <button
+          onClick={() => collapsible && setIsCollapsed(!isCollapsed)}
+          className={cn(
+            "font-semibold flex items-center gap-2",
+            compact ? "text-base" : "text-lg",
+            collapsible && "cursor-pointer hover:opacity-80 transition-opacity",
+          )}
         >
           <History className="h-4 w-4" />
           Transaction History
-        </h3>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={fetchTransactions}
-          disabled={loading}
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-          />
-        </Button>
+          {collapsible && (
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 text-muted-foreground transition-transform duration-300",
+                !isCollapsed && "rotate-180",
+              )}
+            />
+          )}
+        </button>
+        <div className="flex items-center gap-1">
+          {collapsible && !isCollapsed && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={fetchTransactions}
+              disabled={loading}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+              />
+            </Button>
+          )}
+          {!collapsible && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={fetchTransactions}
+              disabled={loading}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+              />
+            </Button>
+          )}
+        </div>
       </div>
 
+      {/* Collapsible Content */}
+      <div
+        className={cn(
+          "grid transition-all duration-300 ease-in-out",
+          collapsible && isCollapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]",
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="space-y-4">
       {/* Filters */}
       {showFilters && !compact && (
         <div className="flex flex-wrap gap-3 items-center">
@@ -293,13 +340,13 @@ export function TransactionHistory({
         {data?.transactions.map((tx) => (
           <div
             key={tx.id}
-            className={`flex items-center justify-between gap-3 ${compact ? "py-2" : "p-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800"}`}
+            className={`flex items-center justify-between gap-3 ${compact ? "py-2" : "p-3 bg-muted/50 rounded-xl border border-border/50"}`}
           >
             <div className="flex min-w-0 items-center gap-3">
               <div
                 className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center ${
                   tx.credits > 0
-                    ? "bg-green-100 dark:bg-green-900/30"
+                    ? "bg-emerald-100 dark:bg-emerald-900/30"
                     : "bg-red-100 dark:bg-red-900/30"
                 }`}
               >
@@ -324,7 +371,7 @@ export function TransactionHistory({
               <div>
                 <p
                   className={`font-semibold text-sm ${
-                    tx.credits > 0 ? "text-green-600" : "text-red-500"
+                    tx.credits > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-500 dark:text-red-400"
                   }`}
                 >
                   {tx.credits > 0 ? "+" : ""}
@@ -370,6 +417,9 @@ export function TransactionHistory({
           </div>
         </div>
       )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

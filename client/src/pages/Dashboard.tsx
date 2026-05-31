@@ -39,6 +39,7 @@ import {
 import type { Companion } from "@/components/call";
 import { TransactionHistory } from "@/components/TransactionHistory";
 import { ReviewWidget } from "@/components/review/ReviewWidget";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -796,38 +797,31 @@ export default function Dashboard() {
       </Dialog>
 
       {/* Main Dashboard Layout */}
-      <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
+      <div className="min-h-screen bg-background">
         {/* Top Navigation */}
-        <nav className="sticky top-0 z-40 bg-white/80 dark:bg-[#0a0a0a]/80 backdrop-blur-xl border-b border-gray-100 dark:border-white/5">
-          <div className="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
+        <nav className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50">
+          <div className="max-w-5xl mx-auto px-4 md:px-8 h-14 md:h-16 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+              <h1 className="text-lg font-bold font-display tracking-tight text-foreground">
                 TalkBuddys
               </h1>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               {/* Wallet balance badge */}
               <button
                 onClick={() => setActiveTab("wallet")}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 text-sm font-semibold border border-green-200 dark:border-green-800"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 text-xs font-semibold border border-emerald-200 dark:border-emerald-800"
               >
-                <Wallet className="w-4 h-4" />₹{walletSummary?.balance || 0}
+                <Wallet className="w-3.5 h-3.5" />{walletSummary?.balance || 0}
               </button>
 
-              <button
-                onClick={toggleDarkMode}
-                className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5"
-              >
-                {isDarkMode ? (
-                  <Sun className="w-5 h-5" />
-                ) : (
-                  <Moon className="w-5 h-5" />
-                )}
+              <button onClick={toggleDarkMode} className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+                {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
 
-              <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5 relative">
-                <Bell className="w-5 h-5" />
+              <button className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors relative">
+                <Bell className="w-4 h-4" />
               </button>
 
               <button
@@ -835,35 +829,28 @@ export default function Dashboard() {
                   signOut();
                   navigate({ to: "/login" });
                 }}
-                className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5 text-red-500"
+                className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-destructive transition-colors"
               >
-                <LogOut className="w-5 h-5" />
+                <LogOut className="w-4 h-4" />
               </button>
             </div>
           </div>
         </nav>
 
         {/* Tab Navigation — hidden on mobile (bottom nav used instead) */}
-        <div className="max-w-7xl mx-auto px-4 md:px-8 pt-4 hidden md:block">
-          <div className="flex gap-1 bg-gray-100 dark:bg-white/5 p-1 rounded-2xl w-fit">
+        <div className="max-w-5xl mx-auto px-4 md:px-8 pt-4 hidden md:block">
+          <div className="flex gap-1 bg-muted p-0.5 rounded-lg w-fit">
             {(["browse", "profile", "wallet"] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={cn(
-                  "px-5 py-2.5 rounded-xl text-sm font-semibold transition-all capitalize",
+                  "px-4 py-1.5 rounded-md text-sm font-medium transition-all capitalize",
                   activeTab === tab
-                    ? "bg-white dark:bg-white/10 shadow-sm text-slate-900 dark:text-white"
-                    : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300",
+                    ? "bg-background shadow-sm text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {tab === "browse" && <User className="w-4 h-4 inline mr-1.5" />}
-                {tab === "profile" && (
-                  <User className="w-4 h-4 inline mr-1.5" />
-                )}
-                {tab === "wallet" && (
-                  <Wallet className="w-4 h-4 inline mr-1.5" />
-                )}
                 {tab}
               </button>
             ))}
@@ -871,7 +858,7 @@ export default function Dashboard() {
         </div>
 
         {/* Tab Content */}
-        <div className={cn("max-w-7xl mx-auto px-4 md:px-8 py-6", isMobile && "pb-24")}>
+        <div className={cn("max-w-5xl mx-auto px-4 md:px-8 py-6", isMobile && "pb-24")}>
           {activeTab === "browse" && (
             <BrowseTab
               companions={companions}
@@ -902,8 +889,8 @@ export default function Dashboard() {
 
         {/* Mobile Bottom Navigation */}
         {isMobile && (
-          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/90 dark:bg-[#0a0a0a]/90 backdrop-blur-xl border-t border-gray-200 dark:border-white/10">
-            <div className="flex items-center justify-around h-16 max-w-md mx-auto">
+          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-background/90 backdrop-blur-xl border-t border-border/50">
+            <div className="flex items-center justify-around h-14 max-w-md mx-auto">
               {([
                 { key: "browse" as const, icon: Search, label: "Browse" },
                 { key: "profile" as const, icon: User, label: "Profile" },
@@ -913,16 +900,16 @@ export default function Dashboard() {
                   key={key}
                   onClick={() => setActiveTab(key)}
                   className={cn(
-                    "relative flex flex-col items-center justify-center gap-1 w-16 h-full transition-all",
+                    "relative flex flex-col items-center justify-center gap-0.5 w-16 h-full transition-all",
                     activeTab === key
-                      ? "text-purple-600 dark:text-purple-400"
-                      : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300",
+                      ? "text-primary"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <Icon className={cn("w-5 h-5 transition-transform", activeTab === key && "scale-110")} />
-                  <span className="text-[10px] font-semibold uppercase tracking-wider">{label}</span>
+                  <Icon className={cn("w-5 h-5", activeTab === key && "scale-110")} />
+                  <span className="text-[10px] font-semibold">{label}</span>
                   {activeTab === key && (
-                    <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-purple-600 dark:bg-purple-400" />
+                    <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-primary" />
                   )}
                 </button>
               ))}
@@ -961,24 +948,24 @@ function BrowseTab({
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in duration-500">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <span className="relative flex h-3 w-3">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
           </span>
-          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-xl font-bold text-foreground tracking-tight">
             Live Now
           </h2>
           {onlineCount > 0 && (
-            <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">
+            <span className="text-sm text-muted-foreground font-medium">
               {onlineCount} online
             </span>
           )}
         </div>
-        <p className="text-sm text-gray-500 dark:text-gray-400 font-medium hidden sm:block">
+        <p className="text-sm text-muted-foreground font-medium hidden sm:block">
           {companions.length} companion{companions.length !== 1 ? "s" : ""}
         </p>
       </div>
@@ -987,18 +974,16 @@ function BrowseTab({
       {isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
           {[...Array(8)].map((_, i) => (
-            <div key={i} className="h-[320px] rounded-2xl bg-gray-100 dark:bg-white/5 animate-pulse" />
+            <div key={i} className="h-[320px] rounded-xl bg-muted animate-pulse" />
           ))}
         </div>
       ) : companions.length === 0 ? (
         <div className="text-center py-20">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center">
-            <User className="w-8 h-8 text-gray-400" />
+          <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-muted flex items-center justify-center">
+            <User className="w-7 h-7 text-muted-foreground" />
           </div>
-          <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300">
-            No companions available
-          </h3>
-          <p className="text-gray-500 mt-1">
+          <h3 className="font-semibold text-foreground">No companions available</h3>
+          <p className="text-muted-foreground text-sm mt-1">
             Check back later for available companions.
           </p>
         </div>
@@ -1091,73 +1076,75 @@ function WalletTab({
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
+    <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in duration-500">
       <div>
-        <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Wallet
-        </h2>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">
+        <h2 className="text-2xl font-bold text-foreground tracking-tight">Wallet</h2>
+        <p className="text-sm text-muted-foreground mt-0.5">
           Manage your credits and view transaction history.
         </p>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-8">
+      <div className="grid md:grid-cols-2 gap-4">
         {/* Balance Card */}
-        <div className="relative bg-gradient-to-br from-slate-900 to-slate-800 text-white p-8 rounded-3xl shadow-2xl overflow-hidden">
-          <div className="absolute -top-24 -right-24 w-64 h-64 bg-purple-500 rounded-full blur-[80px] opacity-40" />
-          <div className="relative z-10">
-            <div className="flex items-center gap-2 mb-8">
-              <Wallet className="w-6 h-6" />
-              <span className="text-sm font-semibold text-gray-300">
-                Available Balance
-              </span>
+        <div className="relative bg-card border border-border/50 rounded-xl p-5 md:p-6 overflow-hidden">
+          <div className="flex items-center gap-2 mb-6">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+              <Wallet className="w-4 h-4 text-primary" />
             </div>
-            <div className="text-5xl font-bold mb-2">
-              {user.balance.toLocaleString("en-IN")}
-            </div>
-            <div className="text-sm text-gray-400">credits</div>
+            <span className="text-xs font-medium text-muted-foreground">
+              Available Balance
+            </span>
+          </div>
+          <div className="text-3xl font-bold text-foreground">
+            {user.balance.toLocaleString("en-IN")}
+          </div>
+          <div className="text-xs text-muted-foreground mt-0.5">credits</div>
 
-            <div className="mt-8 grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <div className="text-gray-400">Total Added</div>
-                <div className="text-green-400 font-bold text-lg">
-                  +{user.totalCredited.toLocaleString("en-IN")}
-                </div>
+          <div className="mt-6 grid grid-cols-2 gap-4 text-sm pt-4 border-t border-border/30">
+            <div>
+              <div className="text-xs text-muted-foreground">Total Added</div>
+              <div className="text-emerald-600 dark:text-emerald-400 font-bold text-base">
+                +{user.totalCredited.toLocaleString("en-IN")}
               </div>
-              <div>
-                <div className="text-gray-400">Total Spent</div>
-                <div className="text-red-400 font-bold text-lg">
-                  -{user.totalDebited.toLocaleString("en-IN")}
-                </div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Total Spent</div>
+              <div className="text-red-500 dark:text-red-400 font-bold text-base">
+                -{user.totalDebited.toLocaleString("en-IN")}
               </div>
             </div>
           </div>
         </div>
 
         {/* Add Credits */}
-        <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-gray-100 dark:border-slate-800">
-          <h3 className="text-xl font-bold mb-6">Add Credits</h3>
+        <div className="bg-card border border-border/50 rounded-xl p-5 md:p-6">
+          <h3 className="text-sm font-semibold text-foreground mb-4">Add Credits</h3>
 
-          <div className="grid grid-cols-3 gap-3 mb-6">
+          <div className="grid grid-cols-3 gap-2 mb-4">
             {[100, 500, 1000].map((val) => (
               <button
                 key={val}
                 onClick={() => setAmount(val.toString())}
                 disabled={loading}
-                className="py-3 rounded-xl border border-gray-200 dark:border-slate-700 font-bold hover:border-purple-500 hover:text-purple-600 transition-all"
+                className={cn(
+                  "py-2.5 rounded-lg border text-sm font-medium transition-all",
+                  amount === val.toString()
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-background text-foreground hover:border-primary/50",
+                )}
               >
                 ₹{val}
               </button>
             ))}
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div>
-              <Label htmlFor="custom-amount" className="font-semibold">
+              <Label htmlFor="custom-amount" className="text-xs font-medium text-foreground">
                 Custom Amount
               </Label>
-              <div className="relative mt-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-gray-400">
+              <div className="relative mt-1.5">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground">
                   ₹
                 </span>
                 <Input
@@ -1166,29 +1153,29 @@ function WalletTab({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   disabled={loading}
-                  className="pl-8 h-12 rounded-xl"
+                  className="pl-7"
                   placeholder="0"
                 />
               </div>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 1 INR = 1 Credit · Min ₹50 · Max ₹50,000
               </p>
             </div>
 
-            <button
+            <Button
               onClick={handleAddMoney}
               disabled={loading || !amount || Number(amount) <= 0}
-              className="w-full h-12 rounded-xl bg-purple-600 text-white font-bold hover:bg-purple-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full"
             >
               {loading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
               ) : (
-                <Plus className="w-5 h-5" />
+                <Plus className="w-4 h-4 mr-2" />
               )}
               {loading ? "Processing..." : "Add Credits"}
-            </button>
+            </Button>
 
-            <div className="flex items-center justify-center gap-2 text-xs text-gray-400">
+            <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
               <ShieldCheck className="w-3 h-3" />
               Secure payment processing
             </div>
@@ -1197,8 +1184,8 @@ function WalletTab({
       </div>
 
       {/* Transaction History */}
-      <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-gray-100 dark:border-slate-800">
-        <TransactionHistory pageSize={10} showFilters={true} />
+      <div className="bg-card border border-border/50 rounded-xl p-5 md:p-6">
+        <TransactionHistory pageSize={10} showFilters={true} collapsible={true} />
       </div>
     </div>
   );
