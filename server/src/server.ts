@@ -16,6 +16,7 @@ import { auth } from "./lib/auth.js";
 import { PresenceService } from "./services/PresenceService.js";
 import { MonitoringService } from "./services/MonitoringService.js";
 import { SessionService } from "./services/SessionService.js";
+import { UserService } from "./services/UserService.js";
 import { NotificationService } from "./services/NotificationService.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
@@ -216,17 +217,31 @@ const startServer = async () => {
 
         await PresenceService.notifyCallEnded(sessionId, session.callerId, session.calleeId, "network_drop");
 
+        // Fetch both parties' profiles for names in FCM payloads
+        const callerInfo = await UserService.getUserById(session.callerId);
+        const calleeInfo = await UserService.getUserById(session.calleeId);
+
         NotificationService.sendToUser(session.callerId, {
           type: "call_ended",
           title: "Call Ended",
           body: "Call ended due to network disconnection.",
-          data: { sessionId, reason: "network_drop" },
+          data: {
+            sessionId,
+            reason: "network_drop",
+            calleeId: session.calleeId,
+            calleeName: calleeInfo?.name || "",
+          },
         }).catch((err) => logger.warn({ err }, "FCM call_ended failed"));
         NotificationService.sendToUser(session.calleeId, {
           type: "call_ended",
           title: "Call Ended",
           body: "Call ended due to network disconnection.",
-          data: { sessionId, reason: "network_drop" },
+          data: {
+            sessionId,
+            reason: "network_drop",
+            callerId: session.callerId,
+            callerName: callerInfo?.name || "",
+          },
         }).catch((err) => logger.warn({ err }, "FCM call_ended failed"));
 
         await PresenceService.setUserPresence(session.callerId, "online");

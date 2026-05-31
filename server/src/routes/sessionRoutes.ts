@@ -129,6 +129,9 @@ router.post(
         callType,
       });
 
+      // Fetch caller profile for name & avatar in FCM payload
+      const callerProfile = await UserService.getUserById(callerId);
+
       NotificationService.sendToUser(calleeId, {
         type: "incoming_call",
         title: "Incoming Call",
@@ -136,6 +139,8 @@ router.post(
         data: {
           sessionId: session.id,
           callerId,
+          callerName: user.name,
+          callerAvatar: callerProfile?.avatar || "",
           callType,
           channelName: session.id,
         },
@@ -241,6 +246,9 @@ router.post(
       // NOTE: Call-accepted notification is now sent via Agora RTM on the client side.
       // The callee relays the caller's token after this API returns.
 
+      // Fetch callee profile for name & avatar in FCM payload
+      const calleeProfile = await UserService.getUserById(userId);
+
       NotificationService.sendToUser(session.callerId, {
         type: "call_accepted",
         title: "Call Accepted",
@@ -249,6 +257,9 @@ router.post(
           sessionId,
           channelName,
           callType: session.callType,
+          calleeId: userId,
+          calleeName: user.name,
+          calleeAvatar: calleeProfile?.avatar || "",
         },
       });
 
@@ -329,7 +340,11 @@ router.post(
         type: "call_declined",
         title: "Call Declined",
         body: "Your call was declined",
-        data: { sessionId },
+        data: {
+          sessionId,
+          calleeId: userId,
+          calleeName: user.name,
+        },
       }).catch((err) => logger.warn({ err, sessionId }, "FCM call_declined failed"));
 
       res.json({
@@ -396,17 +411,31 @@ router.post(
         callType: session.callType,
       });
 
+      // Fetch both parties' profiles for names in FCM payloads
+      const callerInfo = await UserService.getUserById(session.callerId);
+      const calleeInfo = await UserService.getUserById(session.calleeId);
+
       NotificationService.sendToUser(session.callerId, {
         type: "call_ended",
         title: "Call Ended",
         body: `Call lasted ${endedSession.duration || 0}s`,
-        data: { sessionId, duration: String(endedSession.duration || 0) },
+        data: {
+          sessionId,
+          duration: String(endedSession.duration || 0),
+          calleeId: session.calleeId,
+          calleeName: calleeInfo?.name || "",
+        },
       });
       NotificationService.sendToUser(session.calleeId, {
         type: "call_ended",
         title: "Call Ended",
         body: `Call lasted ${endedSession.duration || 0}s`,
-        data: { sessionId, duration: String(endedSession.duration || 0) },
+        data: {
+          sessionId,
+          duration: String(endedSession.duration || 0),
+          callerId: session.callerId,
+          callerName: callerInfo?.name || "",
+        },
       });
 
       // NOTE: Call-ended notification is now sent via Agora RTM on the client side.
