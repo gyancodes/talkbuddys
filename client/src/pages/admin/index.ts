@@ -10,3 +10,4 @@ export { default as AdminSettings } from "./AdminSettings";
 export { default as PayoutManagement } from "./PayoutManagement";
 export { default as AdminLogin } from "./AdminLogin";
 export { default as ReportManagement } from "./ReportManagement";
+export { default as PushNotifications } from "./PushNotifications";

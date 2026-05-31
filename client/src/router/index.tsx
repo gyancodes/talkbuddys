@@ -141,6 +141,12 @@ const adminReportsRoute = createRoute({
   component: Admin.ReportManagement,
 });
 
+const adminPushNotificationsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "push-notifications",
+  component: Admin.PushNotifications,
+});
+
 const adminChildren = [
   adminIndexRoute,
   adminUsersRoute,
@@ -153,6 +159,7 @@ const adminChildren = [
   adminSettingsRoute,
   adminPayoutsRoute,
   adminReportsRoute,
+  adminPushNotificationsRoute,
 ];
 
 // ─── Subdomain Admin Routes (at root level on admin.*) ──────
@@ -245,6 +252,12 @@ const subAdminReportsRoute = createRoute({
   component: Admin.ReportManagement,
 });
 
+const subAdminPushNotificationsRoute = createRoute({
+  getParentRoute: () => subdomainAdminRoute,
+  path: "/push-notifications",
+  component: Admin.PushNotifications,
+});
+
 const subdomainAdminChildren = [
   subAdminIndexRoute,
   subAdminUsersRoute,
@@ -257,6 +270,7 @@ const subdomainAdminChildren = [
   subAdminSettingsRoute,
   subAdminPayoutsRoute,
   subAdminReportsRoute,
+  subAdminPushNotificationsRoute,
 ];
 
 // ─── NotFound route ─────────────────────────────────────────

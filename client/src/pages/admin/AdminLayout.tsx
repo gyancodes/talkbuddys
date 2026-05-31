@@ -17,6 +17,7 @@ import {
   X,
   ChevronRight,
   Flag,
+  Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ const navItems = [
   { path: `${base}/verification`, label: "Verification", icon: ShieldCheck },
   { path: `${base}/reports`, label: "Reports", icon: Flag },
   { path: `${base}/monitoring`, label: "Monitoring", icon: Activity },
+  { path: `${base}/push-notifications`, label: "Push", icon: Send },
   { path: `${base}/payouts`, label: "Payouts", icon: Wallet },
   { path: `${base}/settings`, label: "Settings", icon: Settings },
 ];
