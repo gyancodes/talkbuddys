@@ -127,6 +127,10 @@ export class NotificationService {
 
     await admin.messaging().send({
       token: sub.token,
+      notification: {
+        title: payload.title,
+        body: payload.body,
+      },
       data: message as Record<string, string>,
       android: {
         priority: "high",

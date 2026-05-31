@@ -1086,7 +1086,7 @@ function WalletTab({
 
       <div className="grid md:grid-cols-2 gap-4">
         {/* Balance Card */}
-        <div className="relative bg-card border border-border/50 rounded-xl p-5 md:p-6 overflow-hidden">
+        <div className="relative bg-card border border-border/50 rounded-xl p-5 md:p-6 overflow-hidden shadow-sm">
           <div className="flex items-center gap-2 mb-6">
             <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
               <Wallet className="w-4 h-4 text-primary" />
@@ -1117,7 +1117,7 @@ function WalletTab({
         </div>
 
         {/* Add Credits */}
-        <div className="bg-card border border-border/50 rounded-xl p-5 md:p-6">
+        <div className="bg-card border border-border/50 rounded-xl p-5 md:p-6 shadow-sm">
           <h3 className="text-sm font-semibold text-foreground mb-4">Add Credits</h3>
 
           <div className="grid grid-cols-3 gap-2 mb-4">
@@ -1184,7 +1184,7 @@ function WalletTab({
       </div>
 
       {/* Transaction History */}
-      <div className="bg-card border border-border/50 rounded-xl p-5 md:p-6">
+      <div className="bg-card border border-border/50 rounded-xl p-5 md:p-6 shadow-sm">
         <TransactionHistory pageSize={10} showFilters={true} collapsible={true} />
       </div>
     </div>

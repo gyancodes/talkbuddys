@@ -42,6 +42,9 @@
   --font-sans: "Plus Jakarta Sans", sans-serif;
   --font-display: "Space Grotesk", sans-serif;
 
+  /* Card shadow for light mode depth */
+  --shadow-card: 0 1px 3px 0px hsl(0 0% 0% / 0.04), 0 1px 2px -1px hsl(0 0% 0% / 0.06);
+
   /* Custom Shadow for Neo-Brutalism */
   --shadow-brutal: 4px 4px 0px 0px hsl(var(--border));
   --shadow-brutal-lg: 8px 8px 0px 0px hsl(var(--border));
@@ -49,12 +52,12 @@
 }
 
 :root {
-  /* Base - Clean Neutral */
-  --background: 0 0% 97%;  /* #f7f7f7 - light grey */
+  /* Base - Clean white background */
+  --background: 0 0% 100%;  /* #ffffff - pure white */
   --foreground: 0 0% 9%;   /* #171717 - near black */
 
-  /* Cards - Pure white */
-  --card: 0 0% 100%;
+  /* Cards - soft off-white for subtle elevation */
+  --card: 0 0% 98%;        /* #fafafa */
   --card-foreground: 0 0% 9%;
 
   /* Popover */
@@ -69,9 +72,9 @@
   --secondary: 260 80% 90%;
   --secondary-foreground: 260 50% 30%;
 
-  /* Muted - Neutral grey */
-  --muted: 0 0% 93%;
-  --muted-foreground: 0 0% 45%;
+  /* Muted - Light grey for subtle backgrounds */
+  --muted: 0 0% 95%;
+  --muted-foreground: 0 0% 42%;
 
   /* Accent */
   --accent: 320 90% 90%;
@@ -81,7 +84,7 @@
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 0 0% 98%;
 
-  /* Borders - Subtle grey */
+  /* Borders - Light grey, visible enough */
   --border: 0 0% 88%;
   --input: 0 0% 88%;
   --ring: 340 85% 60%;

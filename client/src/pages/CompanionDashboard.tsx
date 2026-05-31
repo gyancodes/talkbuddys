@@ -35,7 +35,6 @@ import {
   ArrowUpRight,
   Banknote,
   ChevronDown,
-  ChevronUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -837,7 +836,7 @@ function DashboardTab({
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-card border border-border/50 rounded-xl p-5">
+        <div className="bg-card border border-border/50 rounded-xl p-5 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
               <Phone className="w-4 h-4 text-primary" />
@@ -849,7 +848,7 @@ function DashboardTab({
           </div>
         </div>
 
-        <div className="bg-card border border-border/50 rounded-xl p-5">
+        <div className="bg-card border border-border/50 rounded-xl p-5 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
               <Sun className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -865,7 +864,7 @@ function DashboardTab({
           </div>
         </div>
 
-        <div className="bg-card border border-border/50 rounded-xl p-5">
+        <div className="bg-card border border-border/50 rounded-xl p-5 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
               <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -891,187 +890,203 @@ function DashboardTab({
       </div>
 
       {/* Call History */}
-      <div className="bg-card border border-border/50 rounded-xl">
+      <div className="bg-card border border-border/50 rounded-xl shadow-sm">
         <button
           onClick={() => setShowCallHistory(!showCallHistory)}
           className="flex items-center justify-between w-full px-5 py-4"
         >
           <h3 className="text-sm font-semibold text-foreground">Recent Calls</h3>
-          {showCallHistory ? (
-            <ChevronUp className="w-4 h-4 text-muted-foreground" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-muted-foreground" />
-          )}
+          <ChevronDown
+            className={cn(
+              "w-4 h-4 text-muted-foreground transition-transform duration-300",
+              showCallHistory && "rotate-180",
+            )}
+          />
         </button>
 
-        {showCallHistory && (
-          <div className={cn("border-t border-border/50", sessionHistory.length > 0 && "divide-y divide-border/30")}>
-            {sessionHistory.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
-                <div className="bg-muted p-3 rounded-full mb-3">
-                  <Phone className="w-5 h-5 text-muted-foreground" />
+        <div
+          className={cn(
+            "grid transition-all duration-300 ease-in-out",
+            showCallHistory ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+          )}
+        >
+          <div className="overflow-hidden">
+            <div className={cn("border-t border-border/50", sessionHistory.length > 0 && "divide-y divide-border/30")}>
+              {sessionHistory.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="bg-muted p-3 rounded-full mb-3">
+                    <Phone className="w-5 h-5 text-muted-foreground" />
+                  </div>
+                  <h4 className="font-semibold text-foreground text-sm">No calls yet</h4>
+                  <p className="text-muted-foreground text-xs mt-1 max-w-xs">
+                    Once you go online, incoming calls will appear here.
+                  </p>
                 </div>
-                <h4 className="font-semibold text-foreground text-sm">No calls yet</h4>
-                <p className="text-muted-foreground text-xs mt-1 max-w-xs">
-                  Once you go online, incoming calls will appear here.
-                </p>
-              </div>
-            ) : (
-              sessionHistory.map((session) => (
-                <div
-                  key={session.id}
-                  className="flex items-center justify-between px-5 py-3.5 hover:bg-muted/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {session.otherUserAvatar ? (
-                      <img
-                        src={session.otherUserAvatar}
-                        alt={session.otherUserName}
-                        className="w-8 h-8 rounded-full object-cover shrink-0"
-                      />
-                    ) : (
-                      <div className={cn(
-                        "w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0",
-                        session.callType === "video"
-                          ? "bg-primary"
-                          : "bg-blue-500",
-                      )}>
-                        {session.otherUserName.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-medium text-sm text-foreground truncate">
-                          {session.otherUserName}
-                        </span>
-                        {session.role === "callee" ? (
-                          <ArrowDownLeft className="w-3 h-3 text-emerald-500 shrink-0" />
-                        ) : (
-                          <ArrowUpRight className="w-3 h-3 text-blue-500 shrink-0" />
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
-                        <span>{session.time}</span>
-                        <span>·</span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          {session.durationFormatted}
-                        </span>
-                        <span>·</span>
-                        <span className={cn(
-                          "capitalize",
-                          session.callType === "video" ? "text-primary" : "text-blue-500"
+              ) : (
+                sessionHistory.map((session) => (
+                  <div
+                    key={session.id}
+                    className="flex items-center justify-between px-5 py-3.5 hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {session.otherUserAvatar ? (
+                        <img
+                          src={session.otherUserAvatar}
+                          alt={session.otherUserName}
+                          className="w-8 h-8 rounded-full object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className={cn(
+                          "w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0",
+                          session.callType === "video"
+                            ? "bg-primary"
+                            : "bg-blue-500",
                         )}>
-                          {session.callType}
-                        </span>
+                          {session.otherUserName.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-medium text-sm text-foreground truncate">
+                            {session.otherUserName}
+                          </span>
+                          {session.role === "callee" ? (
+                            <ArrowDownLeft className="w-3 h-3 text-emerald-500 shrink-0" />
+                          ) : (
+                            <ArrowUpRight className="w-3 h-3 text-blue-500 shrink-0" />
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
+                          <span>{session.time}</span>
+                          <span>·</span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {session.durationFormatted}
+                          </span>
+                          <span>·</span>
+                          <span className={cn(
+                            "capitalize",
+                            session.callType === "video" ? "text-primary" : "text-blue-500"
+                          )}>
+                            {session.callType}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 shrink-0 ml-3">
-                    {session.state === "ended" && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Completed
-                      </span>
-                    )}
-                    {session.state === "declined" && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
-                        <PhoneOff className="w-3 h-3" />
-                        Declined
-                      </span>
-                    )}
-                    {session.state === "timeout" && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                        <TimerOff className="w-3 h-3" />
-                        Timeout
-                      </span>
-                    )}
-                    <ReportUserDialog
-                      sessionId={session.id}
-                      userName={session.otherUserName}
-                      reportedUserId={session.otherUserId}
-                    />
+                    <div className="flex items-center gap-2 shrink-0 ml-3">
+                      {session.state === "ended" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Completed
+                        </span>
+                      )}
+                      {session.state === "declined" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                          <PhoneOff className="w-3 h-3" />
+                          Declined
+                        </span>
+                      )}
+                      {session.state === "timeout" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                          <TimerOff className="w-3 h-3" />
+                          Timeout
+                        </span>
+                      )}
+                      <ReportUserDialog
+                        sessionId={session.id}
+                        userName={session.otherUserName}
+                        reportedUserId={session.otherUserId}
+                      />
+                    </div>
                   </div>
+                ))
+              )}
+
+              {totalCalls > 5 && (
+                <div className="px-5 py-3 border-t border-border/30 text-center">
+                  <button className="text-xs font-medium text-primary hover:underline">
+                    View all history
+                  </button>
                 </div>
-              ))
-            )}
-
-            {totalCalls > 5 && (
-              <div className="px-5 py-3 border-t border-border/30 text-center">
-                <button className="text-xs font-medium text-primary hover:underline">
-                  View all history
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Withdrawal History */}
-      <div className="bg-card border border-border/50 rounded-xl">
+      <div className="bg-card border border-border/50 rounded-xl shadow-sm">
         <button
           onClick={() => setShowWithdrawHistory(!showWithdrawHistory)}
           className="flex items-center justify-between w-full px-5 py-4"
         >
           <h3 className="text-sm font-semibold text-foreground">Withdrawal History</h3>
-          {showWithdrawHistory ? (
-            <ChevronUp className="w-4 h-4 text-muted-foreground" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-muted-foreground" />
-          )}
+          <ChevronDown
+            className={cn(
+              "w-4 h-4 text-muted-foreground transition-transform duration-300",
+              showWithdrawHistory && "rotate-180",
+            )}
+          />
         </button>
 
-        {showWithdrawHistory && (
-          <div className="border-t border-border/50">
-            {isLoadingWithdrawals ? (
-              <div className="flex justify-center py-8">
-                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-              </div>
-            ) : withdrawals.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
-                <div className="bg-muted p-3 rounded-full mb-3">
-                  <Banknote className="w-5 h-5 text-muted-foreground" />
+        <div
+          className={cn(
+            "grid transition-all duration-300 ease-in-out",
+            showWithdrawHistory ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+          )}
+        >
+          <div className="overflow-hidden">
+            <div className="border-t border-border/50">
+              {isLoadingWithdrawals ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 </div>
-                <h4 className="font-semibold text-foreground text-sm">No withdrawals yet</h4>
-                <p className="text-muted-foreground text-xs mt-1">
-                  Your payout requests will appear here.
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y divide-border/30">
-                {withdrawals.map((w) => (
-                  <div key={w.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-muted/50 transition-colors">
-                    <div>
-                      <p className="font-semibold text-sm text-foreground">{w.amount} coins</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {new Date(w.createdAt).toLocaleDateString()} · {w.paymentMethod || "N/A"}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <span className={cn(
-                        "inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium",
-                        w.status === "processed"
-                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-                          : w.status === "rejected"
-                            ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                            : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-                      )}>
-                        {w.status === "processed" ? "Completed" : w.status}
-                      </span>
-                      {w.status === "processed" && w.referenceId && (
-                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
-                          UTR: {w.referenceId}
-                        </span>
-                      )}
-                    </div>
+              ) : withdrawals.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="bg-muted p-3 rounded-full mb-3">
+                    <Banknote className="w-5 h-5 text-muted-foreground" />
                   </div>
-                ))}
-              </div>
-            )}
+                  <h4 className="font-semibold text-foreground text-sm">No withdrawals yet</h4>
+                  <p className="text-muted-foreground text-xs mt-1">
+                    Your payout requests will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border/30">
+                  {withdrawals.map((w) => (
+                    <div key={w.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-muted/50 transition-colors">
+                      <div>
+                        <p className="font-semibold text-sm text-foreground">{w.amount} coins</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {new Date(w.createdAt).toLocaleDateString()} · {w.paymentMethod || "N/A"}
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className={cn(
+                          "inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium",
+                          w.status === "processed"
+                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                            : w.status === "rejected"
+                              ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                              : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
+                        )}>
+                          {w.status === "processed" ? "Completed" : w.status}
+                        </span>
+                        {w.status === "processed" && w.referenceId && (
+                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
+                            UTR: {w.referenceId}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

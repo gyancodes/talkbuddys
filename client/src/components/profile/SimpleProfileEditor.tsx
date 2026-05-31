@@ -187,7 +187,7 @@ export function SimpleProfileEditor({
         <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
       </div>
 
-      <div className="bg-card border border-border/50 rounded-xl p-5 md:p-6">
+      <div className="bg-card border border-border/50 rounded-xl p-5 md:p-6 shadow-sm">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <div className="relative shrink-0">
@@ -351,7 +351,7 @@ export function SimpleProfileEditor({
       {(showInterests || showLanguages || showTags) && (
         <div className="grid gap-4 md:grid-cols-2">
           {showInterests ? (
-            <div className="bg-card border border-border/50 rounded-xl p-5">
+            <div className="bg-card border border-border/50 rounded-xl p-5 shadow-sm">
               <ChipEditor
                 label="Interests"
                 placeholder="Add an interest"
@@ -363,7 +363,7 @@ export function SimpleProfileEditor({
           ) : null}
 
           {showLanguages ? (
-            <div className="bg-card border border-border/50 rounded-xl p-5">
+            <div className="bg-card border border-border/50 rounded-xl p-5 shadow-sm">
               <ChipEditor
                 label="Languages"
                 placeholder="Add a language"
@@ -377,7 +377,7 @@ export function SimpleProfileEditor({
           {showTags ? (
             <div
               className={cn(
-                "bg-card border border-border/50 rounded-xl p-5",
+                "bg-card border border-border/50 rounded-xl p-5 shadow-sm",
                 showInterests || showLanguages ? "md:col-span-2" : "",
               )}
             >

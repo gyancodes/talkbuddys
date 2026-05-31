@@ -46,11 +46,11 @@ export function CompanionCard({
   return (
     <div
       className={cn(
-        "group relative rounded-2xl overflow-hidden bg-[#1a1a2e] dark:bg-[#1a1a2e] border border-white/5 shadow-lg transition-all duration-300",
-        "bg-white dark:bg-[#1a1a2e]",
+        "group relative rounded-2xl overflow-hidden border shadow-sm transition-all duration-300",
+        "bg-card dark:bg-[#1a1a2e] border-border/50 dark:border-white/5",
         cardDisabled
           ? "opacity-60 grayscale-[50%]"
-          : "hover:scale-[1.02] hover:shadow-xl hover:shadow-purple-500/10",
+          : "hover:scale-[1.02] hover:shadow-xl hover:shadow-primary/5",
       )}
     >
       {/* Image Section */}
@@ -85,8 +85,8 @@ export function CompanionCard({
           </div>
         ) : (
           <div className="absolute top-3 right-3">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-sm text-[11px] font-bold text-gray-400 border border-white/5">
-              <span className="h-2 w-2 rounded-full bg-gray-500" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-sm text-[11px] font-bold text-muted-foreground border border-white/10">
+              <span className="h-2 w-2 rounded-full bg-muted-foreground" />
               OFFLINE
             </span>
           </div>
@@ -135,22 +135,22 @@ export function CompanionCard({
       </div>
 
       {/* Call Buttons */}
-      <div className="p-3 space-y-2 bg-[#12121f] dark:bg-[#12121f]">
+      <div className="p-3 space-y-2 bg-muted dark:bg-[#12121f]">
         <button
           onClick={() => onVoiceCall(companion)}
           disabled={cardDisabled}
           className={cn(
             "w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all",
             cardDisabled
-              ? "bg-gray-800/50 text-gray-600 cursor-not-allowed"
-              : "bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400 active:scale-[0.98]",
+              ? "bg-muted/80 text-muted-foreground cursor-not-allowed"
+              : "bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-600 dark:text-emerald-400 active:scale-[0.98]",
           )}
         >
           <div className="w-7 h-7 rounded-lg bg-emerald-500/20 flex items-center justify-center flex-shrink-0">
             <Phone className="w-3.5 h-3.5" />
           </div>
           <span>Voice Call</span>
-          <span className="ml-auto text-emerald-300/70 text-[12px]">
+          <span className="ml-auto text-emerald-500/70 dark:text-emerald-300/70 text-[12px]">
             ₹{voiceRate}/min
           </span>
         </button>
@@ -161,15 +161,15 @@ export function CompanionCard({
           className={cn(
             "w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all",
             cardDisabled
-              ? "bg-gray-800/50 text-gray-600 cursor-not-allowed"
-              : "bg-purple-500/15 hover:bg-purple-500/30 text-purple-400 active:scale-[0.98]",
+              ? "bg-muted/80 text-muted-foreground cursor-not-allowed"
+              : "bg-purple-500/15 hover:bg-purple-500/30 text-purple-600 dark:text-purple-400 active:scale-[0.98]",
           )}
         >
           <div className="w-7 h-7 rounded-lg bg-purple-500/20 flex items-center justify-center flex-shrink-0">
             <Video className="w-3.5 h-3.5" />
           </div>
           <span>Video Call</span>
-          <span className="ml-auto text-purple-300/70 text-[12px]">
+          <span className="ml-auto text-purple-500/70 dark:text-purple-300/70 text-[12px]">
             ₹{videoRate}/min
           </span>
         </button>
