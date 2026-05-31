@@ -141,6 +141,18 @@ router.post(
         },
       });
 
+      // Also notify callee via WebSocket for instant delivery (covers Android -> web case)
+      PresenceService.notifyUser(calleeId, {
+        type: "incomingCall",
+        payload: {
+          sessionId: session.id,
+          callerId,
+          callerName: user.name,
+          callType,
+          channelName: session.id,
+        },
+      } as any);
+
       res.json({
         success: true,
         data: {

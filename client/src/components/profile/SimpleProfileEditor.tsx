@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from "react";
-import { Camera, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { Camera, Loader2, Plus, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,6 @@ interface SimpleProfileEditorProps {
   onSave: () => Promise<void> | void;
   isSaving?: boolean;
   saveLabel?: string;
-  accent?: "purple" | "indigo";
   showAge?: boolean;
   showLanguages?: boolean;
   showTags?: boolean;
@@ -72,9 +71,7 @@ function ChipEditor({
 
   return (
     <div className="space-y-3">
-      <Label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-        {label}
-      </Label>
+      <Label className="text-sm font-medium text-foreground">{label}</Label>
       <div className="flex gap-2">
         <Input
           value={value}
@@ -86,12 +83,11 @@ function ChipEditor({
             }
           }}
           placeholder={placeholder}
-          className="h-11 rounded-xl border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5"
         />
         <Button
           type="button"
           variant="outline"
-          className="h-11 rounded-xl border-slate-200 px-4 dark:border-white/10 dark:bg-white/5"
+          className="px-3 shrink-0"
           onClick={addItem}
         >
           <Plus className="h-4 w-4" />
@@ -102,13 +98,13 @@ function ChipEditor({
           items.map((item) => (
             <span
               key={item}
-              className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200"
+              className="inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-sm font-medium text-foreground"
             >
               {item}
               <button
                 type="button"
                 onClick={() => onRemove(item)}
-                className="text-slate-400 transition hover:text-red-500"
+                className="text-muted-foreground transition-colors hover:text-destructive"
                 aria-label={`Remove ${item}`}
               >
                 <X className="h-3.5 w-3.5" />
@@ -116,7 +112,7 @@ function ChipEditor({
             </span>
           ))
         ) : (
-          <p className="text-sm text-slate-400">Nothing added yet.</p>
+          <p className="text-sm text-muted-foreground">Nothing added yet.</p>
         )}
       </div>
     </div>
@@ -131,28 +127,12 @@ export function SimpleProfileEditor({
   onSave,
   isSaving = false,
   saveLabel = "Save changes",
-  accent = "purple",
   showAge = false,
   showLanguages = false,
   showTags = false,
   showInterests = true,
 }: SimpleProfileEditorProps) {
   const [uploadError, setUploadError] = useState("");
-
-  const accentClasses =
-    accent === "indigo"
-      ? {
-          badge:
-            "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300",
-          button: "bg-indigo-600 hover:bg-indigo-700",
-          ring: "focus-visible:ring-indigo-500/30",
-        }
-      : {
-          badge:
-            "bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-300",
-          button: "bg-purple-600 hover:bg-purple-700",
-          ring: "focus-visible:ring-purple-500/30",
-        };
 
   const updateField = <K extends keyof SimpleProfileForm>(
     key: K,
@@ -201,49 +181,34 @@ export function SimpleProfileEditor({
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6 animate-in fade-in duration-500">
       <div>
-        <span
-          className={cn(
-            "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]",
-            accentClasses.badge,
-          )}
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          Profile
-        </span>
-        <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-          {title}
-        </h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          {description}
-        </p>
+        <h2 className="text-2xl font-bold text-foreground tracking-tight">{title}</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
       </div>
 
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111315] md:p-8">
-        <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+      <div className="bg-card border border-border/50 rounded-xl p-5 md:p-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="relative">
-              <Avatar className="h-24 w-24 rounded-3xl ring-4 ring-slate-100 dark:ring-white/10">
+            <div className="relative shrink-0">
+              <Avatar className="h-20 w-20 rounded-xl ring-2 ring-border">
                 <AvatarImage src={form.avatar} alt={form.name || form.email} className="object-cover" />
-                <AvatarFallback className="rounded-3xl bg-slate-100 text-xl font-semibold text-slate-700 dark:bg-white/10 dark:text-white">
+                <AvatarFallback className="rounded-xl bg-muted text-lg font-semibold text-foreground">
                   {getInitials(form.name || form.email)}
                 </AvatarFallback>
               </Avatar>
-              <div className="absolute -bottom-2 -right-2 rounded-full bg-slate-900 p-2 text-white shadow-lg dark:bg-white dark:text-slate-900">
-                <Camera className="h-4 w-4" />
+              <div className="absolute -bottom-1 -right-1 rounded-full bg-background border border-border p-1.5 text-muted-foreground shadow-sm">
+                <Camera className="h-3.5 w-3.5" />
               </div>
             </div>
 
             <div>
-              <h3 className="text-xl font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-lg font-semibold text-foreground">
                 {form.name || "Your profile"}
               </h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                {form.email}
-              </p>
+              <p className="text-sm text-muted-foreground">{form.email}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <label className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">
+                <label className="cursor-pointer rounded-lg border border-border bg-background px-3.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted">
                   Upload image
                   <input
                     type="file"
@@ -255,7 +220,8 @@ export function SimpleProfileEditor({
                 <Button
                   type="button"
                   variant="outline"
-                  className="rounded-xl border-slate-200 dark:border-white/10 dark:bg-white/5"
+                  size="sm"
+                  className="text-sm"
                   onClick={() => {
                     setUploadError("");
                     updateField("avatar", "");
@@ -265,7 +231,7 @@ export function SimpleProfileEditor({
                 </Button>
               </div>
               {uploadError ? (
-                <p className="mt-2 text-sm text-red-500">{uploadError}</p>
+                <p className="mt-2 text-sm text-destructive">{uploadError}</p>
               ) : null}
             </div>
           </div>
@@ -274,24 +240,20 @@ export function SimpleProfileEditor({
             type="button"
             onClick={() => void onSave()}
             disabled={isSaving}
-            className={cn("rounded-xl px-5 text-white", accentClasses.button)}
+            className="shrink-0"
           >
-            {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
             {isSaving ? "Saving..." : saveLabel}
           </Button>
         </div>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="profile-name">Name</Label>
             <Input
               id="profile-name"
               value={form.name}
               onChange={(event) => updateField("name", event.target.value)}
-              className={cn(
-                "h-11 rounded-xl border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
-                accentClasses.ring,
-              )}
             />
           </div>
 
@@ -301,7 +263,7 @@ export function SimpleProfileEditor({
               id="profile-email"
               value={form.email}
               readOnly
-              className="h-11 rounded-xl border-slate-200 bg-slate-100 text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400"
+              className="bg-muted/50 text-muted-foreground"
             />
           </div>
 
@@ -315,10 +277,6 @@ export function SimpleProfileEditor({
                 updateField("avatar", event.target.value);
               }}
               placeholder="Paste image URL"
-              className={cn(
-                "h-11 rounded-xl border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
-                accentClasses.ring,
-              )}
             />
           </div>
 
@@ -329,10 +287,6 @@ export function SimpleProfileEditor({
               value={form.gender}
               onChange={(event) => updateField("gender", event.target.value)}
               placeholder="Optional"
-              className={cn(
-                "h-11 rounded-xl border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
-                accentClasses.ring,
-              )}
             />
           </div>
 
@@ -343,10 +297,6 @@ export function SimpleProfileEditor({
               value={form.phone}
               onChange={(event) => updateField("phone", event.target.value)}
               placeholder="Optional"
-              className={cn(
-                "h-11 rounded-xl border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
-                accentClasses.ring,
-              )}
             />
           </div>
 
@@ -357,10 +307,6 @@ export function SimpleProfileEditor({
               value={form.city}
               onChange={(event) => updateField("city", event.target.value)}
               placeholder="Optional"
-              className={cn(
-                "h-11 rounded-xl border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
-                accentClasses.ring,
-              )}
             />
           </div>
 
@@ -371,10 +317,6 @@ export function SimpleProfileEditor({
               value={form.country}
               onChange={(event) => updateField("country", event.target.value)}
               placeholder="Optional"
-              className={cn(
-                "h-11 rounded-xl border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
-                accentClasses.ring,
-              )}
             />
           </div>
 
@@ -389,10 +331,6 @@ export function SimpleProfileEditor({
                 value={form.age}
                 onChange={(event) => updateField("age", event.target.value)}
                 placeholder="Optional"
-                className={cn(
-                  "h-11 rounded-xl border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
-                  accentClasses.ring,
-                )}
               />
             </div>
           ) : null}
@@ -404,10 +342,7 @@ export function SimpleProfileEditor({
               value={form.bio}
               onChange={(event) => updateField("bio", event.target.value)}
               placeholder="Write a short, clean introduction."
-              className={cn(
-                "min-h-32 rounded-xl border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
-                accentClasses.ring,
-              )}
+              className="min-h-28"
             />
           </div>
         </div>
@@ -416,7 +351,7 @@ export function SimpleProfileEditor({
       {(showInterests || showLanguages || showTags) && (
         <div className="grid gap-4 md:grid-cols-2">
           {showInterests ? (
-            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111315]">
+            <div className="bg-card border border-border/50 rounded-xl p-5">
               <ChipEditor
                 label="Interests"
                 placeholder="Add an interest"
@@ -428,7 +363,7 @@ export function SimpleProfileEditor({
           ) : null}
 
           {showLanguages ? (
-            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111315]">
+            <div className="bg-card border border-border/50 rounded-xl p-5">
               <ChipEditor
                 label="Languages"
                 placeholder="Add a language"
@@ -442,7 +377,7 @@ export function SimpleProfileEditor({
           {showTags ? (
             <div
               className={cn(
-                "rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111315]",
+                "bg-card border border-border/50 rounded-xl p-5",
                 showInterests || showLanguages ? "md:col-span-2" : "",
               )}
             >

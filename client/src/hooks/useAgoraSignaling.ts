@@ -549,6 +549,27 @@ export function useAgoraSignaling(
     };
 
     // ─── Real-time presence updates via WS (instant, no Agora RTM latency) ───
+    const handleIncomingCall = (payload: any) => {
+      const sessionId = payload?.sessionId || "";
+      const callerId = payload?.callerId || "";
+      const callerName = payload?.callerName || "User";
+      const callerAvatar = payload?.callerAvatar;
+      const callType = payload?.callType || "voice";
+      const channelName = payload?.channelName || sessionId;
+
+      if (!sessionId || !callerId) return;
+
+      callbacksRef.current.onCallInvitation?.({
+        callerId,
+        callerName,
+        callerAvatar,
+        channelName,
+        callType,
+        ratePerMinute: 0,
+        timestamp: Date.now(),
+      });
+    };
+
     const handlePresenceUpdate = (payload: any) => {
       const presenceUserId = payload?.userId;
       const state = payload?.state;
@@ -567,6 +588,7 @@ export function useAgoraSignaling(
     billingWs.on("callBillingWarning", handleBillingWarning);
     billingWs.on("walletBalanceUpdate", handleBalanceUpdate);
     billingWs.on("callEnded", handleCallEnded);
+    billingWs.on("incomingCall", handleIncomingCall);
     billingWs.on("presenceUpdate", handlePresenceUpdate);
 
     return () => {
@@ -575,6 +597,7 @@ export function useAgoraSignaling(
       billingWs.off("callBillingWarning", handleBillingWarning);
       billingWs.off("walletBalanceUpdate", handleBalanceUpdate);
       billingWs.off("callEnded", handleCallEnded);
+      billingWs.off("incomingCall", handleIncomingCall);
       billingWs.off("presenceUpdate", handlePresenceUpdate);
       billingWs.disconnect();
       disconnect();

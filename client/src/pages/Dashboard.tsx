@@ -895,7 +895,6 @@ export default function Dashboard() {
               onSave={handleSaveProfile}
               isSaving={isSavingProfile}
               saveLabel="Save profile"
-              accent="purple"
               showInterests={true}
             />
           )}
