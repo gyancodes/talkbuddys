@@ -1,0 +1,83 @@
+import { Nav } from "@/components/landing/Nav";
+import { Footer } from "@/components/landing/Footer";
+
+export default function PaymentPolicy() {
+  return (
+    <div className="min-h-screen font-sans bg-background text-foreground">
+      <Nav />
+      <main className="pt-32 pb-20 px-8 md:px-16 lg:px-24 max-w-4xl mx-auto">
+        <h1 className="text-4xl font-black mb-2">Payment Policy</h1>
+        <p className="text-muted-foreground mb-10">Last updated: May 31, 2026</p>
+
+        <div className="space-y-8 text-sm leading-relaxed text-muted-foreground">
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">1. Wallet System</h2>
+            <p>TalkBuddys operates on a wallet-based payment system. All users have a wallet that stores funds for use on the platform. Funds can be added through various payment methods and are deducted in real-time during voice and video calls based on the companion's per-minute rate.</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">2. Adding Funds</h2>
+            <p>Users can add funds to their wallet using the following methods:</p>
+            <ul className="list-disc pl-6 mt-2 space-y-1">
+              <li>Razorpay (credit/debit cards, UPI, net banking, wallets)</li>
+              <li>Other payment methods as introduced from time to time</li>
+            </ul>
+            <p className="mt-2">Minimum recharge amounts may apply. All transactions are processed in INR (Indian Rupees).</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">3. Call Charges</h2>
+            <p>Companions set their own per-minute rates for voice and video calls. Charges are calculated in real-time and deducted from the caller's wallet at the end of each call. Platform fees may be applied on top of companion rates. Users will see the applicable rate before initiating a call.</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">4. Companion Payouts</h2>
+            <p>Companions earn a share of the call charges after platform fees are deducted. Payouts are processed on a regular schedule (weekly/bi-weekly). Companions must complete verification and provide valid bank account details for payouts. Minimum payout thresholds apply. Payouts may be subject to tax deductions as required by applicable law.</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">5. Refund Policy</h2>
+            <p>Refunds are considered on a case-by-case basis. Circumstances where refunds may be granted include:</p>
+            <ul className="list-disc pl-6 mt-2 space-y-1">
+              <li>Technical failures that prevent call completion</li>
+              <li>Duplicate transactions</li>
+              <li>Unauthorized account access</li>
+            </ul>
+            <p className="mt-2">Refunds are not provided for: completed calls, change of mind, dissatisfaction with conversation content (which should be addressed through our rating and reporting system). Refund requests must be submitted within 7 days of the transaction.</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">6. Dispute Resolution</h2>
+            <p>If you believe there has been an error in billing or a transaction dispute, contact our support team at <a href="mailto:support@talkbuddys.com" className="text-primary hover:underline">support@talkbuddys.com</a>. We will investigate and respond within 5-7 business days.</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">7. Fraud Prevention</h2>
+            <p>We employ fraud detection measures to protect users and companions. Suspicious activity including chargebacks, unauthorized transactions, or attempts to manipulate the payment system will result in account suspension and legal action where appropriate.</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">8. Currency & Taxes</h2>
+            <p>All transactions are in INR (Indian Rupees). Users and companions are responsible for any applicable taxes on their transactions. TalkBuddys may be required to collect and remit taxes as per applicable laws. GST or other indirect taxes will be applied to platform fees where required.</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">9. Payment Security</h2>
+            <p>All payment processing is handled by Razorpay, a PCI-DSS compliant payment gateway. We do not store full card numbers or banking details on our servers. We use industry-standard encryption for all financial data in transit.</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">10. Changes to This Policy</h2>
+            <p>We may update this Payment Policy from time to time. Users and companions will be notified of material changes via email or in-app notification at least 7 days before changes take effect.</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-foreground mb-3">11. Contact</h2>
+            <p>For payment-related inquiries, contact us at <a href="mailto:payments@talkbuddys.com" className="text-primary hover:underline">payments@talkbuddys.com</a>.</p>
+          </section>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+}

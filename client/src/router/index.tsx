@@ -9,6 +9,11 @@ import AuthPage from "../pages/Auth";
 import Dashboard from "../pages/Dashboard";
 import CompanionDashboard from "../pages/CompanionDashboard";
 import NotFound from "../pages/not-found";
+import TermsOfUse from "../pages/legal/TermsOfUse";
+import PrivacyPolicy from "../pages/legal/PrivacyPolicy";
+import PaymentPolicy from "../pages/legal/PaymentPolicy";
+import CommunityGuidelines from "../pages/legal/CommunityGuidelines";
+import Safety from "../pages/legal/Safety";
 
 // Import Admin as a Module
 import * as Admin from "../pages/admin";
@@ -55,6 +60,38 @@ const companionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/companion",
   component: CompanionDashboard,
+});
+
+// ─── Legal Routes ───────────────────────────────────────────
+
+const termsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/terms-of-use",
+  component: TermsOfUse,
+});
+
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/privacy-policy",
+  component: PrivacyPolicy,
+});
+
+const paymentPolicyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/payment-policy",
+  component: PaymentPolicy,
+});
+
+const communityGuidelinesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/community-guidelines",
+  component: CommunityGuidelines,
+});
+
+const safetyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/safety",
+  component: Safety,
 });
 
 // ─── Admin Routes (nested under /admin on main domain) ──────
@@ -301,6 +338,11 @@ function buildRouteTree() {
     signupRoute,
     dashboardRoute,
     companionRoute,
+    termsRoute,
+    privacyRoute,
+    paymentPolicyRoute,
+    communityGuidelinesRoute,
+    safetyRoute,
     adminRoute.addChildren(adminChildren),
     notFoundRoute,
   ]);

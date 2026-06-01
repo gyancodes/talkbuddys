@@ -9,6 +9,9 @@ lerna-debug.log*
 
 node_modules
 dist
+
+# Secrets (service account JSON, etc.)
+secrets/
 ```ignore
 dist-ssr
 .env

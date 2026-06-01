@@ -102,11 +102,11 @@ export function Footer() {
             {/* Brand Column */}
             <div className="lg:w-1/3">
               <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 bg-primary border-2 border-white flex items-center justify-center text-white">
-                  <Heart className="w-5 h-5 fill-current" />
+                <div className="w-10 h-10 bg-white border-2 border-white flex items-center justify-center p-1.5">
+                  <img src="/talkbuddys.svg" alt="TalkBuddys" className="w-full h-full" />
                 </div>
                 <span className="text-2xl font-display font-black tracking-tighter text-white">
-                  REALTALK
+                  TALKBUDDYS
                 </span>
               </div>
               <p className="text-gray-400 leading-relaxed mb-8 max-w-sm">
@@ -184,14 +184,14 @@ export function Footer() {
                 </h4>
                 <ul className="space-y-4 text-gray-400 text-sm">
                   <li>
-                    <a href="#" className="hover:text-white transition-colors">
+                    <Link to="/safety" className="hover:text-white transition-colors">
                       Trust & Safety
-                    </a>
+                    </Link>
                   </li>
                   <li>
-                    <a href="#" className="hover:text-white transition-colors">
+                    <Link to="/community-guidelines" className="hover:text-white transition-colors">
                       Community Guidelines
-                    </a>
+                    </Link>
                   </li>
                   <li>
                     <a href="#" className="hover:text-white transition-colors">
@@ -211,24 +211,19 @@ export function Footer() {
                 </h4>
                 <ul className="space-y-4 text-gray-400 text-sm">
                   <li>
-                    <a href="#" className="hover:text-white transition-colors">
+                    <Link to="/privacy-policy" className="hover:text-white transition-colors">
                       Privacy Policy
-                    </a>
+                    </Link>
                   </li>
                   <li>
-                    <a href="#" className="hover:text-white transition-colors">
+                    <Link to="/terms-of-use" className="hover:text-white transition-colors">
                       Terms of Service
-                    </a>
+                    </Link>
                   </li>
                   <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      Cookie Policy
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      GDPR
-                    </a>
+                    <Link to="/payment-policy" className="hover:text-white transition-colors">
+                      Payment Policy
+                    </Link>
                   </li>
                 </ul>
               </div>
@@ -237,7 +232,7 @@ export function Footer() {
 
           {/* Bottom Bar */}
           <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-gray-500">
-            <p>&copy; 2026 RealTalk. All rights reserved.</p>
+            <p>&copy; 2026 TalkBuddys. All rights reserved.</p>
             <p className="flex items-center gap-1">
               Made with <Heart className="w-3 h-3 text-red-500 fill-current" />{" "}
               for real human connection
@@ -247,10 +242,10 @@ export function Footer() {
           {/* Disclaimer Box */}
           <div className="mt-12 p-6 bg-white/5 border border-white/10 rounded-lg text-xs text-gray-500 leading-relaxed text-center md:text-left">
             <p>
-              RealTalk is committed to ethical practices and genuine human
+              TalkBuddys is committed to ethical practices and genuine human
               connection. We strictly prohibit adult content, harassment, and
               any form of exploitation. All companions are verified adults who
-              have agreed to our community guidelines. By using RealTalk, you
+              have agreed to our community guidelines. By using TalkBuddys, you
               agree to treat all companions with respect and dignity.
             </p>
           </div>

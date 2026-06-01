@@ -143,12 +143,12 @@ export default function AuthPage({
           <Link to="/" className="group flex items-center gap-3">
             <div className="relative w-10 h-10">
               <div className="absolute inset-0 bg-black dark:bg-zinc-200 translate-x-1 translate-y-1 transition-transform group-hover:translate-x-1.5 group-hover:translate-y-1.5"></div>
-              <div className="absolute inset-0 bg-gradient-to-tr from-primary to-purple-600 border-2 border-border flex items-center justify-center text-white">
-                <Heart className="w-5 h-5 fill-current" />
+              <div className="absolute inset-0 bg-white dark:bg-zinc-900 border-2 border-border flex items-center justify-center p-1.5">
+                <img src="/talkbuddys.svg" alt="TalkBuddys" className="w-full h-full" />
               </div>
             </div>
             <span className="text-2xl font-display font-black tracking-tighter">
-              RealTalk
+              TalkBuddys
             </span>
           </Link>
 
