@@ -837,8 +837,8 @@ export class WalletService {
     if (amount <= 0) {
       throw new Error("Withdrawal amount must be greater than 0");
     }
-    if (amount < 100) {
-      throw new Error("Minimum withdrawal amount is 100 coins");
+    if (amount < 500) {
+      throw new Error("Minimum withdrawal amount is 500 coins");
     }
 
     return await db.transaction(async (tx) => {
