@@ -664,6 +664,7 @@ export class WalletService {
     userId: string,
     credits: number,
     calleeId?: string,
+    companionCredits?: number,
   ) {
     return await db.transaction(async (tx) => {
       const w = await tx.query.wallet.findFirst({
@@ -699,12 +700,13 @@ export class WalletService {
         .where(eq(profile.userId, userId));
 
       // Credit companion earnings in the SAME transaction (prevents lost earnings on crash)
-      if (calleeId && credits > 0) {
+      const companionAmount = companionCredits ?? credits;
+      if (calleeId && companionAmount > 0) {
         await tx
           .update(profile)
           .set({
-            earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${credits}`,
-            earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${credits}`,
+            earningsTotal: sql`COALESCE(${profile.earningsTotal}, 0) + ${companionAmount}`,
+            earningsPending: sql`COALESCE(${profile.earningsPending}, 0) + ${companionAmount}`,
             updatedAt: new Date(),
           })
           .where(eq(profile.userId, calleeId));

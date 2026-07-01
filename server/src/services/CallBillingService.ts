@@ -2,6 +2,7 @@ import { WalletService } from "./WalletService.js";
 import { SessionService } from "./SessionService.js";
 import { PresenceService } from "./PresenceService.js";
 import { logger } from "../lib/logger.js";
+import { getCompanionCallRate } from "../constants/callRates.js";
 
 interface ActiveBillingSession {
   sessionId: string;
@@ -9,9 +10,11 @@ interface ActiveBillingSession {
   calleeId: string;
   callType: "video" | "voice";
   ratePerMinute: number;
+  companionRatePerMinute: number;
   startTime: Date;
   lastBilledAt: Date;
   unbilledFractionalCredits: number;
+  unbilledFractionalCompanionCredits: number;
   intervalId: NodeJS.Timeout;
   totalBilled: number; // Track total amount billed so far
 }
@@ -97,6 +100,8 @@ export class CallBillingService {
       }
     }, 10000); // Every 10 seconds
 
+    const companionRatePerMinute = getCompanionCallRate(callType);
+
     // Store active billing session
     this.activeBillingSessions.set(sessionId, {
       sessionId,
@@ -104,9 +109,11 @@ export class CallBillingService {
       calleeId,
       callType,
       ratePerMinute,
+      companionRatePerMinute,
       startTime,
       lastBilledAt: new Date(),
       unbilledFractionalCredits: 0,
+      unbilledFractionalCompanionCredits: 0,
       intervalId,
       totalBilled: 0,
     });
@@ -168,6 +175,14 @@ export class CallBillingService {
       billingSession.unbilledFractionalCredits;
     const deduction = Math.floor(pendingCharge);
     billingSession.unbilledFractionalCredits = pendingCharge - deduction;
+
+    // Calculate companion earnings using companion rate
+    const pendingCompanionCharge =
+      (billingSession.companionRatePerMinute * elapsedSeconds) / 60 +
+      billingSession.unbilledFractionalCompanionCredits;
+    const companionDeduction = Math.floor(pendingCompanionCharge);
+    billingSession.unbilledFractionalCompanionCredits = pendingCompanionCharge - companionDeduction;
+
     billingSession.lastBilledAt = now;
 
     // Not enough accrued usage to charge 1 full credit yet.
@@ -195,10 +210,12 @@ export class CallBillingService {
 
     try {
       // Deduct caller coins and credit companion earnings atomically in one DB transaction.
+      const companionCredits = Math.min(companionDeduction, chargeableCredits);
       const debitResult = await WalletService.debitCreditsQuiet(
         billingSession.callerId,
         chargeableCredits,
-        billingSession.calleeId, // passes calleeId so earnings are credited in same transaction
+        billingSession.calleeId,
+        companionCredits,
       );
 
       // Update total billed amount
