@@ -4,7 +4,7 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const docsPath = join(__dirname, "..", "..", "..", "docs", "index.html");
+const docsPath = join(__dirname, "..", "..", "docs", "index.html");
 
 const router = Router();
 
