@@ -230,8 +230,8 @@ export class SessionService {
         return this.mapFromDb(existing);
       }
 
-      // 2. Calculate duration
-      const duration = existing.startTime
+      // 2. Calculate duration - only for active calls that were actually connected
+      const duration = existing.state === "active" && existing.startTime
         ? Math.floor((endTime.getTime() - existing.startTime.getTime()) / 1000)
         : 0;
 
