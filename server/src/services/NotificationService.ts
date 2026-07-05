@@ -261,11 +261,19 @@ export class NotificationService {
     );
   }
 
+  private static readonly CALL_EVENT_TYPES = new Set([
+    "incoming_call",
+    "call_accepted",
+    "call_declined",
+    "call_ended",
+  ]);
+
   private static async deliver(
     sub: typeof pushSubscription.$inferSelect,
     payload: PushPayload,
   ): Promise<void> {
     const data = this.toFcmData(payload);
+    const isCallEvent = this.CALL_EVENT_TYPES.has(payload.type);
     const isIncomingCall = payload.type === "incoming_call";
 
     await admin.messaging().send({
@@ -276,20 +284,23 @@ export class NotificationService {
       },
       data,
       android: {
-        priority: "high",
+        priority: isCallEvent ? "high" : "normal",
         notification: {
           channelId: isIncomingCall ? "incoming_calls" : "general",
-          priority: "high",
+          priority: isCallEvent ? "high" : "default",
           sound: isIncomingCall ? "ringtone" : "default",
-          visibility: "public",
+          visibility: isCallEvent ? "public" : "private",
         },
       },
       apns: {
+        headers: {
+          "apns-priority": isCallEvent ? "10" : "5",
+        },
         payload: {
           aps: {
             sound: isIncomingCall ? "ringtone.wav" : "default",
-            contentAvailable: true,
-            mutableContent: true,
+            contentAvailable: isCallEvent,
+            mutableContent: isCallEvent,
           },
         },
       },
