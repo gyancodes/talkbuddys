@@ -181,9 +181,9 @@ const startServer = async () => {
       logger.error({ error: getErrorMessage(error) }, "Dependency init failed");
     });
 
-    // ─── Network-drop detection: 10s grace period ─────────────
+    // ─── Network-drop detection: grace periods ─────────────────
     const networkDisconnectTimers = new Map<string, NodeJS.Timeout>();
-    const NETWORK_DROP_GRACE_MS = 10_000;
+    const NETWORK_DROP_GRACE_MS = 10_000;   // active call — how long before force-ending
 
     // ─── Admin monitoring WebSocket push ────────────────────────
     const adminMonitoringClients = new Map<string, WebSocket>();
@@ -399,41 +399,38 @@ const startServer = async () => {
         clearInterval(heartbeatInterval);
 
         if (userId) {
-          // Check if user is in an active call — start network-drop grace timer
+          // Cancel any existing timer
+          const existingTimer = networkDisconnectTimers.get(userId);
+          if (existingTimer) clearTimeout(existingTimer);
+
+          // Check if user is in an active call
+          let activeSession: Awaited<ReturnType<typeof SessionService.getActiveSessionForUser>> | null = null;
           try {
-            const activeSession = await SessionService.getActiveSessionForUser(userId);
-            if (activeSession && activeSession.state === "active") {
-              logger.info({ userId, sessionId: activeSession.id }, "WS closed during active call — starting 10s grace timer");
-
-              const existingTimer = networkDisconnectTimers.get(userId);
-              if (existingTimer) clearTimeout(existingTimer);
-
-              const timer = setTimeout(() => {
-                networkDisconnectTimers.delete(userId);
-                forceEndDueToNetworkDrop(userId, activeSession.id);
-              }, NETWORK_DROP_GRACE_MS);
-
-              networkDisconnectTimers.set(userId, timer);
-            }
+            activeSession = await SessionService.getActiveSessionForUser(userId);
           } catch (err) {
             logger.warn({ err, userId }, "Failed to check active session on WS close");
           }
 
-          // Broadcast offline status BEFORE removing the client
-          // so all connected dashboards update instantly
-          PresenceService.broadcastPresenceUpdate(userId, "offline");
-
-          // Update persistent presence in DB
-          try {
-            await PresenceService.setUserPresence(userId, "offline");
-          } catch (err) {
-            logger.warn({ err, userId }, "Failed to set offline presence on WS close");
+          if (activeSession && activeSession.state === "active") {
+            // Active call: start force-end timer. When it fires, forceEndDueToNetworkDrop
+            // restores both parties back to their toggled state.
+            const timer = setTimeout(() => {
+              networkDisconnectTimers.delete(userId);
+              forceEndDueToNetworkDrop(userId, activeSession!.id);
+            }, NETWORK_DROP_GRACE_MS);
+            networkDisconnectTimers.set(userId, timer);
+            logger.info({ userId, sessionId: activeSession.id }, "WS closed during active call — started force-end timer");
+          } else {
+            // Not in a call: companion's DB presence stays as they toggled it.
+            // The WS connection is just a transport — losing it does not change
+            // the companion's availability. Only manual toggle or call lifecycle
+            // (start/end) can change the DB presence.
+            logger.info({ userId }, "WS closed — companion presence unchanged (manual toggle controls status)");
           }
 
+          // Remove from in-memory map only (DB presence is untouched)
           PresenceService.removeClient(userId);
-          // Remove from admin monitoring subscribers on disconnect
           adminMonitoringClients.delete(userId);
-          logger.info({ userId }, "WS disconnected");
         }
       });
 
