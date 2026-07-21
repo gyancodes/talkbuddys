@@ -48,7 +48,7 @@ export default function PaymentPolicy() {
 
           <section>
             <h2 className="text-xl font-bold text-foreground mb-3">6. Dispute Resolution</h2>
-            <p>If you believe there has been an error in billing or a transaction dispute, contact our support team at <a href="mailto:support@talkbuddys.com" className="text-primary hover:underline">support@talkbuddys.com</a>. We will investigate and respond within 5-7 business days.</p>
+            <p>If you believe there has been an error in billing or a transaction dispute, contact our support team at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>. We will investigate and respond within 5-7 business days.</p>
           </section>
 
           <section>
@@ -73,7 +73,7 @@ export default function PaymentPolicy() {
 
           <section>
             <h2 className="text-xl font-bold text-foreground mb-3">11. Contact</h2>
-            <p>For payment-related inquiries, contact us at <a href="mailto:payments@talkbuddys.com" className="text-primary hover:underline">payments@talkbuddys.com</a>.</p>
+            <p>For payment-related inquiries, contact us at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>.</p>
           </section>
         </div>
       </main>

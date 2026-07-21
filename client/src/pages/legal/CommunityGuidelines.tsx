@@ -152,7 +152,7 @@ export default function CommunityGuidelines() {
             <p>If you experience or witness a violation of these guidelines:</p>
             <ul className="list-disc pl-6 mt-2 space-y-1">
               <li>Use the in-app block and report features available on every profile and during calls</li>
-              <li>Contact our Grievance Officer at <a href="mailto:grievance@talkbuddys.com" className="text-primary hover:underline">grievance@talkbuddys.com</a></li>
+              <li>Contact our Grievance Officer at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
               <li>Provide as much detail as possible, including timestamps and user IDs</li>
             </ul>
             <p className="mt-2">We review all reports thoroughly and take action within legally required timelines. All reports are kept confidential. Misusing the reporting system to harass others can lead to immediate account suspension. We also work with law enforcement when there is a real risk of harm, public safety threats, or other legal violations.</p>
@@ -166,7 +166,7 @@ export default function CommunityGuidelines() {
 
           <section>
             <h2 className="text-xl font-bold text-foreground mb-3">Appeals Process</h2>
-            <p>If your content or account has been restricted and you believe the decision was made in error, you may appeal by contacting our appeals team at <a href="mailto:appeals@talkbuddys.com" className="text-primary hover:underline">appeals@talkbuddys.com</a>. Please include relevant details and context to support your appeal, including the notification you received regarding the action. We review all appeals within 7 business days.</p>
+            <p>If your content or account has been restricted and you believe the decision was made in error, you may appeal by contacting our appeals team at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>. Please include relevant details and context to support your appeal, including the notification you received regarding the action. We review all appeals within 7 business days.</p>
             <p className="mt-2">Before doing so, we advise users to peruse relevant sections of our Community Guidelines. If the belief that the decision was erroneous persists, we urge users to appeal our decision by filling out our appeals process as described above.</p>
           </section>
 
@@ -183,7 +183,7 @@ export default function CommunityGuidelines() {
 
           <section>
             <h2 className="text-xl font-bold text-foreground mb-3">Questions?</h2>
-            <p>If you have any questions about these guidelines, contact us at <a href="mailto:community@talkbuddys.com" className="text-primary hover:underline">community@talkbuddys.com</a>.</p>
+            <p>If you have any questions about these guidelines, contact us at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>.</p>
           </section>
 
         </div>

@@ -129,14 +129,14 @@ export default function Safety() {
             <h3 className="text-lg font-semibold text-foreground mt-6 mb-2">Grievance Officer</h3>
             <p>In compliance with the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, we have appointed a Grievance Officer to address your concerns:</p>
             <ul className="list-disc pl-6 mt-2">
-              <li>Email: <a href="mailto:grievance@talkbuddys.com" className="text-primary hover:underline">grievance@talkbuddys.com</a></li>
+              <li>Email: <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
               <li>Response Time: Within 24 hours of receipt</li>
               <li>Resolution Time: Within 15 days from receipt</li>
             </ul>
 
             <h3 className="text-lg font-semibold text-foreground mt-6 mb-2">Nodal Officer</h3>
             <ul className="list-disc pl-6 mt-2">
-              <li>Email: <a href="mailto:nodal@talkbuddys.com" className="text-primary hover:underline">nodal@talkbuddys.com</a></li>
+              <li>Email: <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
             </ul>
 
             <p className="mt-2">For any career opportunities related to Trust and Safety, please visit our Careers page.</p>
@@ -174,13 +174,13 @@ export default function Safety() {
             <p>We prevent screenshots and screen recordings during video calls. AI-generated avatars are available for users who prefer not to show their real photo. Your phone number, email, and payment details are never shared with other users. We do not store full payment card details on our servers.</p>
 
             <h3 className="text-lg font-semibold text-foreground mt-6 mb-2">Is there a helpline I can call for support?</h3>
-            <p>Yes, TalkBuddys provides a 24x7 toll-free helpline for real-time support and guidance. You can also reach our safety team via email at <a href="mailto:safety@talkbuddys.com" className="text-primary hover:underline">safety@talkbuddys.com</a>.</p>
+            <p>Yes, TalkBuddys provides a 24x7 toll-free helpline for real-time support and guidance. You can also reach our safety team via email at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>.</p>
           </section>
 
           <section>
             <h2 className="text-xl font-bold text-foreground mb-3">Emergency Support</h2>
             <p>If you are in immediate danger or experiencing a crisis, please contact local emergency services first (dial 112 for emergency services in India). TalkBuddys is not a substitute for emergency services. Our platform is designed for social connection and support, not for emergency communications.</p>
-            <p className="mt-2">For support with platform safety issues, reach our safety team at <a href="mailto:safety@talkbuddys.com" className="text-primary hover:underline">safety@talkbuddys.com</a>.</p>
+            <p className="mt-2">For support with platform safety issues, reach our safety team at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>.</p>
             <p className="mt-2">For mental health support, consider contacting these resources:</p>
             <ul className="list-disc pl-6 mt-2">
               <li><strong>iCall Mental Health Helpline:</strong> +91-9152987821 (Monday to Saturday, 10 AM - 8 PM)</li>
@@ -207,9 +207,9 @@ export default function Safety() {
             <h2 className="text-xl font-bold text-foreground mb-3">Contact Our Safety Team</h2>
             <p>Have a safety concern? We are here to help.</p>
             <ul className="list-disc pl-6 mt-2">
-              <li>Email: <a href="mailto:safety@talkbuddys.com" className="text-primary hover:underline">safety@talkbuddys.com</a></li>
-              <li>Grievance Officer: <a href="mailto:grievance@talkbuddys.com" className="text-primary hover:underline">grievance@talkbuddys.com</a></li>
-              <li>Nodal Officer: <a href="mailto:nodal@talkbuddys.com" className="text-primary hover:underline">nodal@talkbuddys.com</a></li>
+              <li>Email: <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
+              <li>Grievance Officer: <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
+              <li>Nodal Officer: <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
               <li>In-app: Use the Report feature available on every profile and during calls</li>
               <li>24x7 Toll-Free Helpline: Available through the app (contact support for details)</li>
             </ul>

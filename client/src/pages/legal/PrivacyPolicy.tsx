@@ -73,7 +73,7 @@ export default function PrivacyPolicy() {
               <li>Withdraw consent where processing is based on consent</li>
               <li>Lodge a complaint with the relevant data protection authority</li>
             </ul>
-            <p className="mt-2">To exercise these rights, contact us at <a href="mailto:privacy@talkbuddys.com" className="text-primary hover:underline">privacy@talkbuddys.com</a>.</p>
+            <p className="mt-2">To exercise these rights, contact us at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>.</p>
           </section>
 
           <section>
@@ -98,7 +98,7 @@ export default function PrivacyPolicy() {
 
           <section>
             <h2 className="text-xl font-bold text-foreground mb-3">11. Contact Us</h2>
-            <p>For privacy-related inquiries, contact our Data Protection Officer at <a href="mailto:privacy@talkbuddys.com" className="text-primary hover:underline">privacy@talkbuddys.com</a>.</p>
+            <p>For privacy-related inquiries, contact our Data Protection Officer at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>.</p>
           </section>
         </div>
       </main>

@@ -1137,45 +1137,61 @@ PostgreSQL  Agora   Razorpay</code></pre>
 <!-- ==================== WEBSOCKET ==================== -->
 <section id="websocket">
   <h2>WebSocket Events</h2>
-  <p class="file-path">server/src/server.ts:162-424 (inline WebSocket handling) | client/src/lib/socket.ts (BillingWebSocket)</p>
+  <p class="file-path">server/src/server.ts:162-443 (inline WebSocket handling) | client/src/lib/socket.ts (BillingWebSocket class)</p>
   <p>Connected at <code>ws://localhost:3001/ws</code> (dev) or <code>wss://api.talkbuddys.com/ws</code> (production).</p>
-  <p>Authenticated via session cookie or <code>?token=&lt;session_token&gt;</code> query param.</p>
+  <p>Authenticated via <code>?token=&lt;session_token&gt;</code> query param, fallback to Better Auth cookie.</p>
 
   <h3>Heartbeat</h3>
-  <p>Server pings every 30s — client must respond with <code>{ "type": "ping" }</code>. Server sends <code>{ "type": "pong", "payload": { "timestamp" } }</code>. Unresponsive clients terminated.</p>
+  <p>Server pings every 30s. Client must respond with <code>pong</code> (WebSocket protocol level). If no pong within interval, <code>ws.terminate()</code> kills the connection. <code>ws.on("pong")</code> sets <code>isAlive = true</code>.</p>
+
+  <h3>Message Wire Format</h3>
+  <p><code>{ type: string, payload: object }</code>. Client-side dispatch: extracts <code>message.type</code> as event name, passes <code>message.payload || message</code> to registered listeners.</p>
 
   <h3>Server → Client Events</h3>
+  <p><strong>Note:</strong> Call signaling (invite, accept, decline, end) uses <strong>Agora RTM</strong> peer-to-peer — these are NOT sent via WebSocket. WS is for server-initiated push only.</p>
   <table>
-    <tr><th>Event</th><th>Payload</th><th>Description</th></tr>
-    <tr><td><code>call</code></td><td><code>{ sessionId, callerId, callerName, callerAvatar, callType, timestamp }</code></td><td>Incoming call notification (triggered by PresenceService)</td></tr>
-    <tr><td><code>callAccepted</code></td><td><code>{ sessionId, channelName, token, uid, appId, callType, roomId, timestamp }</code></td><td>Call was accepted — contains Agora join credentials</td></tr>
-    <tr><td><code>callDeclined</code></td><td><code>{ sessionId, timestamp }</code></td><td>Call was declined</td></tr>
-    <tr><td><code>callEnded</code></td><td><code>{ sessionId, timestamp }</code></td><td>Remote party ended the call</td></tr>
-    <tr><td><code>callTimeout</code></td><td><code>{ sessionId, timestamp }</code></td><td>Initiated session timed out (60s no response)</td></tr>
-    <tr><td><code>callBillingWarning</code></td><td><code>{ sessionId, remainingBalance, estimatedMinutesLeft, timestamp }</code></td><td>Low balance — less than 2 minutes remaining</td></tr>
-    <tr><td><code>callBillingEnd</code></td><td><code>{ sessionId, timestamp }</code></td><td>Call ended by server due to zero balance</td></tr>
-    <tr><td><code>walletBalanceUpdate</code></td><td><code>{ sessionId, newBalance, deducted, timestamp }</code></td><td>Real-time balance deduction every 10s during call</td></tr>
-    <tr><td><code>presenceUpdate</code></td><td><code>{ userId, state, timestamp }</code></td><td>Real-time online/offline/busy status change</td></tr>
-    <tr><td><code>presence</code></td><td><code>{ userId, state, timestamp }</code></td><td>Initial presence sync on connect</td></tr>
-    <tr><td><code>error</code></td><td><code>{ message, code? }</code></td><td>Server error notification</td></tr>
-    <tr><td><code>adminMonitoringUpdate</code></td><td><code>{ ...monitoringData }</code></td><td>Admin monitoring push (every 5s to subscribed admins)</td></tr>
+    <tr><th>Event</th><th>Payload</th><th>Trigger</th></tr>
+    <tr><td><code>incomingCall</code></td><td><code>{ sessionId, callerId, callerName, callType, channelName }</code></td><td>POST /api/sessions/create — callee notification</td></tr>
+    <tr><td><code>presenceUpdate</code></td><td><code>{ userId, state: "online"|"busy"|"offline", timestamp }</code></td><td>Connect/disconnect/status change — broadcast to all except subject</td></tr>
+    <tr><td><code>walletBalanceUpdate</code></td><td><code>{ newBalance, deducted, sessionId, timestamp }</code></td><td>Every 10s billing interval — sent to caller</td></tr>
+    <tr><td><code>callBillingWarning</code></td><td><code>{ sessionId, remainingBalance, estimatedMinutesLeft, timestamp }</code></td><td>Balance &lt; 2 min remaining — sent to caller</td></tr>
+    <tr><td><code>callBillingEnd</code></td><td><code>{ sessionId, reason, timestamp }</code></td><td>Balance exhausted — sent to both parties, forces call end</td></tr>
+    <tr><td><code>callEnded</code></td><td><code>{ sessionId, reason?, timestamp }</code></td><td>Normal end or network drop — sent to both parties</td></tr>
+    <tr><td><code>callTimeout</code></td><td><code>{ sessionId, timestamp }</code></td><td>Initiated session &gt; 60s with no answer — sent to caller</td></tr>
+    <tr><td><code>adminMonitoringUpdate</code></td><td>Combined monitoring metrics</td><td>Every 5s to subscribed admin clients</td></tr>
+    <tr><td><code>pong</code></td><td><code>{ timestamp }</code></td><td>Response to client ping</td></tr>
+    <tr><td><code>error</code></td><td><code>{ message, code? }</code></td><td>Error notification (defined in type system, not currently emitted)</td></tr>
   </table>
 
   <h3>Client → Server Messages</h3>
   <table>
     <tr><th>Message</th><th>Purpose</th></tr>
-    <tr><td><code>{ "type": "ping" }</code></td><td>Heartbeat response</td></tr>
-    <tr><td><code>{ "type": "subscribeMonitoring" }</code></td><td>Admin subscribes to monitoring updates (every 5s push)</td></tr>
-    <tr><td><code>{ "type": "unsubscribeMonitoring" }</code></td><td>Admin unsubscribes from monitoring</td></tr>
+    <tr><td><code>{ "type": "ping" }</code></td><td>Keepalive (handler exists on server, client does not currently send it)</td></tr>
+    <tr><td><code>{ "type": "subscribeMonitoring" }</code></td><td>Admin subscribes to monitoring updates (sent on connect + immediately)</td></tr>
+    <tr><td><code>{ "type": "unsubscribeMonitoring" }</code></td><td>Admin unsubscribes from monitoring (cleanup function)</td></tr>
   </table>
 
   <h3>Reconnection Logic</h3>
   <p>Client-side <code>BillingWebSocket</code> auto-reconnects with exponential backoff: 1s → 2s → 4s → 8s → 10s (max 5 attempts).</p>
-  <p><strong>Network-drop grace period:</strong> If WebSocket disconnects during an active call, server starts a 10s timer. If user reconnects within 10s (timer is cancelled), call continues. Otherwise, server force-ends the session, sends push notifications, and restores presence.</p>
+  <p><strong>Network-drop grace period:</strong> If WebSocket disconnects during an active call, server starts a 10s timer. If user reconnects within 10s (timer is cancelled — handled via <code>addClient</code> closing the old WS), call continues. Otherwise, server force-ends the session, sends WS <code>callEnded</code> + FCM <code>call_ended</code> to both parties, and broadcasts <code>presenceUpdate</code>(online).</p>
+
+  <h3>Client-Side Handlers (useAgoraSignaling.ts)</h3>
+  <p>Events listened on <code>billingWs</code> singleton:</p>
+  <table>
+    <tr><th>WS Event</th><th>Callback</th></tr>
+    <tr><td><code>incomingCall</code></td><td><code>onCallInvitation</code></td></tr>
+    <tr><td><code>presenceUpdate</code></td><td><code>onUserOnline</code> / <code>onUserOffline</code></td></tr>
+    <tr><td><code>walletBalanceUpdate</code></td><td><code>onBalanceUpdate</code></td></tr>
+    <tr><td><code>callBillingWarning</code></td><td><code>onBillingWarning</code></td></tr>
+    <tr><td><code>callBillingEnd</code></td><td><code>onBillingEnd</code></td></tr>
+    <tr><td><code>callEnded</code></td><td><code>onCallCanceled</code></td></tr>
+  </table>
 </section>
 
 <section id="call-lifecycle">
   <h2>Call Lifecycle</h2>
+  <p class="file-path">server/src/routes/sessionRoutes.ts | server/src/services/CallBillingService.ts | client/src/hooks/useAgoraSignaling.ts</p>
+  <p>The call lifecycle uses <strong>three parallel channels</strong>: HTTP for session management, WebSocket for server push (billing/presence), and <strong>Agora RTM</strong> for peer-to-peer call signaling (invite/accept/decline/end).</p>
 
   <h3>State Machine</h3>
   <pre><code>initiated → active → ended
@@ -1188,7 +1204,9 @@ PostgreSQL  Agora   Razorpay</code></pre>
     <li>Client checks wallet balance ≥ 1 minute of the call rate</li>
     <li><code>api.sessions.create({ calleeId, callType })</code> — server validates users, checks blocks, checks no active conflicts</li>
     <li>Server creates <code>callSession</code> (state: "initiated"), starts 60s timeout</li>
-    <li><code>PresenceService.notifyCall()</code> sends WebSocket "call" event to callee</li>
+    <li>Server sends WS <code>incomingCall</code> to callee (instant in-app delivery)</li>
+    <li>Server sends FCM <code>incoming_call</code> to callee (background mobile delivery)</li>
+    <li>Caller sends RTM <code>call</code> message to callee (lowest latency peer-to-peer)</li>
     <li>UI shows CallingModal with ringing animation + cancel button</li>
   </ol>
 
@@ -1198,33 +1216,47 @@ PostgreSQL  Agora   Razorpay</code></pre>
     <li>Server verifies caller has sufficient balance for 1 minute</li>
     <li>State → "active", startTime reset to now</li>
     <li>Agora RTC tokens generated via <code>AgoraTokenService</code> (uid 0 for caller, uid 1 for callee)</li>
-    <li>Both clients join Agora channel using their tokens</li>
+    <li>Server broadcasts WS <code>presenceUpdate</code>(busy) for both users</li>
+    <li>Server sends FCM <code>call_accepted</code> to caller</li>
+    <li><strong>Callee</strong> sends RTM <code>callAccepted</code> to caller (relays Agora tokens peer-to-peer)</li>
+    <li>Both clients join Agora RTC channel using tokens from RTM</li>
     <li><code>CallBillingService.startBilling()</code> begins 10-second billing cycle</li>
     <li>Fullscreen ActiveCallInterface renders with remote video + controls</li>
   </ol>
 
-  <h3>3. Active Call — Billing</h3>
+  <h3>3. Active Call — Billing (every 10s)</h3>
   <ul>
     <li><strong>Rates:</strong> Voice = 5 credits/min, Video = 12 credits/min (configurable per companion via profile)</li>
-    <li><strong>Cycle:</strong> 10-second intervals with fractional credit accumulation</li>
-    <li>Every 10s: credits deducted from caller's wallet via WebSocket <code>walletBalanceUpdate</code></li>
-    <li>Companion earnings updated in real-time via <code>walletBalanceUpdate</code> sent to companion</li>
-    <li>Balance &lt; 2 minutes remaining → <code>callBillingWarning</code> sent to caller</li>
-    <li>Balance = 0 → server sends <code>callBillingEnd</code>, auto-ends call via <code>SessionService.endSession()</code></li>
+    <li><strong>Cycle:</strong> 10-second intervals with fractional credit accumulation (per-second granularity, debits whole credits only when ≥ 1)</li>
+    <li>Each interval: <code>WalletService.debitCreditsQuiet(callerId, chargeableCredits, calleeId, companionCredits)</code> — atomic DB transaction debiting caller and crediting companion</li>
+    <li>Every 10s: WS <code>walletBalanceUpdate</code>(newBalance, deducted) sent to caller</li>
+    <li>Balance &lt; 2 minutes remaining → WS <code>callBillingWarning</code> sent to caller</li>
+    <li>Balance &lt; 1 credit → server sends WS <code>callBillingEnd</code>, auto-ends call, restores presence to online</li>
     <li>Single consolidated <code>walletTransaction</code> (type: "debit_call") created at call end — not per interval</li>
   </ul>
 
-  <h3>4. Teardown</h3>
+  <h3>4. Teardown (Normal)</h3>
   <ol>
     <li>Either party clicks End → <code>api.sessions.end({ sessionId })</code></li>
-    <li><code>CallBillingService.stopBilling()</code> records final transaction</li>
+    <li><code>CallBillingService.stopBilling()</code> records final consolidated transaction (up to 3 retries)</li>
     <li>Session state → "ended" with final duration and cost</li>
-    <li>Presence restored to "online" for both users</li>
-    <li>WebSocket broadcasts <code>callEnded</code> to the other party</li>
+    <li>Server sends WS <code>callEnded</code> to both parties</li>
+    <li>Server sends FCM <code>call_ended</code> to both parties</li>
+    <li>One party sends RTM <code>callEnded</code> to the other party</li>
+    <li>Server broadcasts WS <code>presenceUpdate</code>(online) for both users</li>
     <li>Both clients leave Agora channel, cleanup local tracks</li>
   </ol>
 
-  <div class="warn-box"><strong>Edge case:</strong> If both parties end simultaneously, the second <code>endSession</code> call returns CONFLICT (already ended), but the first one already recorded the transaction.</div>
+  <h3>5. Network Drop</h3>
+  <ol>
+    <li>WebSocket disconnects during active call</li>
+    <li>Server immediately broadcasts WS <code>presenceUpdate</code>(offline) to all users</li>
+    <li>Server starts 10s grace timer</li>
+    <li>If user reconnects within 10s: timer cancelled, call continues</li>
+    <li>If 10s timer fires: <code>forceEndDueToNetworkDrop()</code> — ends session, sends WS <code>callEnded</code>(network_drop) + FCM <code>call_ended</code>(network_drop) to both parties, broadcasts <code>presenceUpdate</code>(online)</li>
+  </ol>
+
+  <div class="warn-box"><strong>Edge cases:</strong> (1) If both parties end simultaneously, the second <code>endSession</code> returns CONFLICT but transaction is already recorded. (2) Network drop: other party's RTM <code>callEnded</code> reaches the dropped user if their RTM is still connected.</div>
 </section>
 
 <section id="agora-integration">
@@ -1351,51 +1383,114 @@ PostgreSQL  Agora   Razorpay</code></pre>
 <!-- ==================== PUSH ==================== -->
 <section id="push-architecture">
   <h2>Push Notification Architecture</h2>
-  <p class="file-path">server/src/services/NotificationService.ts</p>
+  <p class="file-path">server/src/services/NotificationService.ts (309 lines)</p>
 
-  <h3>Delivery</h3>
-  <p><code>NotificationService</code> uses <strong>Firebase Admin SDK (FCM)</strong> — requires <code>FIREBASE_SERVICE_ACCOUNT_PATH</code>.</p>
+  <h3>Infrastructure</h3>
+  <p><code>NotificationService</code> uses <strong>Firebase Admin SDK (FCM)</strong> for push delivery to Android/iOS devices. Device tokens are stored in <code>push_subscription</code> table and managed via REST endpoints.</p>
 
-  <h3>Notification Types</h3>
-  <table>
-    <tr><th>Type</th><th>Trigger</th><th>Delivery</th></tr>
-    <tr><td><code>incoming_call</code></td><td>Session created</td><td>FCM data message</td></tr>
-    <tr><td><code>call_accepted</code></td><td>Call accepted</td><td>FCM data</td></tr>
-    <tr><td><code>call_ended</code></td><td>Call ended / network drop timeout</td><td>FCM notification</td></tr>
-    <tr><td><code>wallet_credited</code></td><td>Payment verified</td><td>FCM notification</td></tr>
-    <tr><td><code>verification_approved</code></td><td>Document reviewed</td><td>FCM notification</td></tr>
-    <tr><td><code>promotional</code></td><td>Admin send</td><td>FCM notification</td></tr>
-  </table>
+  <h4>Initialization</h4>
+  <p>Called at server startup. Two credential sources (checked in order):</p>
+  <ol>
+    <li><strong>Environment variables</strong> (Render/production): <code>FIREBASE_PROJECT_ID</code> + <code>FIREBASE_PRIVATE_KEY</code> + <code>FIREBASE_CLIENT_EMAIL</code></li>
+    <li><strong>Service account file</strong> (local dev): <code>FIREBASE_SERVICE_ACCOUNT_PATH</code> → path to .json</li>
+  </ol>
+  <p>If neither is configured, <code>isConfigured()</code> returns <code>false</code> and all sends are skipped.</p>
 
-  <h3>Device Registration</h3>
-  <p>Clients register their device tokens via <code>POST /api/push/subscribe</code> with <code>{ platform (android|ios), token, deviceInfo? }</code>. Tokens are stored in <code>pushSubscription</code> table.</p>
-
-  <h3>Client Setup (Android / iOS)</h3>
-  <p>Native app registers FCM token via <code>POST /api/push/subscribe</code> on startup.</p>
-
-  <h3>FCM Data Message Format</h3>
-  <p>Push arrives as a data message — the app decides how to display it:</p>
-  <pre><code>{
-  "type": "incoming_call",
-  "title": "Incoming Call",
-  "body": "You have an incoming voice call",
-  "sessionId": "abc-123",
-  "callerId": "user-uuid",
-  "callType": "voice",
-  "channelName": "session-abc-123",
-  "sentAt": "2026-05-30T..."
+  <h4>Schema</h4>
+  <pre><code>push_subscription {
+  id:         uuid (PK, defaultRandom)
+  userId:     text → references user.id (onDelete: cascade)
+  platform:   "android" | "ios"
+  token:      text (unique)        // FCM device token
+  deviceInfo: jsonb | null
+  createdAt:  timestamp
+  updatedAt:  timestamp
 }</code></pre>
 
-  <h4>How to handle each type</h4>
+  <h4>Delivery Methods</h4>
+  <table>
+    <tr><th>Method</th><th>Target</th></tr>
+    <tr><td><code>sendToUser(userId, payload)</code></td><td>Specific user</td></tr>
+    <tr><td><code>sendToRole(role, payload)</code></td><td>All users with a given role</td></tr>
+    <tr><td><code>sendToAll(payload)</code></td><td>Every registered device</td></tr>
+  </table>
+
+  <h4>Delivery Pipeline</h4>
+  <p><code>sendToUser</code> → query <code>push_subscription</code> → filter to mobile → <code>Promise.allSettled(subscriptions.map(deliver))</code> → on failure: auto-delete unregistered tokens</p>
+
+  <h4>FCM Message Structure</h4>
+  <pre><code>admin.messaging().send({
+  token: sub.token,
+  notification: { title, body },    // system tray notification
+  data: {                           // app-processed payload
+    type, title, body, sentAt, ...eventSpecificData
+  },
+  android: {
+    priority: "high",
+    notification: {
+      channelId: isIncomingCall ? "incoming_calls" : "general",
+      priority: "high",
+      sound: isIncomingCall ? "ringtone" : "default",
+      visibility: "public",
+    },
+  },
+  apns: {
+    payload: {
+      aps: {
+        sound: isIncomingCall ? "ringtone.wav" : "default",
+        contentAvailable: true,
+        mutableContent: true,
+      },
+    },
+  },
+})</code></pre>
+  <p>Incoming calls use special <code>incoming_calls</code> Android channel + <code>ringtone</code> sound, and <code>contentAvailable: true</code> on iOS to wake the app.</p>
+
+  <h3>All Notification Types</h3>
+
+  <h4>Call Lifecycle</h4>
+  <table>
+    <tr><th>Type</th><th>Trigger</th><th>Sent To</th><th>Extra Data Fields</th></tr>
+    <tr><td><code>incoming_call</code></td><td>Session created (sessionRoutes.ts:135)</td><td>Callee</td><td>sessionId, callerId, callerName, callerAvatar, callType, channelName</td></tr>
+    <tr><td><code>call_accepted</code></td><td>Call accepted (sessionRoutes.ts:252)</td><td>Caller</td><td>sessionId, channelName, callType, calleeId, calleeName, calleeAvatar</td></tr>
+    <tr><td><code>call_declined</code></td><td>Call declined (sessionRoutes.ts:339)</td><td>Caller</td><td>sessionId, calleeId, calleeName</td></tr>
+    <tr><td><code>call_ended</code></td><td>Call ended normal (sessionRoutes.ts:418)</td><td>Both (separate payloads)</td><td>sessionId, duration, callerId/callerName or calleeId/calleeName</td></tr>
+    <tr><td><code>call_ended</code></td><td>Network drop timeout (server.ts:224)</td><td>Both (separate payloads)</td><td>Same as above + reason:"network_drop", body:"Call ended due to network disconnection."</td></tr>
+  </table>
+
+  <h4>Wallet</h4>
+  <table>
+    <tr><th>Type</th><th>Trigger</th><th>Extra Data</th></tr>
+    <tr><td><code>wallet_credited</code></td><td>Payment confirmed (WalletService.ts:374)</td><td>credits, newBalance, transactionId</td></tr>
+  </table>
+
+  <h4>Verification (Admin)</h4>
+  <table>
+    <tr><th>Type</th><th>Trigger</th><th>Title</th></tr>
+    <tr><td><code>verification_approved</code></td><td>All docs approved (AdminService.ts:442)</td><td>"Profile Verified!"</td></tr>
+    <tr><td><code>verification_rejected</code></td><td>Doc rejected (AdminService.ts:456)</td><td>"Verification Update"</td></tr>
+  </table>
+
+  <h3>How to Handle Each Type (Mobile Client)</h3>
   <table>
     <tr><th>type</th><th>Extra data</th><th>Action</th></tr>
-    <tr><td><code>incoming_call</code></td><td>sessionId, callerId, callType, channelName</td><td>Full-screen incoming call UI with Accept/Decline</td></tr>
-    <tr><td><code>call_accepted</code></td><td>sessionId, channelName, callType</td><td>Navigate to call screen, join Agora</td></tr>
-    <tr><td><code>call_ended</code></td><td>sessionId, reason?</td><td>Show summary, return home</td></tr>
-    <tr><td><code>wallet_credited</code></td><td>—</td><td>Refresh balance</td></tr>
-    <tr><td><code>verification_approved</code></td><td>—</td><td>Show "Profile Verified"</td></tr>
-    <tr><td><code>promotional</code></td><td>—</td><td>Marketing notification</td></tr>
+    <tr><td><code>incoming_call</code></td><td>sessionId, callerId, callerName, callerAvatar, callType, channelName</td><td>Full-screen incoming call UI with Accept/Decline — use special ringtone + incoming_calls channel</td></tr>
+    <tr><td><code>call_accepted</code></td><td>sessionId, channelName, callType, calleeId, calleeName, calleeAvatar</td><td>Navigate to call screen, join Agora RTC channel using tokens (received via RTM)</td></tr>
+    <tr><td><code>call_declined</code></td><td>sessionId, calleeId, calleeName</td><td>Show "Call Declined" notification, return to dashboard</td></tr>
+    <tr><td><code>call_ended</code></td><td>sessionId, duration, reason?</td><td>Show call summary with duration, return to dashboard</td></tr>
+    <tr><td><code>wallet_credited</code></td><td>credits, newBalance, transactionId</td><td>Refresh wallet balance in UI</td></tr>
+    <tr><td><code>verification_approved</code></td><td>—</td><td>Show "Profile Verified!" notification</td></tr>
+    <tr><td><code>verification_rejected</code></td><td>—</td><td>Show "Verification Update" notification, prompt to resubmit</td></tr>
   </table>
+
+  <h3>WebSocket vs FCM in Call Delivery</h3>
+  <p>The system delivers call events through multiple channels for redundancy:</p>
+  <ul>
+    <li><strong>WebSocket:</strong> Instant in-app delivery (browser/Electron). Lost if tab is closed.</li>
+    <li><strong>FCM:</strong> Persistent delivery to mobile devices even when app is killed. Higher latency (1-10s).</li>
+    <li><strong>Agora RTM:</strong> Peer-to-peer signaling (not server-mediated). Lowest latency for connected clients.</li>
+  </ul>
+  <p>During an active call, billing events (<code>walletBalanceUpdate</code>, <code>callBillingWarning</code>, <code>callBillingEnd</code>) are WS-only since both parties have the app open. Lifecycle events (<code>incoming_call</code>, <code>call_ended</code>) use both WS + FCM to cover both in-app and background scenarios.</p>
 </section>
 
 <!-- ==================== FRONTEND ==================== -->

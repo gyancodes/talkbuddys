@@ -100,7 +100,7 @@ export default function AdminLogin() {
               <Input
                 id="email"
                 type="email"
-                placeholder="admin@talkbuddys.com"
+                placeholder="info@talkbuddys.com"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}

@@ -65,7 +65,7 @@ export default function DeletionRequest() {
             <h2 className="text-lg font-bold text-foreground mb-3">Need Help?</h2>
             <p>
               If you are unable to submit a deletion request through the app, please email us at{" "}
-              <a href="mailto:privacy@talkbuddys.com" className="text-primary hover:underline">privacy@talkbuddys.com</a>{" "}
+              <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>{" "}
               with the subject line &quot;Account Deletion Request&quot; from the email address associated with your account.
               Include your registered phone number or user ID for verification.
             </p>

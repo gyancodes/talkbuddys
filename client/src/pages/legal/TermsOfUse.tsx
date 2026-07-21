@@ -87,7 +87,7 @@ export default function TermsOfUse() {
 
           <section>
             <h2 className="text-xl font-bold text-foreground mb-3">14. Contact</h2>
-            <p>For questions about these terms, contact us at <a href="mailto:legal@talkbuddys.com" className="text-primary hover:underline">legal@talkbuddys.com</a>.</p>
+            <p>For questions about these terms, contact us at <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a>.</p>
           </section>
         </div>
       </main>

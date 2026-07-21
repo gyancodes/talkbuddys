@@ -70,8 +70,8 @@ export default function CSAEPolicy() {
             <p>Users can report suspected CSAE content or behaviour through:</p>
             <ul className="list-disc pl-6 mt-2 space-y-1">
               <li>In-app report feature available on every profile and during calls</li>
-              <li>Email: <a href="mailto:safety@talkbuddys.com" className="text-primary hover:underline">safety@talkbuddys.com</a></li>
-              <li>Grievance Officer: <a href="mailto:grievance@talkbuddys.com" className="text-primary hover:underline">grievance@talkbuddys.com</a></li>
+              <li>Email: <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
+              <li>Grievance Officer: <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
             </ul>
             <p className="mt-2">All reports are treated as urgent and investigated within 24 hours.</p>
           </section>
@@ -95,8 +95,8 @@ export default function CSAEPolicy() {
               For questions about this policy or to report a concern, contact our Trust &amp; Safety team:
             </p>
             <ul className="list-disc pl-6 mt-2">
-              <li>Email: <a href="mailto:safety@talkbuddys.com" className="text-primary hover:underline">safety@talkbuddys.com</a></li>
-              <li>Grievance Officer: <a href="mailto:grievance@talkbuddys.com" className="text-primary hover:underline">grievance@talkbuddys.com</a></li>
+              <li>Email: <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
+              <li>Grievance Officer: <a href="mailto:info@talkbuddys.com" className="text-primary hover:underline">info@talkbuddys.com</a></li>
               <li>National Cyber Crime Reporting Portal: <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">cybercrime.gov.in</a></li>
               <li>Child Helpline: 1098 (Government of India)</li>
             </ul>
