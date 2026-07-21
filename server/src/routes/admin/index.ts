@@ -705,6 +705,107 @@ router.patch(
   },
 );
 
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// DELETION REQUESTS
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+// GET /api/admin/deletion-requests — List deletion requests
+router.get(
+  "/deletion-requests",
+  validateRequest({ query: adminPaginationQuerySchema }),
+  async (req, res) => {
+    try {
+      const { DeletionRequestService } = await import("../../services/DeletionRequestService.js");
+      const result = await DeletionRequestService.getAllRequests({
+        limit: req.query.limit ? Number(req.query.limit) : undefined,
+        offset: req.query.offset ? Number(req.query.offset) : undefined,
+        status: req.query.status as string,
+      });
+      res.json({ success: true, data: result });
+    } catch (error) {
+      logger.error({ error }, "Failed to list deletion requests");
+      res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to list deletion requests" } });
+    }
+  },
+);
+
+// GET /api/admin/deletion-requests/:id — Get deletion request details
+router.get(
+  "/deletion-requests/:id",
+  validateRequest({ params: adminIdParamSchema }),
+  async (req, res) => {
+    try {
+      const { DeletionRequestService } = await import("../../services/DeletionRequestService.js");
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const result = await DeletionRequestService.getRequestById(idParam);
+
+      if (!result) {
+        res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Deletion request not found" } });
+        return;
+      }
+
+      res.json({ success: true, data: result });
+    } catch (error) {
+      logger.error({ error }, "Failed to get deletion request");
+      res.status(500).json({ success: false, error: { code: "INTERNAL_ERROR", message: "Failed to get deletion request" } });
+    }
+  },
+);
+
+// POST /api/admin/deletion-requests/:id/approve — Approve deletion & anonymize data
+router.post(
+  "/deletion-requests/:id/approve",
+  validateRequest({ params: adminIdParamSchema }),
+  auditAction("deletion_approve", "deletion_request"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      const { DeletionRequestService } = await import("../../services/DeletionRequestService.js");
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const { notes } = req.body;
+
+      const result = await DeletionRequestService.approveDeletion(idParam, adminId, notes);
+
+      res.json({
+        success: true,
+        data: result,
+        message: "Account deletion approved. User data has been anonymized.",
+      });
+    } catch (error: any) {
+      const status = error.message?.includes("not found") ? 404 : error.message?.includes("already") ? 400 : 500;
+      logger.error({ error }, "Failed to approve deletion request");
+      res.status(status).json({ success: false, error: { code: status === 500 ? "INTERNAL_ERROR" : "BAD_REQUEST", message: error.message || "Failed to approve deletion request" } });
+    }
+  },
+);
+
+// POST /api/admin/deletion-requests/:id/reject — Reject deletion request
+router.post(
+  "/deletion-requests/:id/reject",
+  validateRequest({ params: adminIdParamSchema }),
+  auditAction("deletion_reject", "deletion_request"),
+  async (req, res) => {
+    try {
+      const adminId = (req as any).user.id;
+      const { DeletionRequestService } = await import("../../services/DeletionRequestService.js");
+      const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const { notes } = req.body;
+
+      const result = await DeletionRequestService.rejectDeletion(idParam, adminId, notes);
+
+      res.json({
+        success: true,
+        data: result,
+        message: "Deletion request rejected.",
+      });
+    } catch (error: any) {
+      const status = error.message?.includes("not found") ? 404 : error.message?.includes("already") ? 400 : 500;
+      logger.error({ error }, "Failed to reject deletion request");
+      res.status(status).json({ success: false, error: { code: status === 500 ? "INTERNAL_ERROR" : "BAD_REQUEST", message: error.message || "Failed to reject deletion request" } });
+    }
+  },
+);
+
 // EXPORT
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 

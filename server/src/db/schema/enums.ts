@@ -71,3 +71,10 @@ export const reportStatusEnum = pgEnum("report_status", [
   "resolved",
   "dismissed",
 ]);
+
+// ─── Deletion Requests ──────────────────────────────────────────
+export const deletionRequestStatusEnum = pgEnum("deletion_request_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);

@@ -57,6 +57,27 @@
       "when": 1780153382073,
       "tag": "0007_famous_colossus",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1782989169622,
+      "tag": "0008_fearless_felicia_hardy",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1782991685589,
+      "tag": "0009_dear_molten_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1784662209760,
+      "tag": "0010_nice_rawhide_kid",
+      "breakpoints": true
     }
   ]
 }
