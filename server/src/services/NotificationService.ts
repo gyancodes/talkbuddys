@@ -276,21 +276,11 @@ export class NotificationService {
     const isCallEvent = this.CALL_EVENT_TYPES.has(payload.type);
     const isIncomingCall = payload.type === "incoming_call";
 
-    await admin.messaging().send({
+    const message: admin.messaging.Message = {
       token: sub.token,
-      notification: {
-        title: payload.title,
-        body: payload.body,
-      },
       data,
       android: {
         priority: isCallEvent ? "high" : "normal",
-        notification: {
-          channelId: isIncomingCall ? "incoming_calls" : "general",
-          priority: isCallEvent ? "high" : "default",
-          sound: isIncomingCall ? "ringtone" : "default",
-          visibility: isCallEvent ? "public" : "private",
-        },
       },
       apns: {
         headers: {
@@ -304,7 +294,22 @@ export class NotificationService {
           },
         },
       },
-    });
+    };
+
+    if (!isIncomingCall) {
+      message.notification = {
+        title: payload.title,
+        body: payload.body,
+      };
+      (message.android as admin.messaging.AndroidConfig).notification = {
+        channelId: "general",
+        priority: isCallEvent ? "high" : "default",
+        sound: "default",
+        visibility: isCallEvent ? "public" : "private",
+      };
+    }
+
+    await admin.messaging().send(message);
   }
 
   private static isUnregisteredError(error: unknown): boolean {
