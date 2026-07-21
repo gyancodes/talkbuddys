@@ -15,6 +15,7 @@ import PaymentPolicy from "../pages/legal/PaymentPolicy";
 import CommunityGuidelines from "../pages/legal/CommunityGuidelines";
 import Safety from "../pages/legal/Safety";
 import DeletionRequest from "../pages/legal/DeletionRequest";
+import CSAEPolicy from "../pages/legal/CSAEPolicy";
 
 // Import Admin as a Module
 import * as Admin from "../pages/admin";
@@ -99,6 +100,12 @@ const deletionRequestRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/deletion-request",
   component: DeletionRequest,
+});
+
+const csaePolicyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/csae-policy",
+  component: CSAEPolicy,
 });
 
 // ─── Admin Routes (nested under /admin on main domain) ──────
@@ -351,6 +358,7 @@ function buildRouteTree() {
     communityGuidelinesRoute,
     safetyRoute,
     deletionRequestRoute,
+    csaePolicyRoute,
     adminRoute.addChildren(adminChildren),
     notFoundRoute,
   ]);

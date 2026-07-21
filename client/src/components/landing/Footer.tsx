@@ -230,6 +230,11 @@ export function Footer() {
                       Payment Policy
                     </Link>
                   </li>
+                  <li>
+                    <Link to="/csae-policy" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
+                      CSAE Policy
+                    </Link>
+                  </li>
                 </ul>
               </div>
             </div>
