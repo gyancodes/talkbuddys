@@ -14,6 +14,7 @@ import PrivacyPolicy from "../pages/legal/PrivacyPolicy";
 import PaymentPolicy from "../pages/legal/PaymentPolicy";
 import CommunityGuidelines from "../pages/legal/CommunityGuidelines";
 import Safety from "../pages/legal/Safety";
+import DeletionRequest from "../pages/legal/DeletionRequest";
 
 // Import Admin as a Module
 import * as Admin from "../pages/admin";
@@ -92,6 +93,12 @@ const safetyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/safety",
   component: Safety,
+});
+
+const deletionRequestRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/deletion-request",
+  component: DeletionRequest,
 });
 
 // ─── Admin Routes (nested under /admin on main domain) ──────
@@ -343,6 +350,7 @@ function buildRouteTree() {
     paymentPolicyRoute,
     communityGuidelinesRoute,
     safetyRoute,
+    deletionRequestRoute,
     adminRoute.addChildren(adminChildren),
     notFoundRoute,
   ]);

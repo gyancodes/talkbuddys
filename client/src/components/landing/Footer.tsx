@@ -194,6 +194,11 @@ export function Footer() {
                     </Link>
                   </li>
                   <li>
+                    <Link to="/deletion-request" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
+                      Delete Account
+                    </Link>
+                  </li>
+                  <li>
                     <a href="#" className="hover:text-white transition-colors">
                       Report an Issue
                     </a>
