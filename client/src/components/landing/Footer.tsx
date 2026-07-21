@@ -87,7 +87,7 @@ export function Footer() {
               hours, your own schedule.
             </p>
           </div>
-          <Link to="/signup">
+          <Link to="/signup" onClick={() => window.scrollTo(0, 0)}>
             <BrutalButton className="bg-card text-card-foreground hover:bg-secondary px-8 py-4 text-lg border-2 border-border shadow-[4px_4px_0px_0px_hsl(var(--border))]">
               APPLY NOW
             </BrutalButton>
@@ -184,12 +184,12 @@ export function Footer() {
                 </h4>
                 <ul className="space-y-4 text-gray-400 text-sm">
                   <li>
-                    <Link to="/safety" className="hover:text-white transition-colors">
+                    <Link to="/safety" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
                       Trust & Safety
                     </Link>
                   </li>
                   <li>
-                    <Link to="/community-guidelines" className="hover:text-white transition-colors">
+                    <Link to="/community-guidelines" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
                       Community Guidelines
                     </Link>
                   </li>
@@ -211,17 +211,17 @@ export function Footer() {
                 </h4>
                 <ul className="space-y-4 text-gray-400 text-sm">
                   <li>
-                    <Link to="/privacy-policy" className="hover:text-white transition-colors">
+                    <Link to="/privacy-policy" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
                       Privacy Policy
                     </Link>
                   </li>
                   <li>
-                    <Link to="/terms-of-use" className="hover:text-white transition-colors">
+                    <Link to="/terms-of-use" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
                       Terms of Service
                     </Link>
                   </li>
                   <li>
-                    <Link to="/payment-policy" className="hover:text-white transition-colors">
+                    <Link to="/payment-policy" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
                       Payment Policy
                     </Link>
                   </li>

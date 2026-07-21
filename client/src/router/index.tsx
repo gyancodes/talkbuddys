@@ -354,6 +354,7 @@ const routeTree = buildRouteTree();
 const router = createRouter({
   routeTree,
   defaultPreload: "intent",
+  scrollRestoration: true,
 });
 
 export default router;
