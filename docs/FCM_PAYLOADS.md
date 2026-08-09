@@ -8,6 +8,67 @@ The server uses `firebase-admin` SDK to send push notifications to Android/iOS d
 
 ---
 
+## Mobile Developer Quick-Start
+
+If you're integrating an **Android/iOS** client, this is all you need:
+
+1. **Register for push** after login: `POST /api/push/subscribe` with
+   `{ "platform": "android", "token": "<FCM token>" }` (platform must be lowercase).
+   Re-register whenever your FCM token rotates.
+2. **Handle call events in FCM `onMessageReceived`** (data-only for `incoming_call`;
+   other call events include a notification too). All `data` values are **strings** —
+   parse `uid` as a number before joining Agora.
+3. **Never use Agora RTM or WebSocket in the mobile app.** Call signaling for mobile
+   is REST + FCM only. Agora RTC is used solely for the media channel.
+
+### Caller flow (user calls a companion)
+
+1. `POST /api/sessions/create` → body `{ "calleeId": "...", "callType": "voice"|"video" }`
+   → response `data.sessionId`. Show a "calling…" screen.
+2. Wait for FCM **`call_accepted`** → join Agora with the `channelName`, `token`,
+   `uid`, `appId` fields from the push → show the active-call screen.
+3. Handle FCM **`call_declined`** / **`call_ended`** → close the calling UI.
+4. Cancel/hangup → `POST /api/sessions/end` → body `{ "sessionId": "..." }`.
+
+### Callee flow (companion receives a call)
+
+1. On FCM **`incoming_call`** → show a full-screen ringing UI
+   (caller name/avatar, answer/decline buttons). If the app is backgrounded or
+   killed, the high-priority push must launch/foreground the call screen.
+2. Answer → `POST /api/sessions/accept` → body `{ "sessionId": "..." }`
+   → response `data` gives `channelName`, `token` (yours), `uid` (yours), `appId`,
+   `callType`, `callerId` → join Agora with those. **Ignore `callerToken`/`callerUid`**
+   (the server delivers the caller their token directly).
+3. Decline → `POST /api/sessions/decline` → body `{ "sessionId": "..." }`.
+4. Hangup → `POST /api/sessions/end`.
+
+### During a long call
+
+Refresh your Agora token before it expires: `POST /api/sessions/refresh-token`
+→ body `{ "channelName": "...", "uid": <number> }` → response `data.token`.
+
+Example `call_accepted` payload (exact keys an Android client must read):
+
+```json
+{
+  "type": "call_accepted",
+  "title": "Call Accepted",
+  "body": "Your call has been accepted",
+  "sessionId": "5f2c9a1e-...",
+  "channelName": "5f2c9a1e-...",
+  "callType": "video",
+  "calleeId": "usr_callee",
+  "calleeName": "Companion Name",
+  "calleeAvatar": "https://...",
+  "token": "007eJxTY...",
+  "uid": "1234567890",
+  "appId": "a1b2c3d4...",
+  "sentAt": "2026-08-09T21:49:00.000Z"
+}
+```
+
+---
+
 ## Infrastructure
 
 ### Schema
@@ -152,7 +213,7 @@ Key differences for incoming calls:
 
 #### `incoming_call`
 
-Sent to the **callee** when a call session is created (`sessionRoutes.ts:135-147`).
+Sent to the **callee** when a call session is created (`sessionRoutes.ts:136`).
 
 | Field | Type | Always | Description |
 |-------|------|:-----:|-------------|
@@ -166,6 +227,24 @@ Sent to the **callee** when a call session is created (`sessionRoutes.ts:135-147
 | `callType` | `"voice"` \| `"video"` | ✓ | Call type |
 | `channelName` | `string` | ✓ | Agora channel name (= sessionId) |
 | `sentAt` | `string` (ISO) | ✓ | Server timestamp |
+
+```json
+{
+  "type": "incoming_call",
+  "title": "Incoming Call",
+  "body": "You have an incoming video call",
+  "sessionId": "5f2c9a1e-...",
+  "callerId": "usr_caller",
+  "callerName": "Caller Name",
+  "callerAvatar": "https://...",
+  "callType": "video",
+  "channelName": "5f2c9a1e-...",
+  "sentAt": "2026-08-09T21:49:00.000Z"
+}
+```
+
+> **Data-only:** no `notification` block is attached, so `onMessageReceived` is
+> guaranteed to fire even when the app is backgrounded (Android must not silence it).
 
 #### `call_accepted`
 
@@ -187,11 +266,29 @@ Sent to the **caller** when the callee accepts (`sessionRoutes.ts`). Includes th
 | `appId` | `string` | ✓ | Agora App ID |
 | `sentAt` | `string` (ISO) | ✓ | Server timestamp |
 
+```json
+{
+  "type": "call_accepted",
+  "title": "Call Accepted",
+  "body": "Your call has been accepted",
+  "sessionId": "5f2c9a1e-...",
+  "channelName": "5f2c9a1e-...",
+  "callType": "video",
+  "calleeId": "usr_callee",
+  "calleeName": "Companion Name",
+  "calleeAvatar": "https://...",
+  "token": "007eJxTY...",
+  "uid": "1234567890",
+  "appId": "a1b2c3d4...",
+  "sentAt": "2026-08-09T21:49:00.000Z"
+}
+```
+
 > Web callers receive the same credentials via the `callAccepted` WebSocket event instead (see the delivery matrix below).
 
 #### `call_declined`
 
-Sent to the **caller** when the callee declines (`sessionRoutes.ts:339-348`). Failures are `.catch()`-logged but don't block the response.
+Sent to the **caller** when the callee declines (`sessionRoutes.ts:361`). Failures are `.catch()`-logged but don't block the response.
 
 | Field | Type | Always | Description |
 |-------|------|:-----:|-------------|
@@ -203,9 +300,21 @@ Sent to the **caller** when the callee declines (`sessionRoutes.ts:339-348`). Fa
 | `calleeName` | `string` | ✓ | Callee's display name |
 | `sentAt` | `string` (ISO) | ✓ | Server timestamp |
 
+```json
+{
+  "type": "call_declined",
+  "title": "Call Declined",
+  "body": "Your call was declined",
+  "sessionId": "5f2c9a1e-...",
+  "calleeId": "usr_callee",
+  "calleeName": "Companion Name",
+  "sentAt": "2026-08-09T21:49:00.000Z"
+}
+```
+
 #### `call_ended` (normal)
 
-Sent to **both parties** when the call ends normally (`sessionRoutes.ts:418-439`). Separate calls with party-specific data.
+Sent to **both parties** when the call ends normally (`sessionRoutes.ts:451`). Separate calls with party-specific data.
 
 **Payload sent to caller:**
 
@@ -235,7 +344,7 @@ Sent to **both parties** when the call ends normally (`sessionRoutes.ts:418-439`
 
 #### `call_ended` (network drop)
 
-Sent to **both parties** when the call is force-ended due to network disconnection (`server.ts:224-245`).
+Sent to both parties when the call is force-ended due to network disconnection (`server.ts:224-245`).
 
 | Field | Type | Always | Description |
 |-------|------|:-----:|-------------|
@@ -249,7 +358,7 @@ Sent to **both parties** when the call is force-ended due to network disconnecti
 
 #### `wallet_credited`
 
-Sent when a payment is confirmed or manual credits are applied (`WalletService.ts:374-383`).
+Sent when a payment is confirmed or manual credits are applied (`WalletService.ts:375`).
 
 | Field | Type | Always | Description |
 |-------|------|:-----:|-------------|
@@ -267,7 +376,7 @@ Sent when a payment is confirmed or manual credits are applied (`WalletService.t
 
 #### `verification_approved`
 
-Sent when admin approves all submitted verification documents (`AdminService.ts:442-446`).
+Sent when admin approves all submitted verification documents (`AdminService.ts:443`).
 
 | Field | Type | Always | Description |
 |-------|------|:-----:|-------------|
@@ -278,7 +387,7 @@ Sent when admin approves all submitted verification documents (`AdminService.ts:
 
 #### `verification_rejected`
 
-Sent when admin rejects a verification document (`AdminService.ts:456-460`).
+Sent when admin rejects a verification document (`AdminService.ts:457`).
 
 | Field | Type | Always | Description |
 |-------|------|:-----:|-------------|
