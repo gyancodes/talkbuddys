@@ -1,0 +1,176 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { BrutalCard, BrutalButton } from "@/components/ui/brutal-card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Heart, ArrowLeft, Loader2, MailCheck } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { authClient } from "@/lib/auth";
+
+const APP_ORIGIN =
+  typeof window !== "undefined"
+    ? window.location.origin
+    : "http://localhost:5173";
+
+export default function ForgotPasswordPage() {
+  const { toast } = useToast();
+  const [email, setEmail] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const { error } = await authClient.requestPasswordReset({
+        email,
+        redirectTo: `${APP_ORIGIN}/reset-password`,
+      });
+
+      if (error) {
+        toast({
+          title: "Could not send reset email",
+          description: error.message ?? "Please try again later.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setSubmitted(true);
+    } catch {
+      toast({
+        title: "Something went wrong",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen w-full bg-background flex flex-col relative overflow-hidden">
+      {/* Background Decor */}
+      <div className="absolute top-0 right-0 w-full h-full overflow-hidden z-0 pointer-events-none">
+        <div className="absolute -top-20 -right-20 w-[600px] h-[600px] bg-gradient-to-br from-primary/20 to-purple-500/20 rounded-full blur-[100px] opacity-60" />
+        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-yellow-300/20 rounded-full blur-[80px] opacity-40" />
+      </div>
+
+      <div className="container mx-auto px-6 py-8 relative z-10 flex-1 flex flex-col">
+        <header className="flex justify-between items-center mb-8 md:mb-12">
+          <Link to="/" className="group flex items-center gap-3">
+            <div className="relative w-10 h-10">
+              <div className="absolute inset-0 bg-black dark:bg-zinc-200 translate-x-1 translate-y-1 transition-transform group-hover:translate-x-1.5 group-hover:translate-y-1.5"></div>
+              <div className="absolute inset-0 bg-white dark:bg-zinc-900 border-2 border-border flex items-center justify-center p-1.5">
+                <img src="/talkbuddys.svg" alt="TalkBuddys" className="w-full h-full" />
+              </div>
+            </div>
+            <span className="text-2xl font-display font-black tracking-tighter">
+              TalkBuddys
+            </span>
+          </Link>
+
+          <Link
+            to="/login"
+            className="flex items-center gap-2 font-bold hover:text-primary transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to login
+          </Link>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center pb-12">
+          <div className="w-full max-w-md">
+            <BrutalCard className="p-8 md:p-10 shadow-[8px_8px_0px_0px_hsl(var(--border))]">
+              {submitted ? (
+                <div className="text-center py-6">
+                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 mb-6">
+                    <MailCheck className="w-8 h-8 text-green-600 dark:text-green-400" />
+                  </div>
+                  <h1 className="text-3xl font-display font-black mb-3">
+                    Check your inbox
+                  </h1>
+                  <p className="text-muted-foreground mb-8 leading-relaxed">
+                    If an account exists for{" "}
+                    <span className="font-bold text-foreground break-all">{email}</span>,
+                    we've sent a password reset link. It expires in 1 hour.
+                  </p>
+                  <BrutalButton
+                    type="button"
+                    onClick={() => setSubmitted(false)}
+                    className="w-full h-12 bg-black text-white dark:bg-white dark:text-black hover:bg-gray-900 dark:hover:bg-white/90 border-transparent shadow-[4px_4px_0px_0px_rgba(255,0,128,1)]"
+                  >
+                    Send again
+                  </BrutalButton>
+                  <p className="mt-4 text-sm font-medium">
+                    Remembered it?{" "}
+                    <Link to="/login" className="text-primary font-bold hover:underline">
+                      Log in
+                    </Link>
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="text-center mb-8">
+                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
+                      <Heart className="w-8 h-8 text-primary" />
+                    </div>
+                    <h1 className="text-3xl font-display font-black mb-2">
+                      Forgot password?
+                    </h1>
+                    <p className="text-muted-foreground">
+                      Enter your account email and we'll send you a link to
+                      reset your password.
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleSubmit} className="space-y-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="email" className="font-bold">
+                        Email Address
+                      </Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="jane@example.com"
+                        required
+                        autoFocus
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
+                      />
+                    </div>
+
+                    <BrutalButton
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full h-14 text-lg bg-black text-white dark:bg-white dark:text-black hover:bg-gray-900 dark:hover:bg-white/90 border-transparent shadow-[4px_4px_0px_0px_rgba(255,0,128,1)] hover:shadow-[2px_2px_0px_0px_rgba(255,0,128,1)]"
+                    >
+                      {isLoading ? (
+                        <Loader2 className="w-5 h-5 animate-spin mx-auto" />
+                      ) : (
+                        "Send reset link"
+                      )}
+                    </BrutalButton>
+                  </form>
+
+                  <div className="mt-8 text-center text-sm font-medium">
+                    <p>
+                      Remembered your password?{" "}
+                      <Link
+                        to="/login"
+                        className="text-primary font-bold hover:underline"
+                      >
+                        Log in
+                      </Link>
+                    </p>
+                  </div>
+                </>
+              )}
+            </BrutalCard>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

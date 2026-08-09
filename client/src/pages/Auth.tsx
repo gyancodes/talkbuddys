@@ -212,12 +212,12 @@ export default function AuthPage({
                       Password
                     </Label>
                     {mode === "login" && (
-                      <a
-                        href="#"
+                      <Link
+                        to="/forgot-password"
                         className="text-xs font-bold text-primary hover:underline"
                       >
                         Forgot?
-                      </a>
+                      </Link>
                     )}
                   </div>
                   <Input

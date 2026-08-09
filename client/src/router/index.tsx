@@ -6,6 +6,8 @@ import {
 import { Outlet } from "@tanstack/react-router";
 import Home from "../pages/Home";
 import AuthPage from "../pages/Auth";
+import ForgotPassword from "../pages/ForgotPassword";
+import ResetPassword from "../pages/ResetPassword";
 import Dashboard from "../pages/Dashboard";
 import CompanionDashboard from "../pages/CompanionDashboard";
 import NotFound from "../pages/not-found";
@@ -50,6 +52,18 @@ const signupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/signup",
   component: () => <AuthPage mode="signup" />,
+});
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot-password",
+  component: ForgotPassword,
+});
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  component: ResetPassword,
 });
 
 const dashboardRoute = createRoute({
@@ -350,6 +364,8 @@ function buildRouteTree() {
     indexRoute,
     loginRoute,
     signupRoute,
+    forgotPasswordRoute,
+    resetPasswordRoute,
     dashboardRoute,
     companionRoute,
     termsRoute,

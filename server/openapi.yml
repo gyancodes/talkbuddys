@@ -220,7 +220,7 @@ paths:
         "400":
           $ref: "#/components/responses/Error"
 
-  /api/auth/forget-password:
+  /api/auth/request-password-reset:
     post:
       tags:
         - "Auth"
@@ -238,9 +238,35 @@ paths:
                 email:
                   type: string
                   format: email
+                redirectTo:
+                  type: string
+                  description: "Client URL to redirect to after token validation"
       responses:
         "200":
           $ref: "#/components/responses/AuthGeneric"
+        "400":
+          $ref: "#/components/responses/Error"
+
+  /api/auth/reset-password/{token}:
+    get:
+      tags:
+        - "Auth"
+      summary: "Validate reset token and redirect to client reset page"
+      operationId: "authResetPasswordCallback"
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: callbackURL
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "302":
+          description: "Redirects to callbackURL with ?token=<token> or ?error=INVALID_TOKEN"
         "400":
           $ref: "#/components/responses/Error"
 

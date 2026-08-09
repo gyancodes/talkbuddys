@@ -108,6 +108,25 @@ export const config = {
     cookieDomain: process.env.COOKIE_DOMAIN || undefined,
   },
 
+  email: {
+    /** Resend API key (preferred provider). Empty string disables Resend. */
+    resendApiKey: optionalEnv("RESEND_API_KEY", ""),
+    /** Must use a verified Resend domain in production (never onboarding@resend.dev). */
+    resendFromEmail: optionalEnv(
+      "RESEND_FROM_EMAIL",
+      "TalkBuddys <no-reply@auth.talkbuddys.com>",
+    ),
+    smtpHost: optionalEnv("SMTP_HOST", ""),
+    smtpPort: numberEnv("SMTP_PORT", 587),
+    smtpSecure: optionalEnv("SMTP_SECURE", "false") === "true",
+    smtpUser: optionalEnv("SMTP_USER", ""),
+    smtpPass: optionalEnv("SMTP_PASS", ""),
+    fromEmail: optionalEnv("SMTP_FROM_EMAIL", "no-reply@talkbuddys.com"),
+    fromName: optionalEnv("SMTP_FROM_NAME", "TalkBuddys"),
+    /** Where password-reset links point (client app). */
+    appBaseUrl: optionalEnv("APP_BASE_URL", "http://localhost:5173"),
+  },
+
   startup: {
     dependencyTimeoutMs: numberEnv("STARTUP_DEPENDENCY_TIMEOUT_MS", 4000),
     slowPhaseWarnMs: numberEnv("STARTUP_SLOW_PHASE_WARN_MS", 1200),
@@ -195,6 +214,17 @@ export function validateConfig(): void {
     if (!config.videoSdk.secret) issues.push("VIDEO_SDK_SECRET");
     if (!config.agora.appId) issues.push("AGORA_APP_ID");
     if (!config.agora.appCertificate) issues.push("AGORA_APP_CERTIFICATE");
+
+    // Resend must use a verified domain — never the test-only onboarding address.
+    if (config.email.resendApiKey) {
+      if (config.email.resendFromEmail.includes("onboarding@resend.dev")) {
+        throw new Error(
+          "RESEND_FROM_EMAIL must use a verified Resend domain in production " +
+            "(not onboarding@resend.dev). Verify a domain at https://resend.com/domains " +
+            "and set RESEND_FROM_EMAIL to something like 'TalkBuddys <auth@yourdomain.com>'.",
+        );
+      }
+    }
 
     if (issues.length > 0) {
       throw new Error(

@@ -10,6 +10,7 @@ import {
   DEFAULT_VIDEO_CALL_RATE,
   DEFAULT_VOICE_CALL_RATE,
 } from "../constants/callRates.js";
+import { EmailService } from "../services/EmailService.js";
 
 const authDb = drizzle(pool);
 
@@ -35,6 +36,30 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     // Prevent timing attacks on email enumeration
     autoSignIn: false,
+    resetPasswordTokenExpiresIn: 3600 * 1, // 1 hour
+    sendResetPassword: async ({ user, url, token }, request) => {
+      // `url` from better-auth points at the server callback route
+      // (/api/auth/reset-password/:token?callbackURL=...). It validates the
+      // token, then redirects to the client reset page with ?token=...
+      const origin =
+        (request as Request | undefined)?.headers?.get("origin") ||
+        config.email.appBaseUrl;
+
+      const finalUrl = new URL(url);
+      if (!finalUrl.searchParams.get("callbackURL")) {
+        finalUrl.searchParams.set("callbackURL", `${origin}/reset-password`);
+      }
+
+      await EmailService.sendPasswordReset({
+        to: user.email,
+        url: finalUrl.href,
+        token,
+        user,
+      });
+    },
+    onPasswordReset: async ({ user }) => {
+      log.auth.info({ userId: user.id }, "Password reset completed");
+    },
   },
 
   // ─── User config ───────────────────────────────────────────
