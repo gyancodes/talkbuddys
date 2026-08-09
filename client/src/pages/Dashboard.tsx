@@ -159,6 +159,7 @@ export default function Dashboard() {
   const signaling = useAgoraSignaling({
     appId,
     userId: session?.user?.id || "",
+    sessionToken: session?.session?.token,
     displayName: session?.user?.name || session?.user?.email || "User",
     avatar: profileForm.avatar || undefined,
     onCallInvitation: (invitation: CallInvitation) => {

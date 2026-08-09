@@ -189,6 +189,7 @@ export default function CompanionDashboard() {
   const signaling = useAgoraSignaling({
     appId,
     userId: session?.user?.id || "",
+    sessionToken: session?.session?.token,
     displayName: session?.user?.name || session?.user?.email || "Companion",
     avatar: profile.avatar || undefined,
     onCallInvitation: (invitation: CallInvitation) => {

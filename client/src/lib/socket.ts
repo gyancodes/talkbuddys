@@ -9,6 +9,7 @@ export class BillingWebSocket {
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
   private listeners: Map<string, ((data: any) => void)[]> = new Map();
+  private token?: string;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private manualClose = false;
 
@@ -16,7 +17,8 @@ export class BillingWebSocket {
     this.url = url;
   }
 
-  connect() {
+  connect(token?: string) {
+    if (token) this.token = token;
     if (
       this.socket?.readyState === WebSocket.OPEN ||
       this.socket?.readyState === WebSocket.CONNECTING
@@ -24,7 +26,8 @@ export class BillingWebSocket {
       return;
     this.manualClose = false;
 
-    this.socket = new WebSocket(this.url);
+    const connectUrl = this.token ? `${this.url}?token=${this.token}` : this.url;
+    this.socket = new WebSocket(connectUrl);
 
     this.socket.onopen = () => {
       // Log removed for production

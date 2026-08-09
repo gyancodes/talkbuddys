@@ -72,6 +72,7 @@ type RTMMessage =
 interface UseAgoraSignalingOptions {
   appId: string;
   userId: string;
+  sessionToken?: string;
   displayName?: string;
   avatar?: string;
   onCallInvitation?: (invitation: CallInvitation) => void;
@@ -514,7 +515,7 @@ export function useAgoraSignaling(
       if (!isMounted) return;
       connect();
       if (isMounted) {
-        billingWs.connect();
+        billingWs.connect(options.sessionToken);
       }
     };
 
@@ -651,7 +652,7 @@ export function useAgoraSignaling(
       billingWs.disconnect();
       disconnect();
     };
-  }, [userId, connect, disconnect, dispatchCallAccepted]);
+  }, [userId, connect, disconnect, dispatchCallAccepted, options.sessionToken]);
 
   return {
     isConnected,
