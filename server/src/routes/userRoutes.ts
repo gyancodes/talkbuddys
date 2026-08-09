@@ -1,4 +1,5 @@
 import { Router, Request, Response } from "express";
+import rateLimit from "express-rate-limit";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { UserService } from "../services/UserService.js";
 import { PresenceService } from "../services/PresenceService.js";
@@ -11,9 +12,56 @@ import {
   updateProfileSchema,
   updateStatusSchema,
   userIdParamSchema,
+  checkEmailQuerySchema,
 } from "../validators/user.validators.js";
 
 const router = Router();
+
+// Tight per-IP limit for the public email-availability check to reduce
+// abuse (email enumeration) while still supporting live signup validation.
+const emailCheckLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many email checks, please try again later",
+    },
+  },
+});
+
+// ─── CHECK EMAIL AVAILABILITY ───────────────────────────────────
+// Public (no auth) so the signup form can validate before submission.
+// IMPORTANT: This must be defined BEFORE /:userId to prevent Express
+// from matching "check-email" as a userId parameter.
+router.get(
+  "/check-email",
+  emailCheckLimiter,
+  validateRequest({ query: checkEmailQuerySchema }),
+  async (req: Request, res: Response) => {
+    try {
+      const email = (req.query.email as string).trim().toLowerCase();
+      const exists = await UserService.checkEmailExists(email);
+
+      res.json({
+        success: true,
+        data: { exists },
+      });
+    } catch (error) {
+      logger.error({ error }, "Check email availability error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to check email availability",
+        },
+      });
+    }
+  },
+);
 
 // ─── GET CURRENT USER ──────────────────────────────────────────
 router.get("/me", authMiddleware, async (req: Request, res: Response) => {

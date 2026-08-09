@@ -6,6 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Heart, ArrowLeft, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { signIn, signUp, useSession } from "@/lib/auth";
+import { api } from "@/lib/api";
+
+type EmailStatus = "idle" | "checking" | "available" | "taken";
 
 export default function AuthPage({
   mode = "login",
@@ -20,6 +23,7 @@ export default function AuthPage({
   const [password, setPassword] = useState("");
   const [isCompanion, setIsCompanion] = useState(false);
   const [passwordTouched, setPasswordTouched] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle");
   const { data: session, isPending: isSessionLoading } = useSession();
 
   const passwordRules = useMemo(() => [
@@ -46,12 +50,51 @@ export default function AuthPage({
     }
   }, [session, isSessionLoading, navigate]);
 
+  // Debounced real-time email availability check for signup
+  useEffect(() => {
+    if (mode !== "signup") return;
+
+    const trimmed = email.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!trimmed || !emailRegex.test(trimmed)) {
+      setEmailStatus("idle");
+      return;
+    }
+
+    let cancelled = false;
+    setEmailStatus("checking");
+
+    const timer = setTimeout(async () => {
+      try {
+        const { exists } = await api.user.checkEmail(trimmed);
+        if (!cancelled) setEmailStatus(exists ? "taken" : "available");
+      } catch {
+        if (!cancelled) setEmailStatus("idle");
+      }
+    }, 500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [email, mode]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
     try {
       if (mode === "signup") {
+        if (emailStatus === "taken") {
+          toast({
+            title: "Email already in use",
+            description:
+              "This email is already registered. Please log in or use a different email.",
+            variant: "destructive",
+          });
+          setIsLoading(false);
+          return;
+        }
         if (!allRulesMet) {
           toast({
             title: "Weak password",
@@ -204,6 +247,34 @@ export default function AuthPage({
                     onChange={(e) => setEmail(e.target.value)}
                     className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
                   />
+                  {mode === "signup" && emailStatus !== "idle" && (
+                    <div className="flex items-center gap-2 text-sm mt-1">
+                      {emailStatus === "checking" && (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin text-muted-foreground shrink-0" />
+                          <span className="text-muted-foreground">
+                            Checking availability...
+                          </span>
+                        </>
+                      )}
+                      {emailStatus === "available" && (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                          <span className="text-green-600 dark:text-green-400">
+                            Email is available
+                          </span>
+                        </>
+                      )}
+                      {emailStatus === "taken" && (
+                        <>
+                          <XCircle className="w-4 h-4 text-red-400 shrink-0" />
+                          <span className="text-red-600 dark:text-red-400">
+                            This email is already registered. Try logging in instead.
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-2">

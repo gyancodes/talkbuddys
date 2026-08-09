@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { compatDb, db } from "../lib/db.js";
 import { user, profile, block } from "../db/schema.js";
 import { authUserCompat, profileCompat } from "../db/compatSchema.js";
@@ -257,6 +257,23 @@ export class UserService {
       logger.error({ error, userId }, "Failed to update profile");
       throw error;
     }
+  }
+
+  /**
+   * Checks whether an email is already registered.
+   * Comparison is case-insensitive to match signup normalization.
+   */
+  static async checkEmailExists(email: string): Promise<boolean> {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) return false;
+
+    const rows = await db
+      .select({ id: user.id })
+      .from(user)
+      .where(sql`lower(${user.email}) = ${normalized}`)
+      .limit(1);
+
+    return rows.length > 0;
   }
 
   /**

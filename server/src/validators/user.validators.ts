@@ -29,4 +29,13 @@ export const userIdParamSchema = z.object({
   userId: z.string().trim().min(1, "userId is required").max(128),
 }).strict();
 
+export const checkEmailQuerySchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email is required")
+    .max(255)
+    .email("Invalid email address"),
+}).strict();
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

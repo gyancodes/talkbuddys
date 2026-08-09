@@ -878,6 +878,7 @@ PostgreSQL  Agora   Razorpay</code></pre>
   <table>
     <tr><th>Method</th><th>Path</th><th>Auth</th><th>Description</th></tr>
     <tr><td>GET</td><td>/api/users/me</td><td>User</td><td>Get authenticated user's full profile</td></tr>
+    <tr><td>GET</td><td>/api/users/check-email?email=...</td><td>None</td><td>Check if an email is already registered (rate-limited)</td></tr>
     <tr><td>PUT</td><td>/api/users/me/profile</td><td>User</td><td>Update profile (name, avatar, bio, gender, phone, city, country, interests, languages, tags, dob)</td></tr>
     <tr><td>PUT</td><td>/api/users/me/status</td><td>User</td><td>Set online/offline: <code>{ "isOnline": true }</code></td></tr>
     <tr><td>GET</td><td>/api/users/me/rtm-token</td><td>User</td><td>Fetch Agora RTM token for signaling</td></tr>

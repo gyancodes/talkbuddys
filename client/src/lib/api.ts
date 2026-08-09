@@ -538,6 +538,13 @@ export const api = {
       if (!res.ok) throw new Error("Failed to update status");
       return unwrapApiData(await res.json());
     },
+    checkEmail: async (email: string): Promise<{ exists: boolean }> => {
+      const res = await fetch(
+        `${API_BASE}/api/users/check-email?email=${encodeURIComponent(email)}`,
+      );
+      if (!res.ok) throw new Error("Failed to check email availability");
+      return unwrapApiData(await res.json());
+    },
     getRtmToken: async (): Promise<{ token: string; appId: string }> => {
       const res = await fetch(`${API_BASE}/api/users/me/rtm-token`, {
         credentials: "include",

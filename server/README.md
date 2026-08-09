@@ -76,6 +76,7 @@ npm start
 ### Users
 
 - `GET /api/users/me` - Get current user profile
+- `GET /api/users/check-email?email=...` - Check if an email is already registered (public, rate-limited)
 - `GET /api/users` - Get list of online users
 - `GET /api/users/:userId` - Get user profile
 - `GET /api/users/:userId/presence` - Get user presence state
