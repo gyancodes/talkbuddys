@@ -243,10 +243,12 @@ router.post(
       // Atomically accept session
       const acceptedSession = await SessionService.acceptSession(sessionId);
 
-      // NOTE: Call-accepted notification is now sent via Agora RTM on the client side.
-      // The callee relays the caller's token after this API returns.
+      // Notify the caller of acceptance with their own Agora credentials.
+      // RTM relay is web-only, so we deliver via WS (web caller) and FCM
+      // (Android/iOS caller) so cross-platform calls can join the channel.
 
-      // Fetch callee profile for name & avatar in FCM payload
+      // FCM push to the caller (mobile). Includes the caller's own token so
+      // an Android/iOS caller can join the Agora channel directly.
       const calleeProfile = await UserService.getUserById(userId);
 
       NotificationService.sendToUser(session.callerId, {
@@ -260,8 +262,27 @@ router.post(
           calleeId: userId,
           calleeName: user.name,
           calleeAvatar: calleeProfile?.avatar || "",
+          token: callerToken,
+          uid: String(callerUid),
+          appId,
         },
       });
+
+      // WebSocket push to the caller (web). Allows a web caller to join the
+      // channel even when the callee is on Android/iOS (no RTM relay).
+      PresenceService.notifyUser(session.callerId, {
+        type: "callAccepted",
+        payload: {
+          sessionId,
+          channelName,
+          token: callerToken,
+          uid: callerUid,
+          appId,
+          callType: session.callType,
+          callerId: session.callerId,
+          calleeId: userId,
+        },
+      } as any);
 
       // Update presence to busy
       await PresenceService.setUserPresence(session.callerId, "busy");
@@ -346,6 +367,17 @@ router.post(
           calleeName: user.name,
         },
       }).catch((err) => logger.warn({ err, sessionId }, "FCM call_declined failed"));
+
+      // WebSocket push to the caller (web) so they learn of a decline even when
+      // the callee is on Android/iOS (RTM relay is web-only).
+      PresenceService.notifyUser(session.callerId, {
+        type: "callDeclined",
+        payload: {
+          sessionId,
+          calleeId: userId,
+          calleeName: user.name,
+        },
+      } as any);
 
       res.json({
         success: true,

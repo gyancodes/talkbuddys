@@ -174,6 +174,10 @@ export function useAgoraSignaling(
     onBalanceUpdate,
   });
 
+  // Deduplicate callAccepted events that may arrive over both RTM and WS
+  // (web->web relaying + server push). Keyed by sessionId.
+  const handledAcceptedRef = useRef<Set<string>>(new Set());
+
   useEffect(() => {
     toastRef.current = toast;
   }, [toast]);
@@ -203,6 +207,12 @@ export function useAgoraSignaling(
   ]);
 
   // ─── RTM message handler ─────────────────────────────────────
+
+  const dispatchCallAccepted = useCallback((accepted: CallAcceptedEvent) => {
+    if (handledAcceptedRef.current.has(accepted.sessionId)) return;
+    handledAcceptedRef.current.add(accepted.sessionId);
+    callbacksRef.current.onCallAccepted?.(accepted);
+  }, []);
 
   const handleRtmMessage = useCallback((event: any) => {
     try {
@@ -239,7 +249,7 @@ export function useAgoraSignaling(
             appId: msg.appId,
             callType: msg.callType,
           };
-          callbacksRef.current.onCallAccepted?.(accepted);
+          dispatchCallAccepted(accepted);
           break;
         }
         case "callDeclined": {
@@ -259,7 +269,7 @@ export function useAgoraSignaling(
     } catch (err) {
       // Parse fail
     }
-  }, []);
+  }, [dispatchCallAccepted]);
 
   // ─── Presence event handler ───────────────────────────────────
 
@@ -584,12 +594,49 @@ export function useAgoraSignaling(
       }
     };
 
+    // ─── Server-pushed callAccepted/callDeclined (cross-platform) ───
+    // The server delivers the caller's Agora credentials over WS so a web
+    // caller can join even when the callee is Android/iOS (no RTM relay).
+    const handleWsCallAccepted = (payload: any) => {
+      const sessionId = payload?.sessionId || "";
+      const channelName = payload?.channelName || "";
+      const token = payload?.token || "";
+      const uid = Number(payload?.uid || 0);
+      const appId = payload?.appId || "";
+      const callType = payload?.callType || "voice";
+
+      if (!sessionId || !channelName || !token || !appId) return;
+
+      dispatchCallAccepted({
+        sessionId,
+        channelName,
+        token,
+        uid,
+        appId,
+        callType,
+      });
+    };
+
+    const handleWsCallDeclined = (payload: any) => {
+      const sessionId = payload?.sessionId || "";
+      if (!sessionId) return;
+
+      callbacksRef.current.onCallDeclined?.({ sessionId });
+      toastRef.current({
+        title: "Call Declined",
+        description: "The call was declined.",
+        variant: "destructive",
+      });
+    };
+
     billingWs.on("callBillingEnd", handleBillingEnd);
     billingWs.on("callBillingWarning", handleBillingWarning);
     billingWs.on("walletBalanceUpdate", handleBalanceUpdate);
     billingWs.on("callEnded", handleCallEnded);
     billingWs.on("incomingCall", handleIncomingCall);
     billingWs.on("presenceUpdate", handlePresenceUpdate);
+    billingWs.on("callAccepted", handleWsCallAccepted);
+    billingWs.on("callDeclined", handleWsCallDeclined);
 
     return () => {
       isMounted = false;
@@ -599,10 +646,12 @@ export function useAgoraSignaling(
       billingWs.off("callEnded", handleCallEnded);
       billingWs.off("incomingCall", handleIncomingCall);
       billingWs.off("presenceUpdate", handlePresenceUpdate);
+      billingWs.off("callAccepted", handleWsCallAccepted);
+      billingWs.off("callDeclined", handleWsCallDeclined);
       billingWs.disconnect();
       disconnect();
     };
-  }, [userId, connect, disconnect]);
+  }, [userId, connect, disconnect, dispatchCallAccepted]);
 
   return {
     isConnected,

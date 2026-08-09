@@ -169,7 +169,7 @@ Sent to the **callee** when a call session is created (`sessionRoutes.ts:135-147
 
 #### `call_accepted`
 
-Sent to the **caller** when the callee accepts (`sessionRoutes.ts:252-264`).
+Sent to the **caller** when the callee accepts (`sessionRoutes.ts`). Includes the caller's own Agora credentials so an **Android/iOS caller** can join the channel directly (cross-platform calls cannot rely on Agora RTM relay, which is web-only).
 
 | Field | Type | Always | Description |
 |-------|------|:-----:|-------------|
@@ -182,7 +182,12 @@ Sent to the **caller** when the callee accepts (`sessionRoutes.ts:252-264`).
 | `calleeId` | `string` | ✓ | Callee's user ID (who accepted) |
 | `calleeName` | `string` | ✓ | Callee's display name |
 | `calleeAvatar` | `string` | ✓ | Avatar URL (empty string if none) |
+| `token` | `string` | ✓ | **Caller's** Agora RTC token (use to join the channel) |
+| `uid` | `string` | ✓ | **Caller's** numeric Agora UID (as string) |
+| `appId` | `string` | ✓ | Agora App ID |
 | `sentAt` | `string` (ISO) | ✓ | Server timestamp |
+
+> Web callers receive the same credentials via the `callAccepted` WebSocket event instead (see the delivery matrix below).
 
 #### `call_declined`
 
@@ -313,14 +318,21 @@ The system uses **three parallel delivery channels** for call events:
 | Step | WS | FCM | RTM |
 |---|---|---|---|
 | Call initiated | `incomingCall` → callee | `incoming_call` → callee | `call` → callee |
-| Call accepted | `presenceUpdate`(busy) → all | `call_accepted` → caller | `callAccepted` → caller |
+| Call accepted | `callAccepted` → caller (incl. caller token) | `call_accepted` → caller (incl. caller token) | `callAccepted` → caller |
 | Billing (10s) | `walletBalanceUpdate` → caller | — | — |
 | Low balance | `callBillingWarning` → caller | — | — |
 | Balance exhausted | `callBillingEnd` → both | — | — |
 | Call ended (normal) | `callEnded` → both | `call_ended` → both | `callEnded` → other party |
 | Call ended (network drop) | `callEnded`(network_drop) → both | `call_ended`(network_drop) → both | `callEnded` from other party |
-| Call declined | — | `call_declined` → caller | `callDeclined` → caller |
+| Call declined | `callDeclined` → caller | `call_declined` → caller | `callDeclined` → caller |
 | Call timeout | `callTimeout` → caller | — | — |
+
+> **Cross-platform note:** Agora RTM relay is web-only. To connect a web caller with an
+> Android/iOS callee (and vice versa), the server now delivers the caller's Agora
+> credentials over **WebSocket** (`callAccepted`, web caller) and **FCM** (`call_accepted`
+> with `token`/`uid`/`appId`, mobile caller). Declines are delivered over WS (`callDeclined`)
+> and FCM (`call_declined`) too. The RTM relay remains as a fast-path for web→web calls;
+> clients deduplicate `callAccepted` by session ID.
 
 ### Why Three Channels?
 
