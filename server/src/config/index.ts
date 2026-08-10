@@ -91,6 +91,10 @@ function parseOrigins(rawOrigins: string): string[] {
 export const config = {
   port: Number(process.env.PORT) || 3001,
   nodeEnv: optionalEnv("NODE_ENV", "development"),
+  /** Number of trusted reverse proxies in front of the app. Controls how many
+   *  x-forwarded-for hops express trusts for client IP extraction. Set 0 if the
+   *  app is exposed directly (prevents IP spoofing). */
+  trustProxy: Number(process.env.TRUST_PROXY) || 1,
   corsOrigins: parseOrigins(optionalEnv("CORS_ORIGIN", defaultDevCorsOrigins)),
   get corsOrigin(): string {
     return this.corsOrigins[0];

@@ -6,6 +6,7 @@ import {
   profile,
   paymentGatewayEvent,
   payout,
+  adminSettings,
 } from "../db/schema.js";
 import { config } from "../config/index.js";
 import { logger } from "../lib/logger.js";
@@ -601,7 +602,20 @@ export class WalletService {
         throw new Error("Wallet not found");
       }
 
-      if (w.balance < credits) {
+      // Atomic conditional debit — prevents concurrent ticks from overdrawing.
+      // The UPDATE only matches when the balance covers the charge, so two
+      // parallel debits cannot both pass a separate read+check.
+      const [updatedWallet] = await tx
+        .update(wallet)
+        .set({
+          balance: sql`${wallet.balance} - ${credits}`,
+          totalDebited: sql`${wallet.totalDebited} + ${credits}`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(wallet.id, w.id), sql`${wallet.balance} >= ${credits}`))
+        .returning();
+
+      if (!updatedWallet) {
         throw new Error("Insufficient wallet balance");
       }
 
@@ -618,17 +632,6 @@ export class WalletService {
           description,
           metadata: metadata ?? null,
         })
-        .returning();
-
-      // Update wallet balance
-      const [updatedWallet] = await tx
-        .update(wallet)
-        .set({
-          balance: sql`${wallet.balance} - ${credits}`,
-          totalDebited: sql`${wallet.totalDebited} + ${credits}`,
-          updatedAt: new Date(),
-        })
-        .where(eq(wallet.id, w.id))
         .returning();
 
       // Sync profile.balance
@@ -675,11 +678,8 @@ export class WalletService {
         throw new Error("Wallet not found");
       }
 
-      if (w.balance < credits) {
-        throw new Error("Insufficient wallet balance");
-      }
-
-      // Update wallet balance (no transaction record)
+      // Atomic conditional debit — prevents concurrent billing ticks from
+      // overdrawing the wallet (see debitCredits for details).
       const [updatedWallet] = await tx
         .update(wallet)
         .set({
@@ -687,8 +687,12 @@ export class WalletService {
           totalDebited: sql`${wallet.totalDebited} + ${credits}`,
           updatedAt: new Date(),
         })
-        .where(eq(wallet.id, w.id))
+        .where(and(eq(wallet.id, w.id), sql`${wallet.balance} >= ${credits}`))
         .returning();
+
+      if (!updatedWallet) {
+        throw new Error("Insufficient wallet balance");
+      }
 
       // Sync profile.balance
       await tx
@@ -839,11 +843,21 @@ export class WalletService {
     if (amount <= 0) {
       throw new Error("Withdrawal amount must be greater than 0");
     }
-    if (amount < 500) {
-      throw new Error("Minimum withdrawal amount is 500 coins");
-    }
 
     return await db.transaction(async (tx) => {
+      // Minimum payout comes from admin settings (key: min_payout_amount),
+      // defaulting to 500 coins when unset.
+      const [minPayoutSetting] = await tx
+        .select({ value: adminSettings.value })
+        .from(adminSettings)
+        .where(eq(adminSettings.key, "min_payout_amount"))
+        .limit(1);
+
+      const minPayout = Number(minPayoutSetting?.value ?? 500);
+      if (amount < minPayout) {
+        throw new Error(`Minimum withdrawal amount is ${minPayout} coins`);
+      }
+
       // 1. Check companion profile for earnings
       const [userProfile] = await tx
         .select()

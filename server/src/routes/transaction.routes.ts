@@ -1,4 +1,5 @@
 import { Router, Request, Response } from "express";
+import { config } from "../config/index.js";
 import { logAudit, logSecurity } from "../lib/logger.js";
 import { logger } from "../lib/logger.js";
 import { WalletService } from "../services/WalletService.js";
@@ -15,7 +16,6 @@ import {
   withdrawSchema,
   withdrawalsQuerySchema,
 } from "../validators/wallet.validators.js";
-import type { GatewayWebhookEvent } from "../types/index.js";
 import type { AuthenticatedRequest } from "../types/express.js";
 
 const router = Router();
@@ -174,6 +174,7 @@ router.get(
 
 // ─── POST /api/wallet/add-demo-coins ────────────────────────────
 // Adds demo coins to user's wallet for testing purposes.
+// Disabled in production — only reachable in development/staging.
 
 router.post(
   "/add-demo-coins",
@@ -181,6 +182,14 @@ router.post(
   validate(addDemoCoinsSchema),
   async (req: Request, res: Response) => {
     try {
+      if (config.nodeEnv === "production") {
+        res.status(404).json({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Route not found" },
+        });
+        return;
+      }
+
       const { user } = req as unknown as AuthenticatedRequest;
       const amount = req.body.amount;
 
@@ -222,9 +231,13 @@ router.post("/webhook", async (req: Request, res: Response) => {
       return;
     }
 
-    // Verify webhook signature
+    // Verify webhook signature against the RAW request body (Razorpay signs
+    // the exact bytes sent). `express.raw` is mounted for this path in server.ts
+    // so req.body is the unparsed Buffer.
     const gateway = getPaymentGateway();
-    const rawBody = JSON.stringify(req.body);
+    const rawBody = Buffer.isBuffer(req.body)
+      ? req.body.toString("utf8")
+      : JSON.stringify(req.body);
     const isValid = gateway.verifyWebhookSignature(rawBody, signature);
 
     if (!isValid) {
@@ -237,7 +250,8 @@ router.post("/webhook", async (req: Request, res: Response) => {
     }
 
     // Process the webhook event
-    const event = req.body as GatewayWebhookEvent;
+    const event =
+      Buffer.isBuffer(req.body) ? JSON.parse(rawBody) : req.body;
 
     const result = await WalletService.processWebhookEvent(event);
 
@@ -247,12 +261,15 @@ router.post("/webhook", async (req: Request, res: Response) => {
       result,
     });
 
-    // Always return 200 to acknowledge receipt (gateway will retry on non-2xx)
+    // 200 for handled events (including duplicates/unknown orders) so the
+    // gateway does not retry. Processing is idempotent via creditWalletForOrder.
     res.json({ ok: true, ...result });
   } catch (error: any) {
     logger.error({ error }, "Webhook processing error");
-    // Still return 200 to prevent gateway retries for application errors
-    res.json({ ok: true, error: error.message });
+    // Non-2xx so the gateway retries transient failures. Retries are safe:
+    // creditWalletForOrder is idempotent (already-processed transactions are
+    // returned without double-crediting).
+    res.status(500).json({ ok: false, error: error.message });
   }
 });
 
@@ -266,6 +283,18 @@ router.post(
   async (req: Request, res: Response) => {
     try {
       const { user } = req as unknown as AuthenticatedRequest;
+
+      if (user.role !== "companion") {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "Only companions can withdraw earnings",
+          },
+        });
+        return;
+      }
+
       const { amount, paymentMethod, paymentDetails } = req.body;
 
       const result = await WalletService.withdrawEarnings(

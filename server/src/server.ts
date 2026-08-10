@@ -38,7 +38,7 @@ import { apiResponseMiddleware } from "./lib/apiResponse.js";
 
 const startupBootStartedAt = Date.now();
 const app = express();
-app.set("trust proxy", 1);
+app.set("trust proxy", config.trustProxy);
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -58,6 +58,12 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: false, limit: "32kb" }));
+
+// ─── Webhook raw body ────────────────────────────────────────────
+// Razorpay signs the exact raw request body, so the payment webhook must
+// receive the unparsed bytes. Mounted before express.json() so the global
+// parser skips this path (body-parser short-circuits once req._body is set).
+app.use("/api/wallet/webhook", express.raw({ type: "*/*", limit: "1mb" }));
 
 // ─── Enhanced security guards ───────────────────────────────────
 app.use(securityHeaders);
@@ -261,18 +267,25 @@ const startServer = async () => {
       let userId: string | null = null;
 
       try {
-        // 1. Try token-based auth from query param (production cross-origin)
+        // 1. Try Authorization header token (preferred — avoids tokens in URLs/logs)
+        let queryToken: string | null = null;
         const url = new URL(req.url || "", `http://${req.headers.host}`);
-        const queryToken = url.searchParams.get("token");
+        queryToken = url.searchParams.get("token");
 
-        if (queryToken) {
+        const authHeader = req.headers.authorization || "";
+        const headerToken = authHeader.startsWith("Bearer ")
+          ? authHeader.slice("Bearer ".length).trim()
+          : null;
+        const wsToken = headerToken || queryToken;
+
+        if (wsToken) {
           const [dbSession] = await db
             .select({
               userId: schema.session.userId,
               expiresAt: schema.session.expiresAt,
             })
             .from(schema.session)
-            .where(eq(schema.session.token, queryToken))
+            .where(eq(schema.session.token, wsToken))
             .limit(1);
 
           if (dbSession && new Date(dbSession.expiresAt) > new Date()) {

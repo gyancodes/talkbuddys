@@ -34,14 +34,33 @@ export const addDemoCoinsSchema = z.object({
   amount: z.coerce.number().int().min(1).max(10000).default(500),
 }).strict();
 
-export const withdrawSchema = z.object({
-  amount: z.coerce.number().positive("Invalid amount"),
-  paymentMethod: z.string().trim().min(1, "Payment method is required").max(50),
-  paymentDetails: z.record(z.unknown()).refine(
-    (details) => Object.keys(details).length > 0,
-    "Payment details are required",
-  ),
-}).strict();
+const bankTransferDetailsSchema = z.object({
+  accountHolderName: z.string().trim().min(1).max(120),
+  bankName: z.string().trim().min(1).max(120),
+  accountNumber: z.string().trim().min(9).max(30),
+  ifscCode: z.string().trim().min(11).max(11),
+});
+
+const upiDetailsSchema = z.object({
+  upiId: z.string().trim().min(3).max(100),
+});
+
+export const withdrawSchema = z.discriminatedUnion("paymentMethod", [
+  z
+    .object({
+      amount: z.coerce.number().positive("Invalid amount"),
+      paymentMethod: z.literal("bank_transfer"),
+      paymentDetails: bankTransferDetailsSchema,
+    })
+    .strict(),
+  z
+    .object({
+      amount: z.coerce.number().positive("Invalid amount"),
+      paymentMethod: z.literal("upi"),
+      paymentDetails: upiDetailsSchema,
+    })
+    .strict(),
+]);
 
 export const withdrawalsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
