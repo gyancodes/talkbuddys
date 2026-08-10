@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, Link } from "@tanstack/react-router";
 import { Phone, Video } from "lucide-react";
 import { api } from "@/lib/api";
 import {
-  DEFAULT_VIDEO_CALL_RATE,
-  DEFAULT_VOICE_CALL_RATE,
+  DISPLAY_VIDEO_CALL_RATE,
+  DISPLAY_VOICE_CALL_RATE,
   getDisplayedRate,
 } from "@/lib/callRates";
 
@@ -35,8 +35,8 @@ function OnlineCard({
   const imgSrc =
     companion.avatar ||
     `https://i.pravatar.cc/400?u=${companion.id}`;
-  const voiceRate = getDisplayedRate("voice", companion.priceVoice);
-  const videoRate = getDisplayedRate("video", companion.priceVideo);
+  const voiceRate = getDisplayedRate("voice");
+  const videoRate = getDisplayedRate("video");
 
   return (
     <div className="group relative flex-shrink-0 w-[180px] sm:w-[200px] rounded-2xl overflow-hidden bg-[#1a1a2e] border border-white/5 shadow-lg transition-transform duration-300 hover:scale-[1.03]">
@@ -80,7 +80,7 @@ ONLINE
           <Phone className="w-3.5 h-3.5" />
           <span>Voice Call</span>
           <span className="ml-auto text-emerald-300/80 text-[12px]">
-            • ₹{voiceRate}/min
+            • ₹{voiceRate}*/min
           </span>
         </button>
         <button
@@ -90,7 +90,7 @@ ONLINE
           <Video className="w-3.5 h-3.5" />
           <span>Video Call</span>
           <span className="ml-auto text-purple-300/80 text-[12px]">
-            • ₹{videoRate}/min
+            • ₹{videoRate}*/min
           </span>
         </button>
       </div>
@@ -179,14 +179,14 @@ export function OnlineCompanions() {
   };
 
   const dummyCompanions: OnlineCompanion[] = [
-    { id: "dummy-1", name: "Aisha", avatar: "https://i.pravatar.cc/400?img=47", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-2", name: "Rohan", avatar: "https://i.pravatar.cc/400?img=11", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-3", name: "Priya", avatar: "https://i.pravatar.cc/400?img=44", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-4", name: "Kabir", avatar: "https://i.pravatar.cc/400?img=53", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-5", name: "Neha", avatar: "https://i.pravatar.cc/400?img=49", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-6", name: "Arjun", avatar: "https://i.pravatar.cc/400?img=60", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-7", name: "Simran", avatar: "https://i.pravatar.cc/400?img=32", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-8", name: "Vikram", avatar: "https://i.pravatar.cc/400?img=68", priceVoice: DEFAULT_VOICE_CALL_RATE, priceVideo: DEFAULT_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-1", name: "Aisha", avatar: "https://i.pravatar.cc/400?img=47", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-2", name: "Rohan", avatar: "https://i.pravatar.cc/400?img=11", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-3", name: "Priya", avatar: "https://i.pravatar.cc/400?img=44", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-4", name: "Kabir", avatar: "https://i.pravatar.cc/400?img=53", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-5", name: "Neha", avatar: "https://i.pravatar.cc/400?img=49", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-6", name: "Arjun", avatar: "https://i.pravatar.cc/400?img=60", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-7", name: "Simran", avatar: "https://i.pravatar.cc/400?img=32", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+    { id: "dummy-8", name: "Vikram", avatar: "https://i.pravatar.cc/400?img=68", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
   ];
 
   const onlineCompanions = companions.filter(
@@ -267,6 +267,18 @@ export function OnlineCompanions() {
         <div className="space-y-4">
           <MarqueeRow companions={displayList} direction="left" speed={25} onCall={handleCall} />
         </div>
+
+        {/* Promotional-rate disclosure */}
+        <p className="text-center text-xs text-gray-500 mt-5">
+          *Promotional rates shown. Actual per-minute charges &amp; coin value
+          apply as per{" "}
+          <Link
+            to="/payment-policy"
+            className="underline text-purple-400 hover:text-purple-300"
+          >
+            Payment Policy
+          </Link>
+        </p>
       </div>
     </section>
   );

@@ -47,7 +47,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { billingWs } from "@/lib/socket";
-import { getDisplayedRate } from "@/lib/callRates";
+import { getActualRate } from "@/lib/callRates";
 import {
   SimpleProfileEditor,
   type SimpleProfileForm,
@@ -176,12 +176,7 @@ export default function Dashboard() {
 
       setIsCalling(false);
 
-      const rate = getDisplayedRate(
-        callingType,
-        callingType === "video"
-          ? callingCompanion?.priceVideo
-          : callingCompanion?.priceVoice,
-      );
+      const rate = getActualRate(callingType);
 
       try {
         setActiveCall({
@@ -519,10 +514,7 @@ export default function Dashboard() {
     async (companion: Companion, callType: "video" | "voice") => {
       if (!session?.user) return;
 
-      const rate = getDisplayedRate(
-        callType,
-        callType === "video" ? companion.priceVideo : companion.priceVoice,
-      );
+      const rate = getActualRate(callType);
       if (walletSummary && walletSummary.balance < rate) {
         toast({
           title: "Insufficient Balance",

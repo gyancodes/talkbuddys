@@ -1,4 +1,5 @@
 import { Phone, Video, Star } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { getDisplayedRate } from "@/lib/callRates";
 
@@ -40,8 +41,8 @@ export function CompanionCard({
 
   const imgSrc =
     companion.avatar || `https://i.pravatar.cc/400?u=${companion.id}`;
-  const voiceRate = getDisplayedRate("voice", companion.priceVoice);
-  const videoRate = getDisplayedRate("video", companion.priceVideo);
+  const voiceRate = getDisplayedRate("voice");
+  const videoRate = getDisplayedRate("video");
 
   return (
     <div
@@ -151,7 +152,7 @@ export function CompanionCard({
           </div>
           <span>Voice Call</span>
           <span className="ml-auto text-emerald-500/70 dark:text-emerald-300/70 text-[12px]">
-            ₹{voiceRate}/min
+            ₹{voiceRate}*/min
           </span>
         </button>
 
@@ -170,10 +171,21 @@ export function CompanionCard({
           </div>
           <span>Video Call</span>
           <span className="ml-auto text-purple-500/70 dark:text-purple-300/70 text-[12px]">
-            ₹{videoRate}/min
+            ₹{videoRate}*/min
           </span>
         </button>
       </div>
+
+      {/* Promotional-rate disclosure */}
+      <p className="px-3 pb-3 bg-muted dark:bg-[#12121f] text-center text-[10px] text-muted-foreground -mt-1">
+        *Promotional price. Actual rate &amp; coin value apply — see{" "}
+        <Link
+          to="/payment-policy"
+          className="underline text-primary hover:opacity-80"
+        >
+          Payment Policy
+        </Link>
+      </p>
     </div>
   );
 }

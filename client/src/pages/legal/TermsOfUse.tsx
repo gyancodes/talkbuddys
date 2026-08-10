@@ -27,12 +27,12 @@ export default function TermsOfUse() {
 
           <section>
             <h2 className="text-xl font-bold text-foreground mb-3">4. Platform Services</h2>
-            <p>TalkBuddys connects users with companions for voice and video conversations. Companions set their own rates, and users agree to pay those rates for the duration of calls. We facilitate payments but are not a party to the conversation itself. We reserve the right to set platform fees and modify pricing at any time with notice.</p>
+            <p>TalkBuddys connects users with companions for voice and video conversations. Per-minute rates displayed on the app are promotional and marked with an asterisk (*); the actual per-minute charge deducted from the caller's wallet is ₹4 for voice calls and ₹10 for video calls (1 INR = 1 coin), as set out in the Payment Policy. We facilitate payments but are not a party to the conversation itself. We reserve the right to set platform fees and modify pricing at any time with notice.</p>
           </section>
 
           <section>
             <h2 className="text-xl font-bold text-foreground mb-3">5. Wallet & Payments</h2>
-            <p>All transactions on the Platform are processed through your TalkBuddys wallet. You may add funds via Razorpay or other supported payment methods. Call charges, platform fees, and companion payouts are processed through the wallet system. Refund requests are handled on a case-by-case basis. Fraudulent transactions will result in immediate account suspension.</p>
+            <p>All transactions on the Platform are processed through your TalkBuddys wallet. You may add funds via Razorpay or other supported payment methods. Call charges and platform fees are processed through the wallet system. Refund requests are handled on a case-by-case basis. Fraudulent transactions will result in immediate account suspension.</p>
           </section>
 
           <section>
