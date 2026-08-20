@@ -95,6 +95,13 @@ interface UseAgoraSignalingOptions {
     deducted: number;
     sessionId: string;
   }) => void;
+  /** Called when the call type is switched mid-call (voice ↔ video) with the new rate. */
+  onCallTypeChanged?: (data: {
+    sessionId: string;
+    callType: "video" | "voice";
+    ratePerMinute: number;
+    companionRatePerMinute: number;
+  }) => void;
 }
 
 interface UseAgoraSignalingReturn {
@@ -153,6 +160,7 @@ export function useAgoraSignaling(
     onBillingEnd,
     onBillingWarning,
     onBalanceUpdate,
+    onCallTypeChanged,
   } = options;
   const { toast } = useToast();
   const toastRef = useRef(toast);
@@ -173,6 +181,7 @@ export function useAgoraSignaling(
     onBillingEnd,
     onBillingWarning,
     onBalanceUpdate,
+    onCallTypeChanged,
   });
 
   // Deduplicate callAccepted events that may arrive over both RTM and WS
@@ -194,6 +203,7 @@ export function useAgoraSignaling(
       onBillingEnd,
       onBillingWarning,
       onBalanceUpdate,
+      onCallTypeChanged,
     };
   }, [
     onCallInvitation,
@@ -205,6 +215,7 @@ export function useAgoraSignaling(
     onBillingEnd,
     onBillingWarning,
     onBalanceUpdate,
+    onCallTypeChanged,
   ]);
 
   // ─── RTM message handler ─────────────────────────────────────
@@ -552,6 +563,23 @@ export function useAgoraSignaling(
       }
     };
 
+    const handleCallTypeChanged = (payload: any) => {
+      const sessionId = payload?.sessionId || "";
+      const callType = payload?.callType;
+      const ratePerMinute = Number(payload?.ratePerMinute ?? 0);
+      const companionRatePerMinute = Number(
+        payload?.companionRatePerMinute ?? 0,
+      );
+      if (sessionId && (callType === "video" || callType === "voice")) {
+        callbacksRef.current.onCallTypeChanged?.({
+          sessionId,
+          callType,
+          ratePerMinute,
+          companionRatePerMinute,
+        });
+      }
+    };
+
     const handleCallEnded = (payload: any) => {
       const sessionId = payload?.sessionId || "";
       if (sessionId) {
@@ -638,6 +666,7 @@ export function useAgoraSignaling(
     billingWs.on("presenceUpdate", handlePresenceUpdate);
     billingWs.on("callAccepted", handleWsCallAccepted);
     billingWs.on("callDeclined", handleWsCallDeclined);
+    billingWs.on("callTypeChanged", handleCallTypeChanged);
 
     return () => {
       isMounted = false;
@@ -649,6 +678,7 @@ export function useAgoraSignaling(
       billingWs.off("presenceUpdate", handlePresenceUpdate);
       billingWs.off("callAccepted", handleWsCallAccepted);
       billingWs.off("callDeclined", handleWsCallDeclined);
+      billingWs.off("callTypeChanged", handleCallTypeChanged);
       billingWs.disconnect();
       disconnect();
     };

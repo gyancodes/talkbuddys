@@ -17,6 +17,11 @@ export const declineSessionSchema = z.object({
   sessionId: z.string().trim().min(1, "sessionId is required").max(128),
 }).strict();
 
+export const switchCallTypeSchema = z.object({
+  sessionId: z.string().trim().min(1, "sessionId is required").max(128),
+  callType: z.enum(["voice", "video"]),
+}).strict();
+
 export const refreshTokenSchema = z.object({
   channelName: z.string().trim().min(1, "channelName is required").max(128),
   uid: z.coerce.number().int().min(1, "uid must be a positive integer"),
@@ -35,3 +40,4 @@ export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 export type AcceptSessionInput = z.infer<typeof acceptSessionSchema>;
 export type EndSessionInput = z.infer<typeof endSessionSchema>;
 export type DeclineSessionInput = z.infer<typeof declineSessionSchema>;
+export type SwitchCallTypeInput = z.infer<typeof switchCallTypeSchema>;

@@ -144,6 +144,7 @@ export default function Dashboard() {
   const [callingSessionId, setCallingSessionId] = useState<string | null>(null);
   const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
   const [activeCall, setActiveCall] = useState<ActiveCallInfo | null>(null);
+  const [isSwitchingCallType, setIsSwitchingCallType] = useState(false);
   const [pendingReview, setPendingReview] = useState<{
     targetId: string;
     targetName: string;
@@ -283,6 +284,23 @@ export default function Dashboard() {
       setWalletSummary((prev) =>
         prev ? { ...prev, balance: newBalance } : prev,
       );
+    },
+    onCallTypeChanged: async ({
+      sessionId,
+      callType,
+      ratePerMinute,
+    }) => {
+      if (!activeCall || activeCall.sessionId !== sessionId) return;
+      setActiveCall((current) =>
+        current && current.sessionId === sessionId
+          ? { ...current, callType, ratePerMinute }
+          : current,
+      );
+      if (callType === "video") {
+        await agora.startVideo();
+      } else {
+        await agora.stopVideo();
+      }
     },
   });
 
@@ -695,6 +713,58 @@ export default function Dashboard() {
     api.wallet.getSummary().then(setWalletSummary).catch(console.error);
   }, [activeCall, agora, toast]);
 
+  const handleSwitchCallType = useCallback(
+    async (newCallType: "video" | "voice") => {
+      if (!activeCall || isSwitchingCallType) return;
+      if (activeCall.callType === newCallType) return;
+
+      setIsSwitchingCallType(true);
+      try {
+        const result = await api.sessions.switchCallType(
+          activeCall.sessionId,
+          newCallType,
+        );
+
+        setActiveCall((current) =>
+          current && current.sessionId === activeCall.sessionId
+            ? {
+                ...current,
+                callType: result.callType,
+                ratePerMinute: result.ratePerMinute,
+              }
+            : current,
+        );
+
+        if (newCallType === "video") {
+          await agora.startVideo();
+          toast({
+            title: "Switched to Video",
+            description: `Now billing at ₹${result.ratePerMinute}/min.`,
+          });
+        } else {
+          await agora.stopVideo();
+          toast({
+            title: "Switched to Voice",
+            description: `Now billing at ₹${result.ratePerMinute}/min.`,
+          });
+        }
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Failed to switch call type";
+        toast({
+          title: "Switch Failed",
+          description: message,
+          variant: "destructive",
+        });
+      } finally {
+        setIsSwitchingCallType(false);
+      }
+    },
+    [activeCall, isSwitchingCallType, agora, toast],
+  );
+
   // ─── Loading state ──────────────────────────────────────────
 
   if (isSessionLoading) {
@@ -745,6 +815,8 @@ export default function Dashboard() {
         onEndCall={handleEndCall}
         onLowBalance={handleLowBalance}
         onBalanceExhausted={handleBalanceExhausted}
+        onSwitchCallType={handleSwitchCallType}
+        isSwitchingCallType={isSwitchingCallType}
       />
 
       {/* Calling Modal (ringing state) */}

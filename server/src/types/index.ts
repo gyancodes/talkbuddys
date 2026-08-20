@@ -98,6 +98,7 @@ export type WebSocketMessageType =
   | "callBillingWarning"
   | "callBillingEnd"
   | "walletBalanceUpdate"
+  | "callTypeChanged"
   | "presence"
   | "presenceUpdate"
   | "error"
@@ -148,13 +149,22 @@ export interface WebSocketWalletBalanceUpdatePayload {
   timestamp: number;
 }
 
+export interface WebSocketCallTypeChangedPayload {
+  sessionId: string;
+  callType: CallType;
+  ratePerMinute: number;
+  companionRatePerMinute: number;
+  timestamp: number;
+}
+
 export type WebSocketPayload =
   | WebSocketCallPayload
   | WebSocketCallAcceptedPayload
   | WebSocketCallEndedPayload
   | WebSocketPresencePayload
   | WebSocketErrorPayload
-  | WebSocketWalletBalanceUpdatePayload;
+  | WebSocketWalletBalanceUpdatePayload
+  | WebSocketCallTypeChangedPayload;
 
 export interface WebSocketMessage {
   type: WebSocketMessageType;

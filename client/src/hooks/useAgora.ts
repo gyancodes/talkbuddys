@@ -330,6 +330,56 @@ export function useAgora() {
   }, [state.isVideoMuted]);
 
   /**
+   * Upgrade a voice call to video mid-call: create a camera track if needed,
+   * enable it, and publish it to the channel. No rejoin required.
+   */
+  const startVideo = useCallback(async (): Promise<boolean> => {
+    if (!clientRef.current || !localAudioTrackRef.current) return false;
+    try {
+      let videoTrack = localVideoTrackRef.current;
+      if (!videoTrack) {
+        videoTrack = await AgoraRTC.createCameraVideoTrack();
+        localVideoTrackRef.current = videoTrack;
+      } else {
+        await videoTrack.setEnabled(true);
+      }
+
+      const published = clientRef.current.localTracks?.includes(videoTrack);
+      if (!published) {
+        await clientRef.current.publish(videoTrack);
+      }
+
+      setState((prev) => ({
+        ...prev,
+        localVideoTrack: videoTrack,
+        isVideoMuted: false,
+      }));
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }, []);
+
+  /**
+   * Downgrade a video call to voice mid-call: unpublish the camera track
+   * and disable it. Keeps the caller's microphone active.
+   */
+  const stopVideo = useCallback(async (): Promise<void> => {
+    const videoTrack = localVideoTrackRef.current;
+    if (!videoTrack) return;
+    try {
+      const published = clientRef.current?.localTracks?.includes(videoTrack);
+      if (published) {
+        await clientRef.current?.unpublish(videoTrack);
+      }
+      await videoTrack.setEnabled(false);
+      setState((prev) => ({ ...prev, isVideoMuted: true }));
+    } catch (error) {
+      // Error hidden for production
+    }
+  }, []);
+
+  /**
    * Switch camera (front/back on mobile, or between available cameras)
    */
   const switchCamera = useCallback(async () => {
@@ -386,6 +436,8 @@ export function useAgora() {
     leaveChannel,
     toggleAudio,
     toggleVideo,
+    startVideo,
+    stopVideo,
     switchCamera,
     client: clientRef.current,
   };

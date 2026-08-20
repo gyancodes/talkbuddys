@@ -2,7 +2,18 @@ import { WalletService } from "./WalletService.js";
 import { SessionService } from "./SessionService.js";
 import { PresenceService } from "./PresenceService.js";
 import { logger } from "../lib/logger.js";
-import { getCompanionCallRate } from "../constants/callRates.js";
+import {
+  getCallRate,
+  getCompanionCallRate,
+} from "../constants/callRates.js";
+import { InsufficientFundsError } from "../errors/AppError.js";
+
+interface RateSegment {
+  callType: "video" | "voice";
+  ratePerMinute: number;
+  companionRatePerMinute: number;
+  startedAt: Date;
+}
 
 interface ActiveBillingSession {
   sessionId: string;
@@ -17,6 +28,8 @@ interface ActiveBillingSession {
   unbilledFractionalCompanionCredits: number;
   intervalId: NodeJS.Timeout;
   totalBilled: number; // Track total amount billed so far
+  /** Segments of the call at different rates (voice→video switches). */
+  rateSegments: RateSegment[];
 }
 
 /**
@@ -38,7 +51,14 @@ export class CallBillingService {
   // Store completed billing metadata for creating the final transaction
   private static completedBillingMeta = new Map<
     string,
-    { callerId: string; calleeId: string; callType: "video" | "voice"; ratePerMinute: number; startTime: Date }
+    {
+      callerId: string;
+      calleeId: string;
+      callType: "video" | "voice";
+      ratePerMinute: number;
+      startTime: Date;
+      rateSegments?: RateSegment[];
+    }
   >();
 
   /**
@@ -116,6 +136,14 @@ export class CallBillingService {
       unbilledFractionalCompanionCredits: 0,
       intervalId,
       totalBilled: 0,
+      rateSegments: [
+        {
+          callType,
+          ratePerMinute,
+          companionRatePerMinute,
+          startedAt: startTime,
+        },
+      ],
     });
 
     logger.info(
@@ -139,7 +167,7 @@ export class CallBillingService {
    * Uses debitCreditsQuiet (no transaction record) — the consolidated
    * transaction is recorded when the call ends via stopBilling().
    */
-  private static async billInterval(
+  static async billInterval(
     sessionId: string,
     forcedElapsedSeconds?: number,
   ): Promise<void> {
@@ -275,6 +303,143 @@ export class CallBillingService {
   }
 
   /**
+   * Switches an active call between voice and video (mid-call).
+   *
+   * Billing correctness is critical here:
+   * 1. Elapsed time since the last debit is settled at the OLD rate
+   *    (so no old-rate time is ever billed at the new rate).
+   * 2. The in-memory rate fields are swapped to the NEW rate for all
+   *    subsequent billing ticks.
+   * 3. The caller must have enough balance for at least 1 minute of the
+   *    NEW (possibly higher) rate, otherwise the switch is rejected.
+   * 4. Both parties are notified via WebSocket with the new rate so their
+   *    local billing display and media (camera) stay in sync.
+   *
+   * Returns the new rates so the caller of this endpoint can reflect them.
+   */
+  static async switchCallType(
+    sessionId: string,
+    newCallType: "video" | "voice",
+  ): Promise<{
+    callType: "video" | "voice";
+    ratePerMinute: number;
+    companionRatePerMinute: number;
+  }> {
+    const billingSession = this.activeBillingSessions.get(sessionId);
+    if (!billingSession) {
+      throw new Error("Call billing is not active for this session");
+    }
+
+    // Idempotent — nothing to do if the type is unchanged.
+    if (billingSession.callType === newCallType) {
+      return {
+        callType: newCallType,
+        ratePerMinute: billingSession.ratePerMinute,
+        companionRatePerMinute: billingSession.companionRatePerMinute,
+      };
+    }
+
+    const newRatePerMinute = getCallRate(newCallType);
+    const newCompanionRatePerMinute = getCompanionCallRate(newCallType);
+
+    // Gate the upgrade: the caller must afford at least 1 minute at the new
+    // rate. Upgrading voice→video raises the burn rate, so this prevents a
+    // caller from switching with a balance that would die in seconds.
+    const walletBalance = await WalletService.getBalance(
+      billingSession.callerId,
+    );
+    if (walletBalance.balance < newRatePerMinute) {
+      logger.warn(
+        {
+          sessionId,
+          callerId: billingSession.callerId,
+          balance: walletBalance.balance,
+          newCallType,
+          newRatePerMinute,
+        },
+        "Insufficient balance to switch call type",
+      );
+      throw new InsufficientFundsError(
+        `Insufficient balance to switch to ${newCallType}. Need ${newRatePerMinute} coins, have ${walletBalance.balance}`,
+      );
+    }
+
+    // 1. Settle any elapsed time at the OLD rate before switching.
+    //    billInterval() may end the call if the old-rate settlement reveals
+    //    an insufficient balance — that is correct behaviour.
+    const elapsedSeconds =
+      (Date.now() - billingSession.lastBilledAt.getTime()) / 1000;
+    if (elapsedSeconds > 0) {
+      await this.billInterval(sessionId, elapsedSeconds);
+    }
+
+    // The settlement may have ended the call (insufficient balance edge case).
+    const currentSession = this.activeBillingSessions.get(sessionId);
+    if (!currentSession) {
+      throw new Error("Call ended while switching call type");
+    }
+
+    // 2. Persist the new type/rate to the call session (source of truth for
+    //    history/reports and for orphaned-session recovery).
+    await SessionService.updateCallType(
+      sessionId,
+      newCallType,
+      newRatePerMinute,
+    );
+
+    // 3. Swap the in-memory rate fields. lastBilledAt is intentionally NOT
+    //    reset — the settlement above already advanced it to now, and resetting
+    //    it here would double-count the elapsed window.
+    currentSession.callType = newCallType;
+    currentSession.ratePerMinute = newRatePerMinute;
+    currentSession.companionRatePerMinute = newCompanionRatePerMinute;
+    currentSession.rateSegments.push({
+      callType: newCallType,
+      ratePerMinute: newRatePerMinute,
+      companionRatePerMinute: newCompanionRatePerMinute,
+      startedAt: new Date(),
+    });
+
+    // 4. Notify both parties so their UI (billing rate + camera) stays in sync.
+    const payload = {
+      sessionId,
+      callType: newCallType,
+      ratePerMinute: newRatePerMinute,
+      companionRatePerMinute: newCompanionRatePerMinute,
+      timestamp: Date.now(),
+    } as any;
+    await Promise.all([
+      PresenceService.notifyUser(currentSession.callerId, {
+        type: "callTypeChanged",
+        payload,
+      }),
+      PresenceService.notifyUser(currentSession.calleeId, {
+        type: "callTypeChanged",
+        payload,
+      }),
+    ]);
+
+    logger.info(
+      {
+        sessionId,
+        callerId: currentSession.callerId,
+        calleeId: currentSession.calleeId,
+        fromCallType: billingSession.callType,
+        toCallType: newCallType,
+        fromRate: billingSession.ratePerMinute,
+        toRate: newRatePerMinute,
+      },
+      "Switched call type (voice ↔ video)",
+    );
+
+    return {
+      callType: newCallType,
+      ratePerMinute: newRatePerMinute,
+      companionRatePerMinute: newCompanionRatePerMinute,
+    };
+  }
+
+  /**
    * Stops billing for a session and ends the call.
    */
   private static async stopBillingAndEndCall(
@@ -341,6 +506,7 @@ export class CallBillingService {
         callType: billingSession.callType,
         ratePerMinute: billingSession.ratePerMinute,
         startTime: billingSession.startTime,
+        rateSegments: billingSession.rateSegments,
       });
     }
     this.activeBillingSessions.delete(sessionId);
@@ -359,6 +525,11 @@ export class CallBillingService {
               calleeId: billingSession.calleeId,
               callType: billingSession.callType,
               ratePerMinute: billingSession.ratePerMinute,
+              rateSegments: billingSession.rateSegments.map((s) => ({
+                callType: s.callType,
+                ratePerMinute: s.ratePerMinute,
+                startedAt: s.startedAt.toISOString(),
+              })),
             },
           );
           break; // success

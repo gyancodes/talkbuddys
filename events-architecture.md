@@ -15,6 +15,7 @@
 type WebSocketMessageType =
   | "call" | "callAccepted" | "callDeclined" | "callEnded" | "callTimeout"
   | "callBillingWarning" | "callBillingEnd" | "walletBalanceUpdate"
+  | "callTypeChanged"
   | "presence" | "presenceUpdate" | "error" | "ping" | "pong";
 ```
 
@@ -28,6 +29,7 @@ type WebSocketMessageType =
 | `WebSocketPresencePayload` | `userId`, `state` (online/busy/offline), `timestamp` |
 | `WebSocketErrorPayload` | `message`, `code?` |
 | `WebSocketWalletBalanceUpdatePayload` | `newBalance`, `deducted`, `sessionId`, `timestamp` |
+| `WebSocketCallTypeChangedPayload` | `sessionId`, `callType`, `ratePerMinute`, `companionRatePerMinute`, `timestamp` |
 
 ---
 
@@ -102,6 +104,16 @@ The client-side parser (`client/src/lib/socket.ts:39-48`) parses the `type` fiel
 | | - `sessionRoutes.ts:442` (normal end, via `PresenceService.notifyCallEnded`)
 | | - `server.ts:218` (network drop forced end, via `PresenceService.notifyCallEnded`)
 | **Handled by** | `client/src/hooks/useAgoraSignaling.ts:544-549` — calls `onCallCanceled` with `sessionId` |
+
+#### `callTypeChanged`
+
+| | |
+|---|---|
+| **Purpose** | Notify both parties that the call was switched mid-call between voice and video, with the new per-minute billing rate so their rate display and camera stay in sync |
+| **Payload** | `{ sessionId, callType: "voice"\|"video", ratePerMinute, companionRatePerMinute, timestamp }` |
+| **Emitted by** | `server/src/services/CallBillingService.ts:switchCallType()` — after settling elapsed time at the old rate, persisting the new type/rate, and swapping the in-memory billing rate. Triggered by `POST /api/sessions/switch-call-type` → `SessionService.switchCallType` |
+| **Handled by** | `client/src/hooks/useAgoraSignaling.ts` `handleCallTypeChanged` — calls `onCallTypeChanged` with `{ sessionId, callType, ratePerMinute, companionRatePerMinute }` |
+| **Client action** | `Dashboard.tsx` / `CompanionDashboard.tsx` update `activeCall.callType` + `ratePerMinute` and call `agora.startVideo()` (voice→video, creates+publishes camera) or `agora.stopVideo()` (video→voice, unpublishes+disables camera) |
 
 #### `callTimeout`
 
@@ -358,6 +370,7 @@ interface ActiveBillingSession {
 | `walletBalanceUpdate` | Every 10s interval deduction | Caller |
 | `callBillingWarning` | When remaining balance < 2 min | Caller |
 | `callBillingEnd` | When balance fully exhausted | Both parties |
+| `callTypeChanged` | Mid-call voice ↔ video switch (rate change) | Both parties |
 | `presenceUpdate` (online) | After billing end cleanup | Broadcast |
 
 ---
@@ -385,6 +398,7 @@ interface ActiveBillingSession {
 | `callBillingWarning` | `handleBillingWarning` | `onBillingWarning` |
 | `callBillingEnd` | `handleBillingEnd` | `onBillingEnd` |
 | `callEnded` | `handleCallEnded` | `onCallCanceled` |
+| `callTypeChanged` | `handleCallTypeChanged` | `onCallTypeChanged` |
 
 ---
 

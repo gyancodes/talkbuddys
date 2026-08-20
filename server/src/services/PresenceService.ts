@@ -123,6 +123,35 @@ export class PresenceService {
   }
 
   /**
+   * Notifies both users that the call type changed mid-call (voice ↔ video)
+   * along with the new per-minute billing rate.
+   */
+  static async notifyCallTypeChanged(
+    sessionId: string,
+    callerId: string,
+    calleeId: string,
+    callType: "voice" | "video",
+    ratePerMinute: number,
+    companionRatePerMinute: number,
+  ): Promise<void> {
+    const message: WebSocketMessage = {
+      type: "callTypeChanged" as any,
+      payload: {
+        sessionId,
+        callType,
+        ratePerMinute,
+        companionRatePerMinute,
+        timestamp: Date.now(),
+      } as any,
+    };
+
+    await Promise.all([
+      this.notifyUser(callerId, message),
+      this.notifyUser(calleeId, message),
+    ]);
+  }
+
+  /**
    * Notifies both users that the call ended (manual hangup or normal teardown).
    */
   static async notifyCallEnded(

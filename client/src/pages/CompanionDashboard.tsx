@@ -230,6 +230,22 @@ export default function CompanionDashboard() {
         variant: "destructive",
       });
     },
+    onCallTypeChanged: async ({
+      sessionId,
+      callType,
+    }) => {
+      if (!activeCall || activeCall.sessionId !== sessionId) return;
+      setActiveCall((current) =>
+        current && current.sessionId === sessionId
+          ? { ...current, callType }
+          : current,
+      );
+      if (callType === "video") {
+        await agora.startVideo();
+      } else {
+        await agora.stopVideo();
+      }
+    },
   });
 
   // ─── Agora RTC network-drop grace timer (10s) ────────────────

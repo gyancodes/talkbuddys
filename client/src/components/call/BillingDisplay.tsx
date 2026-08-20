@@ -32,17 +32,32 @@ export function BillingDisplay({
   const [isLowBalance, setIsLowBalance] = useState(false);
   const lowBalanceNotifiedRef = useRef(false);
   const exhaustedNotifiedRef = useRef(false);
+  // Rate segments so a mid-call voice→video switch charges the correct
+  // per-minute rate for each portion of the call in the live estimate.
+  const [rateSegments, setRateSegments] = useState<
+    { rate: number; startElapsed: number }[]
+  >([{ rate: ratePerMinute, startElapsed: 0 }]);
+  const prevRateRef = useRef(ratePerMinute);
+  const elapsedRef = useRef(0);
 
-  // Timer
+  // Timer — also detects mid-call rate changes to split billing segments.
   useEffect(() => {
     if (!isActive) return;
 
     const interval = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
+      elapsedRef.current += 1;
+      setElapsedSeconds(elapsedRef.current);
+      if (prevRateRef.current !== ratePerMinute) {
+        prevRateRef.current = ratePerMinute;
+        setRateSegments((prev) => [
+          ...prev,
+          { rate: ratePerMinute, startElapsed: elapsedRef.current },
+        ]);
+      }
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isActive]);
+  }, [isActive, ratePerMinute]);
 
   // Check balance and notify
   useEffect(() => {
@@ -79,12 +94,15 @@ export function BillingDisplay({
   // Reset on new call
   useEffect(() => {
     if (isActive) {
+      elapsedRef.current = 0;
       setElapsedSeconds(0);
       setIsLowBalance(false);
       lowBalanceNotifiedRef.current = false;
       exhaustedNotifiedRef.current = false;
+      setRateSegments([{ rate: ratePerMinute, startElapsed: 0 }]);
+      prevRateRef.current = ratePerMinute;
     }
-  }, [isActive]);
+  }, [isActive, ratePerMinute]);
 
   const formatDuration = useCallback((seconds: number) => {
     const hrs = Math.floor(seconds / 3600);
@@ -97,8 +115,14 @@ export function BillingDisplay({
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   }, []);
 
-  const billedMinutes = Math.max(1, Math.ceil(elapsedSeconds / 60));
-  const estimatedCostSoFar = billedMinutes * ratePerMinute;
+  // Sum the cost across rate segments: each segment is charged at the rate
+  // that was active during that portion of the call (accurate for voice→video).
+  const estimatedCostSoFar = rateSegments.reduce((acc, seg, i) => {
+    const segEnd =
+      i < rateSegments.length - 1 ? rateSegments[i + 1].startElapsed : elapsedSeconds;
+    const segSeconds = Math.max(0, segEnd - seg.startElapsed);
+    return acc + Math.max(0, Math.ceil(segSeconds / 60)) * seg.rate;
+  }, 0);
 
   return (
     <div

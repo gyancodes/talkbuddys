@@ -15,11 +15,13 @@ import {
   acceptSessionSchema,
   endSessionSchema,
   declineSessionSchema,
+  switchCallTypeSchema,
   refreshTokenSchema,
   sessionHistoryQuerySchema,
   sessionIdParamSchema,
 } from "../validators/session.validators.js";
 import { getCallRate } from "../constants/callRates.js";
+import { BadRequestError, InsufficientFundsError } from "../errors/AppError.js";
 
 const router = Router();
 
@@ -501,6 +503,113 @@ router.post(
         error: {
           code: "INTERNAL_ERROR",
           message: "Failed to end session",
+        },
+      });
+    }
+  },
+);
+
+// ─── SWITCH CALL TYPE (VOICE ↔ VIDEO) ──────────────────────────
+router.post(
+  "/switch-call-type",
+  authMiddleware,
+  validate(switchCallTypeSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const userId = user.id;
+      const { sessionId, callType } = req.body;
+
+      const session = await SessionService.getSessionById(sessionId);
+      if (!session) {
+        res.status(404).json({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Session not found" },
+        });
+        return;
+      }
+
+      // Only the caller (paying user) can switch the call type.
+      if (session.callerId !== userId) {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "Only the caller can switch the call type",
+          },
+        });
+        return;
+      }
+
+      if (session.state !== "active") {
+        res.status(409).json({
+          success: false,
+          error: {
+            code: "CONFLICT",
+            message: `Session is in '${session.state}' state, cannot switch call type`,
+          },
+        });
+        return;
+      }
+
+      const result = await SessionService.switchCallType(
+        sessionId,
+        callType,
+        userId,
+      );
+
+      logAudit("session_call_type_switched", userId, {
+        sessionId,
+        callerId: session.callerId,
+        calleeId: session.calleeId,
+        callType,
+        ratePerMinute: result.ratePerMinute,
+      });
+
+      res.json({
+        success: true,
+        data: {
+          sessionId: result.sessionId,
+          callType: result.callType,
+          ratePerMinute: result.ratePerMinute,
+          companionRatePerMinute: result.companionRatePerMinute,
+        },
+      });
+    } catch (error) {
+      if (error instanceof InsufficientFundsError) {
+        res.status(error.statusCode).json({
+          success: false,
+          error: { code: error.code, message: error.message },
+        });
+        return;
+      }
+
+      if (error instanceof BadRequestError) {
+        res.status(error.statusCode).json({
+          success: false,
+          error: { code: error.code, message: error.message },
+        });
+        return;
+      }
+
+      // CallBillingService throws plain Error with insufficient-balance text.
+      if (error instanceof Error && /insufficient balance/i.test(error.message)) {
+        res.status(402).json({
+          success: false,
+          error: {
+            code: "PAYMENT_REQUIRED",
+            message: error.message,
+          },
+        });
+        return;
+      }
+
+      logger.error({ error, sessionId: req.body?.sessionId }, "Switch call type error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to switch call type",
         },
       });
     }

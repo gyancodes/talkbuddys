@@ -5,10 +5,12 @@ import {
   Video,
   VideoOff,
   PhoneOff,
+  Phone,
   SwitchCamera,
   AlertTriangle,
   Volume2,
   PhoneCall,
+  Loader2,
 } from "lucide-react";
 import AgoraRTC from "agora-rtc-sdk-ng";
 import { motion, AnimatePresence } from "framer-motion";
@@ -56,6 +58,10 @@ interface ActiveCallInterfaceProps {
   onEndCall: () => void;
   onLowBalance?: (remainingMinutes: number) => void;
   onBalanceExhausted?: () => void;
+  /** Switch the call between voice and video mid-call (rate changes server-side). */
+  onSwitchCallType?: (newCallType: "video" | "voice") => void;
+  /** True while a call-type switch request is in flight. */
+  isSwitchingCallType?: boolean;
 }
 
 export function ActiveCallInterface({
@@ -77,6 +83,8 @@ export function ActiveCallInterface({
   onEndCall,
   onLowBalance,
   onBalanceExhausted,
+  onSwitchCallType,
+  isSwitchingCallType = false,
 }: ActiveCallInterfaceProps) {
   const localVideoRef = useRef<HTMLDivElement>(null);
   const remoteVideoRef = useRef<HTMLDivElement>(null);
@@ -335,6 +343,37 @@ export function ActiveCallInterface({
                       <PhoneCall className="w-6 h-6" />
                     )}
                   </button>
+
+                  {/* Switch voice ↔ video (rate changes server-side) */}
+                  {onSwitchCallType && (
+                    <button
+                      onClick={() =>
+                        onSwitchCallType(
+                          callType === "video" ? "voice" : "video",
+                        )
+                      }
+                      disabled={isSwitchingCallType}
+                      className={cn(
+                        "w-14 h-14 rounded-full flex items-center justify-center transition-all",
+                        "bg-white/20 text-white hover:bg-white/30",
+                        isSwitchingCallType &&
+                          "opacity-60 cursor-not-allowed",
+                      )}
+                      title={
+                        callType === "video"
+                          ? "Switch to voice call"
+                          : "Switch to video call"
+                      }
+                    >
+                      {isSwitchingCallType ? (
+                        <Loader2 className="w-6 h-6 animate-spin" />
+                      ) : callType === "video" ? (
+                        <Phone className="w-6 h-6" />
+                      ) : (
+                        <Video className="w-6 h-6" />
+                      )}
+                    </button>
+                  )}
 
                   {/* End Call — shown for caller always, for companion when connection lost */}
                   {(isCaller || connectionState !== "CONNECTED") && (

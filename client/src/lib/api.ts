@@ -458,6 +458,25 @@ export const api = {
       }
       return unwrapApiData(await res.json());
     },
+    switchCallType: async (
+      sessionId: string,
+      callType: "video" | "voice",
+    ) => {
+      const res = await fetch(
+        `${API_BASE}/api/sessions/switch-call-type`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ sessionId, callType }),
+        },
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.message || "Failed to switch call type");
+      }
+      return unwrapApiData(await res.json());
+    },
     getActive: async () => {
       const res = await fetch(`${API_BASE}/api/sessions/active`, {
         credentials: "include",

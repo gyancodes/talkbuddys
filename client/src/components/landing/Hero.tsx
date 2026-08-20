@@ -49,6 +49,19 @@ export function Hero() {
               >
                 Log In
               </BrutalButton>
+              <a
+                href="https://play.google.com/store/apps/details?id=com.threebrainstech.talkbuddys&hl=en_IN"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto"
+              >
+                <BrutalButton
+                  variant="outline"
+                  className="text-base md:text-lg py-3 md:py-4 px-6 md:px-8 flex items-center justify-center w-full"
+                >
+                  Download App
+                </BrutalButton>
+              </a>
             </div>
           </motion.div>
 

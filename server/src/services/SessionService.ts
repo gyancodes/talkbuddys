@@ -7,7 +7,11 @@ import { Session, SessionState, CallType } from "../types/index.js";
 import { CallBillingService } from "./CallBillingService.js";
 import { WalletService } from "./WalletService.js";
 import { getCallRate } from "../constants/callRates.js";
-import { BadRequestError, NotFoundError } from "../errors/AppError.js";
+import {
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+} from "../errors/AppError.js";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -337,6 +341,87 @@ export class SessionService {
     } catch (error) {
       logger.error({ error, sessionId, roomId }, "Failed to set room ID");
     }
+  }
+
+  /**
+   * Persists a mid-call call-type switch on the session record.
+   * Keeps the persisted perMinuteRate in sync with the live billing engine
+   * so history/reports and orphaned-session recovery use the right rate.
+   */
+  static async updateCallType(
+    sessionId: string,
+    callType: CallType,
+    ratePerMinute: number,
+  ): Promise<void> {
+    const [updated] = await db
+      .update(callSession)
+      .set({ callType, perMinuteRate: ratePerMinute })
+      .where(and(eq(callSession.id, sessionId), eq(callSession.state, "active")))
+      .returning({ id: callSession.id });
+
+    if (!updated) {
+      throw new Error("Failed to update session call type");
+    }
+  }
+
+  /**
+   * Switches the call type (voice ↔ video) of an active call.
+   * Billing rate changes are handled atomically inside CallBillingService:
+   * elapsed time at the old rate is settled first, then subsequent billing
+   * ticks run at the new rate.
+   */
+  static async switchCallType(
+    sessionId: string,
+    newCallType: CallType,
+    userId: string,
+  ): Promise<{
+    sessionId: string;
+    callType: CallType;
+    ratePerMinute: number;
+    companionRatePerMinute: number;
+  }> {
+    const session = await this.getSessionById(sessionId);
+    if (!session) {
+      throw new NotFoundError("Session");
+    }
+
+    // Only the caller (paying user) may switch the call type.
+    if (session.callerId !== userId) {
+      throw new ForbiddenError("Only the caller can switch the call type");
+    }
+
+    if (session.state !== "active") {
+      throw new BadRequestError(
+        `Cannot switch call type while session is '${session.state}'`,
+      );
+    }
+
+    if (!CallBillingService.isBillingActive(sessionId)) {
+      throw new BadRequestError("Call billing is not active for this session");
+    }
+
+    const result = await CallBillingService.switchCallType(
+      sessionId,
+      newCallType,
+    );
+
+    logger.info(
+      {
+        sessionId,
+        callerId: session.callerId,
+        calleeId: session.calleeId,
+        callType: newCallType,
+        ratePerMinute: result.ratePerMinute,
+      },
+      "Session call type switched",
+    );
+
+    return {
+      sessionId,
+      callType: result.callType,
+      ratePerMinute: result.ratePerMinute,
+      companionRatePerMinute: result.companionRatePerMinute,
+    };
   }
 
   /**
