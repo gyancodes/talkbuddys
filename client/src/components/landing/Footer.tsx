@@ -34,19 +34,25 @@ export function CTA() {
                 </div>
               </BrutalButton>
 
-              <BrutalButton
-                variant="secondary"
-                className="flex items-center gap-3 h-16 shadow-[6px_6px_0px_0px_hsl(var(--border))] px-8"
+              <a
+                href="https://play.google.com/store/apps/details?id=com.threebrainstech.talkbuddys&hl=en_IN"
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                <div className="text-left">
-                  <div className="text-[10px] uppercase font-bold tracking-wider opacity-80">
-                    Coming Soon to
+                <BrutalButton
+                  variant="secondary"
+                  className="flex items-center gap-3 h-16 shadow-[6px_6px_0px_0px_hsl(var(--border))] px-8"
+                >
+                  <div className="text-left">
+                    <div className="text-[10px] uppercase font-bold tracking-wider opacity-80">
+                      Get it on
+                    </div>
+                    <div className="text-xl font-bold leading-none">
+                      Google Play
+                    </div>
                   </div>
-                  <div className="text-xl font-bold leading-none">
-                    Google Play
-                  </div>
-                </div>
-              </BrutalButton>
+                </BrutalButton>
+              </a>
             </div>
           </div>
 
@@ -172,7 +178,12 @@ export function Footer() {
                   </li>
 
                   <li>
-                    <a href="#" className="hover:text-white transition-colors">
+                    <a
+                      href="https://play.google.com/store/apps/details?id=com.threebrainstech.talkbuddys&hl=en_IN"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white transition-colors"
+                    >
                       Download App
                     </a>
                   </li>
