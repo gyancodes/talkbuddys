@@ -125,37 +125,58 @@ export default function AuthPage({
           return;
         }
 
-        // Send OTP for BOTH user and companion — verifies email ownership
-        // and (for companions) is what creates the session. The voice
-        // sample is recorded LATER on the companion dashboard, not here.
-        const { error: otpError } = await authClient.emailOtp.sendVerificationOtp({
-          email,
-          type: "email-verification",
-        });
-
-        if (otpError) {
-          toast({
-            title: "Warning",
-            description: "Account created, but we couldn't send the verification code. Please log in to request a new one.",
-            variant: "destructive",
+        if (isCompanion) {
+          // Send OTP for companion — verifies email ownership
+          // and is what creates the session. The voice sample is
+          // recorded LATER on the companion dashboard, not here.
+          const { error: otpError } = await authClient.emailOtp.sendVerificationOtp({
+            email,
+            type: "email-verification",
           });
-          // Redirect based on role if OTP fails but account is created
-          if (isCompanion) {
+
+          if (otpError) {
+            toast({
+              title: "Warning",
+              description: "Account created, but we couldn't send the verification code. Please log in to request a new one.",
+              variant: "destructive",
+            });
             navigate({ to: "/companion" });
-          } else {
-            navigate({ to: "/dashboard" });
+            return;
           }
+
+          toast({
+            title: "Account created!",
+            description: "Please check your email for the verification code.",
+          });
+
+          setShowOtp(true);
+          setIsLoading(false);
+          return;
+        } else {
+          // For regular users, automatically sign in without OTP
+          const { error: signInError } = await signIn.email({
+            email,
+            password,
+          });
+
+          if (signInError) {
+            toast({
+              title: "Warning",
+              description: "Account created but we couldn't log you in automatically. Please log in manually.",
+              variant: "destructive",
+            });
+            setIsLoading(false);
+            return;
+          }
+
+          toast({
+            title: "Account created!",
+            description: "Welcome to TalkBuddys!",
+          });
+
+          navigate({ to: "/dashboard" });
           return;
         }
-
-        toast({
-          title: "Account created!",
-          description: "Please check your email for the verification code.",
-        });
-
-        setShowOtp(true);
-        setIsLoading(false);
-        return;
       } else {
         const { data, error } = await signIn.email({
           email,
