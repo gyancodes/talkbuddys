@@ -183,6 +183,12 @@ export const auth = betterAuth({
                 { userId: user.id },
                 "Auto-created pending profile for companion",
               );
+
+              // The "under verification" email is sent later — at the
+              // moment the companion actually uploads the voice sample
+              // (see /api/companions/apply). We don't send it here at
+              // signup time because the user hasn't even verified their
+              // email yet.
             } catch (error) {
               log.auth.error(
                 { err: error, userId: user.id },

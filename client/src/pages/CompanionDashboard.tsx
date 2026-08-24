@@ -59,6 +59,7 @@ import {
   SimpleProfileEditor,
   type SimpleProfileForm,
 } from "@/components/profile/SimpleProfileEditor";
+import { AudioRecorder } from "@/components/ui/AudioRecorder";
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -698,15 +699,31 @@ export default function CompanionDashboard() {
         {/* Content */}
         <div className={cn("max-w-5xl mx-auto px-4 md:px-8 py-6 md:py-10", isMobile && "pb-24")}>
           {profile.verificationStatus === "pending" ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-20 h-20 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center mb-6">
-                <Clock className="w-10 h-10 text-amber-600 dark:text-amber-500" />
-              </div>
-              <h2 className="text-2xl font-bold font-display mb-2">Application Under Review</h2>
-              <p className="text-muted-foreground max-w-md">
-                Your voice sample and profile are currently being reviewed by our admin team. This usually takes 24-48 hours. You'll be able to receive calls once approved!
-              </p>
-            </div>
+            <PendingVerificationCard
+              onRefresh={async () => {
+                try {
+                  const profileRes = await api.user.getProfile();
+                  if (profileRes) {
+                    setProfile(
+                      createCompanionProfileForm(profileRes, {
+                        id: session.user.id,
+                        name: session.user.name,
+                        email: session.user.email,
+                      }),
+                    );
+                    if (profileRes.verificationStatus !== "pending") {
+                      toast({
+                        title: "You're approved!",
+                        description:
+                          "Your account is verified. Welcome to your dashboard.",
+                      });
+                    }
+                  }
+                } catch {
+                  // ignore
+                }
+              }}
+            />
           ) : (
             <>
               {activeTab === "dashboard" && (
@@ -1418,6 +1435,133 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ─── Pending Verification Card ──────────────────────────────────
+
+function PendingVerificationCard({ onRefresh }: { onRefresh: () => Promise<void> }) {
+  const [checking, setChecking] = useState(false);
+  const [voiceSample, setVoiceSample] = useState<Blob | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const { toast } = useToast();
+
+  const handleCheck = async () => {
+    setChecking(true);
+    try {
+      await onRefresh();
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!voiceSample) {
+      toast({
+        title: "Voice sample required",
+        description: "Please record a short voice sample before submitting.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("voiceSample", voiceSample, "voice-sample.webm");
+      const res = await fetch("/api/companions/apply", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error?.message || "Upload failed");
+      }
+      toast({
+        title: "Application submitted!",
+        description:
+          "Your voice sample has been sent for review. You'll receive an email once approved.",
+      });
+      setVoiceSample(null);
+      await onRefresh();
+    } catch (err: any) {
+      toast({
+        title: "Upload failed",
+        description: err.message || "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-center justify-center py-12 md:py-16 text-center max-w-xl mx-auto">
+      <div className="relative mb-6">
+        <div className="absolute inset-0 bg-amber-400/20 blur-2xl rounded-full" />
+        <div className="relative w-20 h-20 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center">
+          <Clock className="w-10 h-10 text-amber-600 dark:text-amber-500" />
+        </div>
+      </div>
+      <h2 className="text-2xl font-bold font-display mb-2">
+        Account Verification Under Process
+      </h2>
+      <p className="text-muted-foreground max-w-md mb-6">
+        Your voice sample and profile are currently being reviewed by our admin
+        team. This usually takes 24-48 hours. You'll receive an email and gain
+        full dashboard access as soon as your account is approved.
+      </p>
+
+      <div className="w-full max-w-md mb-6">
+        <div className="text-xs text-muted-foreground bg-muted/50 border border-border/50 rounded-md p-3 mb-3 text-left">
+          Haven't submitted your voice sample yet, or want to re-record? Record
+          and upload a new sample below.
+        </div>
+        <div className="border-2 border-border rounded-lg p-4 bg-background shadow-[4px_4px_0px_0px_hsl(var(--border))]">
+          <AudioRecorder onRecordingComplete={(blob) => setVoiceSample(blob)} />
+          <Button
+            onClick={handleUpload}
+            disabled={isUploading || !voiceSample}
+            className="w-full mt-4"
+          >
+            {isUploading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading…
+              </>
+            ) : (
+              "Submit Voice Sample"
+            )}
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Button
+          variant="outline"
+          onClick={handleCheck}
+          disabled={checking}
+          className="min-w-[180px]"
+        >
+          {checking ? (
+            <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Checking…
+            </>
+          ) : (
+            "Check Status"
+          )}
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            signOut();
+            window.location.href = "/login";
+          }}
+        >
+          <LogOut className="w-4 h-4 mr-2" />
+          Sign out
+        </Button>
+      </div>
+    </div>
   );
 }
 

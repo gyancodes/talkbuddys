@@ -29,6 +29,7 @@ export default function AuthPage({
   const [showOtp, setShowOtp] = useState(false);
   const [otp, setOtp] = useState("");
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isUploadingVoice, setIsUploadingVoice] = useState(false);
   const { data: session, isPending: isSessionLoading } = useSession();
 
   const passwordRules = useMemo(() => [
@@ -44,8 +45,11 @@ export default function AuthPage({
     [password, passwordRules],
   );
 
-  // Auto-redirect if already logged in
+  // Auto-redirect if already logged in (e.g. user revisits the page after
+  // completing signup). Don't redirect if we're mid-flow on the OTP step
+  // — that would skip the remaining signup steps.
   useEffect(() => {
+    if (showOtp) return;
     if (!isSessionLoading && session?.user) {
       if ((session.user as any).role === "companion") {
         navigate({ to: "/companion" });
@@ -53,7 +57,7 @@ export default function AuthPage({
         navigate({ to: "/dashboard" });
       }
     }
-  }, [session, isSessionLoading, navigate]);
+  }, [session, isSessionLoading, navigate, showOtp]);
 
   // Debounced real-time email availability check for signup
   useEffect(() => {
@@ -112,7 +116,7 @@ export default function AuthPage({
         if (isCompanion && !voiceSample) {
           toast({
             title: "Voice sample required",
-            description: "Please record a short voice sample for verification.",
+            description: "Please record a short voice sample to apply as a companion.",
             variant: "destructive",
           });
           setIsLoading(false);
@@ -132,34 +136,13 @@ export default function AuthPage({
               error.message ?? "Please check your details and try again.",
             variant: "destructive",
           });
+          setIsLoading(false);
           return;
         }
 
-        if (isCompanion && voiceSample) {
-          try {
-            const formData = new FormData();
-            formData.append("voiceSample", voiceSample, "voice-sample.webm");
-
-            const res = await fetch("/api/companions/apply", {
-              method: "POST",
-              body: formData,
-            });
-
-            if (!res.ok) {
-              const data = await res.json().catch(() => ({}));
-              throw new Error(data?.error?.message || "Voice sample upload failed");
-            }
-          } catch (err: any) {
-            toast({
-              title: "Verification failed",
-              description: err.message || "Could not upload voice sample. Please contact support.",
-              variant: "destructive",
-            });
-            // We still proceed since the account was created, but they might need to re-upload later
-          }
-        }
-
-        // Send OTP
+        // Send OTP for BOTH user and companion — the OTP verifies the
+        // email, and (for companions) it's also the gate that produces
+        // an authenticated session, which the voice sample upload needs.
         const { error: otpError } = await authClient.emailOtp.sendVerificationOtp({
           email,
           type: "email-verification",
@@ -200,6 +183,7 @@ export default function AuthPage({
             description: error.message ?? "Invalid email or password.",
             variant: "destructive",
           });
+          setIsLoading(false);
           return;
         }
 
@@ -245,20 +229,67 @@ export default function AuthPage({
         return;
       }
 
-      // Log the user in
+      // Log the user in — this creates the authenticated session
+      // that the /api/companions/apply endpoint needs.
       await signIn.email({
         email,
         password,
       });
 
-      // Trigger the welcome email
-      api.user.sendWelcomeEmail().catch(console.error);
+      if (isCompanion && voiceSample) {
+        // Upload the voice sample that was recorded during signup.
+        // Now that we have a session (from signIn.email above),
+        // the authMiddleware on the apply endpoint will accept it.
+        setIsUploadingVoice(true);
+        try {
+          const formData = new FormData();
+          formData.append("voiceSample", voiceSample, "voice-sample.webm");
+
+          const res = await fetch("/api/companions/apply", {
+            method: "POST",
+            body: formData,
+            credentials: "include",
+          });
+
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data?.error?.message || "Voice sample upload failed");
+          }
+
+          toast({
+            title: "Application submitted!",
+            description:
+              "Your account is under review. You'll receive an email once our team approves your voice sample.",
+          });
+
+          window.location.href = "/companion";
+          return;
+        } catch (err: any) {
+          toast({
+            title: "Upload failed",
+            description:
+              err.message ||
+              "Could not upload voice sample. You can retry from the Companion Studio.",
+            variant: "destructive",
+          });
+          // Even if the upload fails, the email is verified and the
+          // session exists — send them to the companion dashboard so
+          // they can re-upload from there.
+          window.location.href = "/companion";
+          return;
+        } finally {
+          setIsUploadingVoice(false);
+        }
+      }
+
+      // Regular user flow (or companion who somehow got here without a sample)
+      if (!isCompanion) {
+        api.user.sendWelcomeEmail().catch(console.error);
+      }
 
       toast({
         title: "Email verified!",
-        description: isCompanion
-          ? "Entering Companion Studio..."
-          : "Redirecting to dashboard...",
+        description: "Redirecting to dashboard...",
       });
 
       if (isCompanion) {
@@ -312,10 +343,14 @@ export default function AuthPage({
             <BrutalCard className="p-8 md:p-10 shadow-[8px_8px_0px_0px_hsl(var(--border))]">
               <div className="text-center mb-8">
                 <h1 className="text-3xl font-display font-black mb-2">
-                  {showOtp ? "Verify your email" : mode === "login" ? "Welcome Back" : "Create Your Account"}
+                  {showOtp
+                    ? "Verify your email"
+                    : mode === "login"
+                    ? "Welcome Back"
+                    : "Create Your Account"}
                 </h1>
                 <p className="text-muted-foreground">
-                  {showOtp 
+                  {showOtp
                     ? `We've sent a 6-digit code to ${email}.`
                     : mode === "login"
                     ? "Enter your credentials to access your account."
@@ -491,7 +526,13 @@ export default function AuthPage({
                     </div>
 
                     {isCompanion && (
-                      <AudioRecorder onRecordingComplete={(blob) => setVoiceSample(blob)} />
+                      <div className="space-y-3">
+                        <div className="text-xs text-muted-foreground bg-muted/50 border border-border/50 rounded-md p-3">
+                          Record a short 10–20 second voice sample. Our team will
+                          review it after you verify your email. This stays private.
+                        </div>
+                        <AudioRecorder onRecordingComplete={(blob) => setVoiceSample(blob)} />
+                      </div>
                     )}
                   </div>
                 )}

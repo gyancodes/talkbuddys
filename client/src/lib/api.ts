@@ -507,6 +507,20 @@ export const api = {
     },
   },
   companions: {
+    apply: async (voiceSample: Blob): Promise<{ url: string; status: string }> => {
+      const formData = new FormData();
+      formData.append("voiceSample", voiceSample, "voice-sample.webm");
+      const res = await fetch(`${API_BASE}/api/companions/apply`, {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(apiErrorMessage(data, "Voice sample upload failed"));
+      }
+      return unwrapApiData(await res.json());
+    },
     search: async (filters: Record<string, string | number | boolean>) => {
       const params = new URLSearchParams();
       if (filters.gender) params.append("gender", String(filters.gender));
@@ -528,6 +542,43 @@ export const api = {
     },
   },
   user: {
+    requestSignupOtp: async (data: {
+      name: string;
+      email: string;
+      password: string;
+      role: "user" | "companion";
+    }): Promise<{ sent: boolean }> => {
+      const res = await fetch(`${API_BASE}/api/users/signup/request-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(apiErrorMessage(error, "Failed to send verification code"));
+      }
+      return unwrapApiData(await res.json());
+    },
+    verifySignupOtp: async (data: {
+      name: string;
+      email: string;
+      password: string;
+      role: "user" | "companion";
+      otp: string;
+    }): Promise<{ user: UserProfile }> => {
+      const res = await fetch(`${API_BASE}/api/users/signup/verify-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(apiErrorMessage(error, "Failed to verify code"));
+      }
+      return unwrapApiData(await res.json());
+    },
     getProfile: async (): Promise<UserProfile> => {
       const res = await fetch(`${API_BASE}/api/users/me`, {
         credentials: "include",

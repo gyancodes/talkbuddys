@@ -13,6 +13,7 @@ import { validateRequest } from "../middleware/validate.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { NotFoundError } from "../errors/AppError.js";
 import { UploadService } from "../services/UploadService.js";
+import { EmailService } from "../services/EmailService.js";
 import { logger } from "../lib/logger.js";
 import { AuthenticatedRequest } from "../types/express.js";
 import {
@@ -73,6 +74,19 @@ router.post(
       .update(profile)
       .set({ verificationStatus: "pending" })
       .where(eq(profile.userId, authUser.id));
+
+    // Notify the companion that their application is now under review.
+    // This is the actual moment of submission for review, so this is
+    // the right place to send the "under verification" email.
+    EmailService.sendCompanionUnderVerificationEmail({
+      to: authUser.email,
+      user: { id: authUser.id, name: authUser.name },
+    }).catch((err) =>
+      logger.error(
+        { err, userId: authUser.id },
+        "Failed to send companion under-verification email",
+      ),
+    );
 
     res.json({
       success: true,

@@ -38,4 +38,35 @@ export const checkEmailQuerySchema = z.object({
     .email("Invalid email address"),
 }).strict();
 
+const strongPasswordSchema = z
+  .string()
+  .min(10, "Password must be at least 10 characters")
+  .max(128, "Password must be at most 128 characters")
+  .refine((password) => /[a-z]/.test(password), {
+    message: "Password must include a lowercase letter",
+  })
+  .refine((password) => /[A-Z]/.test(password), {
+    message: "Password must include an uppercase letter",
+  })
+  .refine((password) => /[0-9]/.test(password), {
+    message: "Password must include a number",
+  })
+  .refine((password) => /[\W_]/.test(password), {
+    message: "Password must include a symbol",
+  });
+
+export const signupOtpRequestSchema = z.object({
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
+  email: z.string().trim().toLowerCase().email("Invalid email address").max(255),
+  password: strongPasswordSchema,
+  role: z.enum(["user", "companion"]).default("user"),
+}).strict();
+
+export const signupOtpVerifySchema = signupOtpRequestSchema.extend({
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Verification code must be 6 digits"),
+}).strict();
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

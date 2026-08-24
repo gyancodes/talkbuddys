@@ -322,7 +322,7 @@ export class EmailService {
 
     return EmailService.send({
       to,
-      subject: "Welcome to TalkBuddys! Your application is approved.",
+      subject: "Your TalkBuddys account is verified — welcome aboard!",
       html,
       text,
     });

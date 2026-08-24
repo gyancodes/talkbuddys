@@ -1,6 +1,8 @@
 import { Router, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import multer from "multer";
+import { createHash, randomInt, timingSafeEqual, randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { UserService } from "../services/UserService.js";
 import { UploadService } from "../services/UploadService.js";
@@ -8,6 +10,9 @@ import { PresenceService } from "../services/PresenceService.js";
 import { AgoraTokenService } from "../services/AgoraTokenService.js";
 import { EmailService } from "../services/EmailService.js";
 import { logger } from "../lib/logger.js";
+import { auth } from "../lib/auth.js";
+import { db } from "../lib/db.js";
+import { user as userTable, verification } from "../db/schema.js";
 import { AuthenticatedRequest } from "../types/express.js";
 import { config } from "../config/index.js";
 import { validate, validateRequest } from "../middleware/validate.js";
@@ -16,6 +21,8 @@ import {
   updateStatusSchema,
   userIdParamSchema,
   checkEmailQuerySchema,
+  signupOtpRequestSchema,
+  signupOtpVerifySchema,
 } from "../validators/user.validators.js";
 
 const router = Router();
@@ -51,6 +58,49 @@ const emailCheckLimiter = rateLimit({
   },
 });
 
+const signupOtpLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many signup verification attempts, please try again later",
+    },
+  },
+});
+
+const SIGNUP_OTP_TTL_MS = 5 * 60 * 1000;
+const SIGNUP_OTP_MAX_ATTEMPTS = 3;
+
+function signupOtpIdentifier(email: string): string {
+  return `pre-signup-otp-${email.trim().toLowerCase()}`;
+}
+
+function hashSignupOtp(email: string, otp: string): string {
+  return createHash("sha256")
+    .update(`${email.trim().toLowerCase()}:${otp}:${config.auth.secret}`)
+    .digest("hex");
+}
+
+function verifySignupOtpHash(email: string, otp: string, expectedHash: string): boolean {
+  const actualHash = hashSignupOtp(email, otp);
+  const actual = Buffer.from(actualHash, "hex");
+  const expected = Buffer.from(expectedHash, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+function parseSignupOtpValue(value: string): { hash: string; attempts: number } {
+  const [hash, attempts] = value.split(":");
+  const attemptCount = Number(attempts);
+  return {
+    hash: hash || "",
+    attempts: Number.isFinite(attemptCount) ? attemptCount : 0,
+  };
+}
+
 // ─── CHECK EMAIL AVAILABILITY ───────────────────────────────────
 // Public (no auth) so the signup form can validate before submission.
 // IMPORTANT: This must be defined BEFORE /:userId to prevent Express
@@ -82,6 +132,174 @@ router.get(
 );
 
 // ─── GET CURRENT USER ──────────────────────────────────────────
+router.post(
+  "/signup/request-otp",
+  signupOtpLimiter,
+  validateRequest({ body: signupOtpRequestSchema }),
+  async (req: Request, res: Response) => {
+    try {
+      const { email, name } = req.body;
+      const exists = await UserService.checkEmailExists(email);
+
+      if (exists) {
+        res.status(409).json({
+          success: false,
+          error: {
+            code: "EMAIL_TAKEN",
+            message: "This email is already registered.",
+          },
+        });
+        return;
+      }
+
+      const otp = String(randomInt(0, 1_000_000)).padStart(6, "0");
+      const identifier = signupOtpIdentifier(email);
+
+      await db.delete(verification).where(eq(verification.identifier, identifier));
+      await db.insert(verification).values({
+        id: randomUUID(),
+        identifier,
+        value: `${hashSignupOtp(email, otp)}:0`,
+        expiresAt: new Date(Date.now() + SIGNUP_OTP_TTL_MS),
+      });
+
+      await EmailService.sendOTP({
+        to: email,
+        otp,
+        user: { name },
+      });
+
+      res.json({
+        success: true,
+        data: { sent: true },
+      });
+    } catch (error) {
+      logger.error({ error }, "Signup OTP request error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Failed to send verification code",
+        },
+      });
+    }
+  },
+);
+
+router.post(
+  "/signup/verify-otp",
+  signupOtpLimiter,
+  validateRequest({ body: signupOtpVerifySchema }),
+  async (req: Request, res: Response) => {
+    try {
+      const { name, email, password, role, otp } = req.body;
+      const identifier = signupOtpIdentifier(email);
+      const [otpRecord] = await db
+        .select()
+        .from(verification)
+        .where(eq(verification.identifier, identifier))
+        .limit(1);
+
+      if (!otpRecord) {
+        res.status(400).json({
+          success: false,
+          error: { code: "INVALID_OTP", message: "Invalid or expired code." },
+        });
+        return;
+      }
+
+      if (otpRecord.expiresAt < new Date()) {
+        await db.delete(verification).where(eq(verification.id, otpRecord.id));
+        res.status(400).json({
+          success: false,
+          error: { code: "OTP_EXPIRED", message: "Verification code expired." },
+        });
+        return;
+      }
+
+      const { hash, attempts } = parseSignupOtpValue(otpRecord.value);
+      if (attempts >= SIGNUP_OTP_MAX_ATTEMPTS) {
+        await db.delete(verification).where(eq(verification.id, otpRecord.id));
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "TOO_MANY_ATTEMPTS",
+            message: "Too many invalid attempts. Please request a new code.",
+          },
+        });
+        return;
+      }
+
+      if (!verifySignupOtpHash(email, otp, hash)) {
+        await db
+          .update(verification)
+          .set({
+            value: `${hash}:${attempts + 1}`,
+            updatedAt: new Date(),
+          })
+          .where(eq(verification.id, otpRecord.id));
+
+        res.status(400).json({
+          success: false,
+          error: { code: "INVALID_OTP", message: "Invalid verification code." },
+        });
+        return;
+      }
+
+      const exists = await UserService.checkEmailExists(email);
+      if (exists) {
+        await db.delete(verification).where(eq(verification.id, otpRecord.id));
+        res.status(409).json({
+          success: false,
+          error: {
+            code: "EMAIL_TAKEN",
+            message: "This email is already registered.",
+          },
+        });
+        return;
+      }
+
+      const signupResult = await auth.api.signUpEmail({
+        body: {
+          name,
+          email,
+          password,
+          role,
+        },
+      });
+
+      await db
+        .update(userTable)
+        .set({ emailVerified: true, updatedAt: new Date() })
+        .where(eq(userTable.email, email));
+
+      await db.delete(verification).where(eq(verification.id, otpRecord.id));
+
+      res.status(201).json({
+        success: true,
+        data: {
+          user: signupResult.user,
+        },
+      });
+    } catch (error: any) {
+      logger.error({ error }, "Signup OTP verification error");
+      const isDuplicate =
+        typeof error?.message === "string" &&
+        /already exists|duplicate|unique/i.test(error.message);
+
+      res.status(isDuplicate ? 409 : 500).json({
+        success: false,
+        error: {
+          code: isDuplicate ? "EMAIL_TAKEN" : "INTERNAL_ERROR",
+          message: isDuplicate
+            ? "This email is already registered."
+            : "Failed to create account",
+        },
+      });
+    }
+  },
+);
+
 router.get("/me", authMiddleware, async (req: Request, res: Response) => {
   try {
     const { user } = req as unknown as AuthenticatedRequest;
