@@ -25,11 +25,8 @@ export default function ResetPasswordPage() {
   const [success, setSuccess] = useState(false);
 
   const passwordRules = useMemo(() => [
-    { key: "length", label: "At least 10 characters", test: (p: string) => p.length >= 10 },
-    { key: "uppercase", label: "At least 1 uppercase letter", test: (p: string) => /[A-Z]/.test(p) },
-    { key: "lowercase", label: "At least 1 lowercase letter", test: (p: string) => /[a-z]/.test(p) },
-    { key: "number", label: "At least 1 number", test: (p: string) => /[0-9]/.test(p) },
-    { key: "symbol", label: "At least 1 symbol", test: (p: string) => /[\W_]/.test(p) },
+    { key: "length", label: "At least 8 characters", test: (p: string) => p.length >= 8 },
+    { key: "alphanumeric", label: "Only letters and numbers", test: (p: string) => /^[a-zA-Z0-9]+$/.test(p) },
   ], []);
 
   const allRulesMet = useMemo(() =>

@@ -117,14 +117,9 @@ function isSafeImageUrl(rawUrl: unknown): boolean {
 
 function isStrongSignupPassword(password: unknown): boolean {
   if (typeof password !== "string") return false;
-  if (password.length < 10 || password.length > 128) return false;
+  if (password.length < 8 || password.length > 128) return false;
 
-  const hasLowercase = /[a-z]/.test(password);
-  const hasUppercase = /[A-Z]/.test(password);
-  const hasNumber = /\d/.test(password);
-  const hasSymbol = /[^A-Za-z0-9]/.test(password);
-
-  return hasLowercase && hasUppercase && hasNumber && hasSymbol;
+  return /^[a-zA-Z0-9]+$/.test(password);
 }
 
 function validateCommonAuthBody(
@@ -197,7 +192,7 @@ function validateSignUpBody(
       res,
       400,
       "WEAK_PASSWORD",
-      "Password must be 10-128 characters and include uppercase, lowercase, number, and symbol",
+      "Password must be at least 8 characters and contain only alphabet and numbers",
     );
     return false;
   }

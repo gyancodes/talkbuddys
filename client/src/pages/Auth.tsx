@@ -30,11 +30,8 @@ export default function AuthPage({
   const { data: session, isPending: isSessionLoading } = useSession();
 
   const passwordRules = useMemo(() => [
-    { key: "length", label: "At least 10 characters", test: (p: string) => p.length >= 10 },
-    { key: "uppercase", label: "At least 1 uppercase letter", test: (p: string) => /[A-Z]/.test(p) },
-    { key: "lowercase", label: "At least 1 lowercase letter", test: (p: string) => /[a-z]/.test(p) },
-    { key: "number", label: "At least 1 number", test: (p: string) => /[0-9]/.test(p) },
-    { key: "symbol", label: "At least 1 symbol", test: (p: string) => /[\W_]/.test(p) },
+    { key: "length", label: "At least 8 characters", test: (p: string) => p.length >= 8 },
+    { key: "alphanumeric", label: "Only letters and numbers", test: (p: string) => /^[a-zA-Z0-9]+$/.test(p) },
   ], []);
 
   const allRulesMet = useMemo(() =>
@@ -101,15 +98,15 @@ export default function AuthPage({
           setIsLoading(false);
           return;
         }
-        // if (!allRulesMet) {
-        //   toast({
-        //     title: "Weak password",
-        //     description: "Please meet all password requirements before signing up.",
-        //     variant: "destructive",
-        //   });
-        //   setIsLoading(false);
-        //   return;
-        // }
+        if (!allRulesMet) {
+          toast({
+            title: "Weak password",
+            description: "Please meet all password requirements before signing up.",
+            variant: "destructive",
+          });
+          setIsLoading(false);
+          return;
+        }
         const { error } = await signUp.email({
           name,
           email,
@@ -411,13 +408,13 @@ export default function AuthPage({
                     type="password"
                     placeholder="••••••••"
                     required
-                    // minLength={8}
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     onFocus={() => setPasswordTouched(true)}
                     className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
                   />
-                  {/* mode === "signup" && passwordTouched && (
+                  {mode === "signup" && passwordTouched && (
                     <div className="mt-3 space-y-1.5">
                       {passwordRules.map((rule) => {
                         const met = rule.test(password);
@@ -435,7 +432,7 @@ export default function AuthPage({
                         );
                       })}
                     </div>
-                  ) */}
+                  )}
                 </div>
 
                 <BrutalButton
