@@ -59,6 +59,7 @@ import {
   SimpleProfileEditor,
   type SimpleProfileForm,
 } from "@/components/profile/SimpleProfileEditor";
+import { AvatarRequiredModal } from "@/components/profile/AvatarRequiredModal";
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -126,9 +127,7 @@ const createCompanionProfileForm = (
   name: profile?.name ?? session?.name ?? "",
   email: profile?.email ?? session?.email ?? "",
   bio: profile?.bio ?? "",
-  avatar:
-    profile?.avatar ??
-    (session?.id ? `https://i.pravatar.cc/150?u=${session.id}` : ""),
+  avatar: profile?.avatar ?? "",
   gender: profile?.gender ?? "",
   phone: profile?.phone ?? "",
   city: profile?.city ?? "",
@@ -736,6 +735,15 @@ export default function CompanionDashboard() {
             />
           )}
         </div>
+
+        <AvatarRequiredModal
+          open={!profile.avatar}
+          name={profile.name}
+          email={profile.email}
+          onUploaded={(url) =>
+            setProfile((current) => ({ ...current, avatar: url }))
+          }
+        />
 
         {/* Mobile Bottom Navigation */}
         {isMobile && (

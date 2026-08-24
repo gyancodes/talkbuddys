@@ -284,19 +284,6 @@ export function SimpleProfileEditor({
             />
           </div>
 
-          <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="profile-avatar">Image URL</Label>
-            <Input
-              id="profile-avatar"
-              value={form.avatar}
-              onChange={(event) => {
-                setUploadError("");
-                updateField("avatar", event.target.value);
-              }}
-              placeholder="Paste image URL"
-            />
-          </div>
-
           <div className="space-y-2">
             <Label htmlFor="profile-gender">Gender</Label>
             <Input

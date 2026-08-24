@@ -39,6 +39,7 @@ import {
 import type { Companion } from "@/components/call";
 import { TransactionHistory } from "@/components/TransactionHistory";
 import { ReviewWidget } from "@/components/review/ReviewWidget";
+import { AvatarRequiredModal } from "@/components/profile/AvatarRequiredModal";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -94,9 +95,7 @@ const createUserProfileForm = (
 ): SimpleProfileForm => ({
   name: profile?.name ?? session?.name ?? "",
   email: profile?.email ?? session?.email ?? "",
-  avatar:
-    profile?.avatar ??
-    (session?.id ? `https://i.pravatar.cc/150?u=${session.id}` : ""),
+  avatar: profile?.avatar ?? "",
   bio: profile?.bio ?? "",
   gender: profile?.gender ?? "",
   phone: profile?.phone ?? "",
@@ -951,6 +950,15 @@ export default function Dashboard() {
             />
           )}
         </div>
+
+        <AvatarRequiredModal
+          open={!profileForm.avatar}
+          name={profileForm.name}
+          email={profileForm.email}
+          onUploaded={(url) =>
+            setProfileForm((current) => ({ ...current, avatar: url }))
+          }
+        />
 
         {/* Mobile Bottom Navigation */}
         {isMobile && (
