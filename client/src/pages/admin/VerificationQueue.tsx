@@ -100,11 +100,18 @@ export default function VerificationQueue() {
                   {/* Document Preview */}
                   <div className="flex-shrink-0">
                     {doc.documentUrl ? (
-                      <img
-                        src={doc.documentUrl}
-                        alt={doc.documentType}
-                        className="w-40 h-28 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700"
-                      />
+                      doc.documentType === "voice_sample" ? (
+                        <div className="w-64 h-28 flex flex-col justify-center bg-zinc-100 dark:bg-zinc-800 rounded-lg p-4 border border-zinc-200 dark:border-zinc-700">
+                          <p className="text-xs font-semibold mb-2">Voice Sample</p>
+                          <audio src={doc.documentUrl} controls className="w-full h-8" />
+                        </div>
+                      ) : (
+                        <img
+                          src={doc.documentUrl}
+                          alt={doc.documentType}
+                          className="w-40 h-28 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700"
+                        />
+                      )
                     ) : (
                       <div className="w-40 h-28 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center">
                         <FileText className="w-8 h-8 text-zinc-400" />

@@ -222,4 +222,109 @@ export class EmailService {
       idempotencyKey: `password-reset/${token}`,
     });
   }
+
+  /** Sends a 6-digit secure code for account verification. */
+  static async sendOTP(input: {
+    to: string;
+    otp: string;
+    user?: { name?: string | null };
+  }): Promise<boolean> {
+    const { to, otp, user } = input;
+    const firstName = user?.name?.split(" ")[0] || "there";
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#fafafa;color:#18181b;">
+  <div style="max-width:520px;margin:0 auto;padding:32px 16px;">
+    <div style="background:#ffffff;border:2px solid #e4e4e7;border-radius:12px;padding:32px;text-align:center;">
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:24px;">
+        <img src="https://talkbuddys.com/talkbuddys.svg" alt="TalkBuddys" width="32" height="32" style="display:block;border-radius:6px;" />
+        <span style="font-weight:900;font-size:20px;letter-spacing:-0.02em;">TalkBuddys</span>
+      </div>
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:800;">Verify your email address</h1>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">Hi ${firstName},</p>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">
+        Use the following 6-digit code to verify your email address. This code will expire in a few minutes.
+      </p>
+      <div style="background:#f4f4f5;padding:16px 24px;border-radius:8px;font-size:32px;font-weight:900;letter-spacing:4px;color:#000000;display:inline-block;margin-bottom:24px;">
+        ${otp}
+      </div>
+      <p style="margin:0;color:#a1a1aa;font-size:12px;line-height:1.6;">
+        If you didn't request this code, you can safely ignore this email.
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const text = [
+      "Verify your TalkBuddys email",
+      "",
+      `Hi ${firstName},`,
+      "",
+      `Your verification code is: ${otp}`,
+      "",
+      "This code will expire shortly.",
+      "If you didn't request this code, you can safely ignore this email.",
+    ].join("\n");
+
+    return EmailService.send({
+      to,
+      subject: "Your TalkBuddys Verification Code",
+      html,
+      text,
+    });
+  }
+
+  /** Sends an approval notification to a companion */
+  static async sendCompanionApprovalEmail(input: {
+    to: string;
+    user?: { name?: string | null };
+  }): Promise<boolean> {
+    const { to, user } = input;
+    const firstName = user?.name?.split(" ")[0] || "there";
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#fafafa;color:#18181b;">
+  <div style="max-width:520px;margin:0 auto;padding:32px 16px;">
+    <div style="background:#ffffff;border:2px solid #e4e4e7;border-radius:12px;padding:32px;text-align:center;">
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:24px;">
+        <img src="https://talkbuddys.com/talkbuddys.svg" alt="TalkBuddys" width="32" height="32" style="display:block;border-radius:6px;" />
+        <span style="font-weight:900;font-size:20px;letter-spacing:-0.02em;">TalkBuddys</span>
+      </div>
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:800;">Application Approved!</h1>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">Hi ${firstName},</p>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">
+        Great news! Your companion application has been reviewed and approved by our team.
+      </p>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">
+        You can now log in to the Companion Studio, toggle your status to online, and start receiving calls from users.
+      </p>
+      <a href="https://talkbuddys.com/companion" style="display:inline-block;background:#000000;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 28px;border-radius:8px;margin-bottom:24px;">
+        Go to Dashboard
+      </a>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const text = [
+      "TalkBuddys Application Approved!",
+      "",
+      `Hi ${firstName},`,
+      "",
+      "Great news! Your companion application has been reviewed and approved.",
+      "You can now log in to the Companion Studio and start receiving calls.",
+      "",
+      "Go to Dashboard: https://talkbuddys.com/companion",
+    ].join("\n");
+
+    return EmailService.send({
+      to,
+      subject: "Welcome to TalkBuddys! Your application is approved.",
+      html,
+      text,
+    });
+  }
 }

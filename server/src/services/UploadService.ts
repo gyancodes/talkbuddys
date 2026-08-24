@@ -112,4 +112,62 @@ export class UploadService {
       mimetype: file.mimetype,
     };
   }
+
+  /**
+   * Uploads a voice sample to Cloudflare R2 and returns a public URL.
+   * Files are stored under `voice_samples/{userId}/{uuid}.{ext}`.
+   */
+  static async uploadVoiceSample(
+    userId: string,
+    file: Express.Multer.File,
+  ): Promise<UploadedFile> {
+    if (!file.mimetype.startsWith("audio/")) {
+      throw new Error("Only audio files are allowed.");
+    }
+
+    const { bucket, publicUrl } = config.r2;
+    if (!bucket) {
+      throw new Error("R2_BUCKET is not configured.");
+    }
+    if (!publicUrl) {
+      throw new Error("R2_PUBLIC_URL is not configured.");
+    }
+
+    let ext = extname(file.originalname);
+    if (!ext) {
+      if (file.mimetype === "audio/webm") ext = ".webm";
+      else if (file.mimetype === "audio/mp4") ext = ".mp4";
+      else if (file.mimetype === "audio/mpeg") ext = ".mp3";
+      else if (file.mimetype === "audio/wav") ext = ".wav";
+      else if (file.mimetype === "audio/ogg") ext = ".ogg";
+      else ext = ".webm"; // Default fallback for MediaRecorder
+    }
+
+    const objectPath = `voice_samples/${userId}/${randomUUID()}${ext}`;
+
+    try {
+      await getClient().send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: objectPath,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+          Metadata: {
+            ownerUserId: userId,
+            kind: "voice_sample",
+          },
+        }),
+      );
+    } catch (error) {
+      logger.error({ error, objectPath }, "Failed to upload voice sample to R2");
+      throw new Error("Failed to upload audio to storage.");
+    }
+
+    return {
+      url: `${publicUrl}/${objectPath}`,
+      path: objectPath,
+      size: file.size,
+      mimetype: file.mimetype,
+    };
+  }
 }

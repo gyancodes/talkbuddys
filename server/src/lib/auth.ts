@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { emailOTP } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { compatDb, pool } from "./db.js";
@@ -28,6 +29,23 @@ export const auth = betterAuth({
   baseURL: config.auth.baseUrl,
   basePath: "/api/auth",
   trustedOrigins: config.corsOrigins,
+
+  plugins: [
+    emailOTP({
+      async sendVerificationOTP({ email, otp, type }, request) {
+        if (type === "sign-in") {
+          // You could also send an OTP for sign in if configured
+          return;
+        }
+        await EmailService.sendOTP({
+          to: email,
+          otp,
+          // user name is not easily available here, so we just pass email for now
+          // or we can just omit user
+        });
+      },
+    }),
+  ],
 
   // ─── Email + Password auth ─────────────────────────────────
   emailAndPassword: {
@@ -138,7 +156,7 @@ export const auth = betterAuth({
           };
         },
         after: async (user) => {
-          // Auto-create profile for companion accounts with verified status
+          // Auto-create profile for companion accounts with pending status
           const userRole = (user as any).role;
           if (userRole === "companion") {
             try {
@@ -146,8 +164,8 @@ export const auth = betterAuth({
                 .insert(profileCompat)
                 .values({
                   userId: user.id,
-                  verified: true,
-                  verificationStatus: "approved",
+                  verified: false,
+                  verificationStatus: "pending",
                   presenceState: "offline",
                   isOnline: false,
                   priceVoice: DEFAULT_VOICE_CALL_RATE,
@@ -156,14 +174,14 @@ export const auth = betterAuth({
                 .onConflictDoUpdate({
                   target: profileCompat.userId,
                   set: {
-                    verified: true,
-                    verificationStatus: "approved",
+                    verified: false,
+                    verificationStatus: "pending",
                     updatedAt: new Date(),
                   },
                 });
               log.auth.info(
                 { userId: user.id },
-                "Auto-created verified profile for companion",
+                "Auto-created pending profile for companion",
               );
             } catch (error) {
               log.auth.error(

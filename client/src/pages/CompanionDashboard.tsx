@@ -99,6 +99,7 @@ interface CompanionProfile {
   tags: string[];
   earningsTotal: number;
   earningsPending: number;
+  verificationStatus: string;
 }
 
 interface SessionHistory {
@@ -145,6 +146,7 @@ const createCompanionProfileForm = (
   tags: profile?.tags ?? [],
   earningsTotal: profile?.earningsTotal ?? 0,
   earningsPending: profile?.earningsPending ?? 0,
+  verificationStatus: profile?.verificationStatus ?? "pending",
 });
 
 // ─── Main Component ─────────────────────────────────────────────
@@ -696,43 +698,57 @@ export default function CompanionDashboard() {
 
         {/* Content */}
         <div className={cn("max-w-5xl mx-auto px-4 md:px-8 py-6 md:py-10", isMobile && "pb-24")}>
-          {activeTab === "dashboard" && (
-            <DashboardTab
-              isOnline={isOnline}
-              onToggleStatus={toggleOnlineStatus}
-              isTogglingStatus={isTogglingStatus}
-              userName={profile.name || session.user.name || "Companion"}
-              totalCalls={totalCalls}
-              sessionHistory={sessionHistory}
-              earningsTotal={profile.earningsTotal}
-              earningsPending={profile.earningsPending}
-              onWithdrawSuccess={(amount) => {
-                setProfile(prev => ({
-                  ...prev,
-                  earningsPending: Math.max(0, prev.earningsPending - amount)
-                }));
-              }}
-            />
-          )}
-          {activeTab === "profile" && (
-            <SimpleProfileEditor
-              title="Companion profile"
-              description="Keep your profile clean and clear for users."
-              form={profile as SimpleProfileForm}
-              onChange={(nextForm) =>
-                setProfile((current) => ({
-                  ...current,
-                  ...nextForm,
-                }))
-              }
-              onSave={handleSaveProfile}
-              isSaving={isSavingProfile}
-              saveLabel="Save profile"
-              showAge={true}
-              showLanguages={true}
-              showTags={true}
-              showInterests={true}
-            />
+          {profile.verificationStatus === "pending" ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+              <div className="w-20 h-20 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center mb-6">
+                <Clock className="w-10 h-10 text-amber-600 dark:text-amber-500" />
+              </div>
+              <h2 className="text-2xl font-bold font-display mb-2">Application Under Review</h2>
+              <p className="text-muted-foreground max-w-md">
+                Your voice sample and profile are currently being reviewed by our admin team. This usually takes 24-48 hours. You'll be able to receive calls once approved!
+              </p>
+            </div>
+          ) : (
+            <>
+              {activeTab === "dashboard" && (
+                <DashboardTab
+                  isOnline={isOnline}
+                  onToggleStatus={toggleOnlineStatus}
+                  isTogglingStatus={isTogglingStatus}
+                  userName={profile.name || session.user.name || "Companion"}
+                  totalCalls={totalCalls}
+                  sessionHistory={sessionHistory}
+                  earningsTotal={profile.earningsTotal}
+                  earningsPending={profile.earningsPending}
+                  onWithdrawSuccess={(amount) => {
+                    setProfile(prev => ({
+                      ...prev,
+                      earningsPending: Math.max(0, prev.earningsPending - amount)
+                    }));
+                  }}
+                />
+              )}
+              {activeTab === "profile" && (
+                <SimpleProfileEditor
+                  title="Companion profile"
+                  description="Keep your profile clean and clear for users."
+                  form={profile as SimpleProfileForm}
+                  onChange={(nextForm) =>
+                    setProfile((current) => ({
+                      ...current,
+                      ...nextForm,
+                    }))
+                  }
+                  onSave={handleSaveProfile}
+                  isSaving={isSavingProfile}
+                  saveLabel="Save profile"
+                  showAge={true}
+                  showLanguages={true}
+                  showTags={true}
+                  showInterests={true}
+                />
+              )}
+            </>
           )}
         </div>
 

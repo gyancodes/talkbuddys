@@ -15,6 +15,7 @@ import {
 } from "../db/schema.js";
 import { logger } from "../lib/logger.js";
 import { NotificationService } from "./NotificationService.js";
+import { EmailService } from "./EmailService.js";
 import {
   DEFAULT_VIDEO_CALL_RATE,
   DEFAULT_VOICE_CALL_RATE,
@@ -412,8 +413,13 @@ export class AdminService {
 
     // Get the document to find the user
     const [doc] = await db
-      .select({ userId: verificationDocument.userId })
+      .select({ 
+        userId: verificationDocument.userId,
+        userName: user.name,
+        userEmail: user.email
+      })
       .from(verificationDocument)
+      .innerJoin(user, eq(verificationDocument.userId, user.id))
       .where(eq(verificationDocument.id, docId));
 
     if (doc) {
@@ -444,6 +450,13 @@ export class AdminService {
           title: "Profile Verified!",
           body: "Your documents have been approved. You are now a verified companion.",
         });
+
+        // Send approval email
+        EmailService.sendCompanionApprovalEmail({
+          to: doc.userEmail,
+          user: { name: doc.userName },
+        }).catch(err => logger.error({ err, userId: doc.userId }, "Failed to send companion approval email"));
+        
       } else if (status === "rejected") {
         await db
           .update(profile)

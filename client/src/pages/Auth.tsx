@@ -5,8 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Heart, ArrowLeft, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { signIn, signUp, useSession } from "@/lib/auth";
+import { signIn, signUp, useSession, authClient } from "@/lib/auth";
 import { api } from "@/lib/api";
+import { AudioRecorder } from "@/components/ui/AudioRecorder";
 
 type EmailStatus = "idle" | "checking" | "available" | "taken";
 
@@ -22,8 +23,12 @@ export default function AuthPage({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isCompanion, setIsCompanion] = useState(false);
+  const [voiceSample, setVoiceSample] = useState<Blob | null>(null);
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle");
+  const [showOtp, setShowOtp] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const { data: session, isPending: isSessionLoading } = useSession();
 
   const passwordRules = useMemo(() => [
@@ -104,6 +109,15 @@ export default function AuthPage({
           setIsLoading(false);
           return;
         }
+        if (isCompanion && !voiceSample) {
+          toast({
+            title: "Voice sample required",
+            description: "Please record a short voice sample for verification.",
+            variant: "destructive",
+          });
+          setIsLoading(false);
+          return;
+        }
         const { error } = await signUp.email({
           name,
           email,
@@ -121,19 +135,59 @@ export default function AuthPage({
           return;
         }
 
-        toast({
-          title: "Account created!",
-          description: isCompanion
-            ? "Entering Companion Studio..."
-            : "Redirecting to dashboard...",
+        if (isCompanion && voiceSample) {
+          try {
+            const formData = new FormData();
+            formData.append("voiceSample", voiceSample, "voice-sample.webm");
+
+            const res = await fetch("/api/companions/apply", {
+              method: "POST",
+              body: formData,
+            });
+
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data?.error?.message || "Voice sample upload failed");
+            }
+          } catch (err: any) {
+            toast({
+              title: "Verification failed",
+              description: err.message || "Could not upload voice sample. Please contact support.",
+              variant: "destructive",
+            });
+            // We still proceed since the account was created, but they might need to re-upload later
+          }
+        }
+
+        // Send OTP
+        const { error: otpError } = await authClient.emailOtp.sendVerificationOtp({
+          email,
+          type: "email-verification",
         });
 
-        // Redirect based on role
-        if (isCompanion) {
-          navigate({ to: "/companion" });
-        } else {
-          navigate({ to: "/dashboard" });
+        if (otpError) {
+          toast({
+            title: "Warning",
+            description: "Account created, but we couldn't send the verification code. Please log in to request a new one.",
+            variant: "destructive",
+          });
+          // Redirect based on role if OTP fails but account is created
+          if (isCompanion) {
+            navigate({ to: "/companion" });
+          } else {
+            navigate({ to: "/dashboard" });
+          }
+          return;
         }
+
+        toast({
+          title: "Account created!",
+          description: "Please check your email for the verification code.",
+        });
+
+        setShowOtp(true);
+        setIsLoading(false);
+        return;
       } else {
         const { data, error } = await signIn.email({
           email,
@@ -168,8 +222,49 @@ export default function AuthPage({
         description: "Please try again later.",
         variant: "destructive",
       });
-    } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsVerifyingOtp(true);
+
+    try {
+      const { error } = await authClient.emailOtp.verifyEmail({
+        email,
+        otp,
+      });
+
+      if (error) {
+        toast({
+          title: "Verification failed",
+          description: error.message || "Invalid or expired code.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      toast({
+        title: "Email verified!",
+        description: isCompanion
+          ? "Entering Companion Studio..."
+          : "Redirecting to dashboard...",
+      });
+
+      if (isCompanion) {
+        window.location.href = "/companion";
+      } else {
+        window.location.href = "/dashboard";
+      }
+    } catch (err) {
+      toast({
+        title: "Verification failed",
+        description: "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsVerifyingOtp(false);
     }
   };
 
@@ -208,17 +303,48 @@ export default function AuthPage({
             <BrutalCard className="p-8 md:p-10 shadow-[8px_8px_0px_0px_hsl(var(--border))]">
               <div className="text-center mb-8">
                 <h1 className="text-3xl font-display font-black mb-2">
-                  {mode === "login" ? "Welcome Back" : "Create Your Account"}
+                  {showOtp ? "Verify your email" : mode === "login" ? "Welcome Back" : "Create Your Account"}
                 </h1>
                 <p className="text-muted-foreground">
-                  {mode === "login"
+                  {showOtp 
+                    ? `We've sent a 6-digit code to ${email}.`
+                    : mode === "login"
                     ? "Enter your credentials to access your account."
                     : "Sign up to start connecting with real people."}
                 </p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-6">
-                {mode === "signup" && (
+              {showOtp ? (
+                <form onSubmit={handleVerifyOtp} className="space-y-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="otp" className="font-bold">
+                      Verification Code
+                    </Label>
+                    <Input
+                      id="otp"
+                      placeholder="123456"
+                      required
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value)}
+                      className="border-2 border-border h-12 text-center text-2xl tracking-widest shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
+                      maxLength={6}
+                    />
+                  </div>
+                  <BrutalButton
+                    type="submit"
+                    disabled={isVerifyingOtp}
+                    className="w-full h-14 text-lg bg-black text-white dark:bg-white dark:text-black hover:bg-gray-900 dark:hover:bg-white/90 border-transparent shadow-[4px_4px_0px_0px_rgba(255,0,128,1)] hover:shadow-[2px_2px_0px_0px_rgba(255,0,128,1)]"
+                  >
+                    {isVerifyingOtp ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      "Verify & Continue"
+                    )}
+                  </BrutalButton>
+                </form>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  {mode === "signup" && (
                   <div className="space-y-2">
                     <Label htmlFor="name" className="font-bold">
                       Full Name
@@ -323,24 +449,6 @@ export default function AuthPage({
                   )}
                 </div>
 
-                {mode === "signup" && (
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      id="companion-check"
-                      checked={isCompanion}
-                      onChange={(e) => setIsCompanion(e.target.checked)}
-                      className="w-5 h-5 border-2 border-border rounded focus:ring-primary"
-                    />
-                    <Label
-                      htmlFor="companion-check"
-                      className="font-bold cursor-pointer select-none"
-                    >
-                      Join as a Companion
-                    </Label>
-                  </div>
-                )}
-
                 <BrutalButton
                   type="submit"
                   disabled={isLoading}
@@ -354,35 +462,60 @@ export default function AuthPage({
                     "Sign Up"
                   )}
                 </BrutalButton>
-              </form>
 
-              <div className="mt-8 text-center text-sm font-medium">
-                {mode === "login" ? (
-                  <p>
-                    Don't have an account?{" "}
-                    <Link
-                      to="/signup"
-                      className="text-primary font-bold hover:underline"
-                    >
-                      Sign up
-                    </Link>
-                  </p>
-                ) : (
-                  <p>
-                    Already have an account?{" "}
-                    <Link
-                      to="/login"
-                      className="text-primary font-bold hover:underline"
-                    >
-                      Log in
-                    </Link>
-                  </p>
+                {mode === "signup" && (
+                  <div className="space-y-4 pt-2">
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        id="companion-check"
+                        checked={isCompanion}
+                        onChange={(e) => setIsCompanion(e.target.checked)}
+                        className="w-5 h-5 border-2 border-border rounded focus:ring-primary"
+                      />
+                      <Label
+                        htmlFor="companion-check"
+                        className="font-bold cursor-pointer select-none"
+                      >
+                        Join as a Companion
+                      </Label>
+                    </div>
+
+                    {isCompanion && (
+                      <AudioRecorder onRecordingComplete={(blob) => setVoiceSample(blob)} />
+                    )}
+                  </div>
                 )}
-              </div>
+                </form>
+              )}
+
+              {!showOtp && (
+                <div className="mt-8 text-center text-sm font-medium">
+                  {mode === "login" ? (
+                    <p>
+                      Don't have an account?{" "}
+                      <Link
+                        to="/signup"
+                        className="text-primary font-bold hover:underline"
+                      >
+                        Sign up
+                      </Link>
+                    </p>
+                  ) : (
+                    <p>
+                      Already have an account?{" "}
+                      <Link
+                        to="/login"
+                        className="text-primary font-bold hover:underline"
+                      >
+                        Log in
+                      </Link>
+                    </p>
+                  )}
+                </div>
+              )}
             </BrutalCard>
           </div>
         </main>
       </div>
-    </div>
-  );
 }

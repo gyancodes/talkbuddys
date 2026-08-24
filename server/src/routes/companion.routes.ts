@@ -1,21 +1,85 @@
-import { Router } from "express";
+import { Router, Request, Response } from "express";
 import { eq, and, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import multer from "multer";
 import { db } from "../lib/db.js";
-import { profile, user } from "../db/schema.js";
+import { profile, user, verificationDocument } from "../db/schema.js";
 import {
   DEFAULT_VIDEO_CALL_RATE,
   DEFAULT_VOICE_CALL_RATE,
 } from "../constants/callRates.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { validateRequest } from "../middleware/validate.js";
+import { authMiddleware } from "../middleware/authMiddleware.js";
 import { NotFoundError } from "../errors/AppError.js";
+import { UploadService } from "../services/UploadService.js";
+import { logger } from "../lib/logger.js";
+import { AuthenticatedRequest } from "../types/express.js";
 import {
   companionIdParamSchema,
   companionListQuerySchema,
 } from "../validators/companion.validators.js";
 
 const router = Router();
+
+const voiceSampleUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 }, // 10MB limit
+  fileFilter: (_req, file, cb) => {
+    if (!file.mimetype.startsWith("audio/")) {
+      cb(new Error("Only audio uploads are allowed."));
+      return;
+    }
+    cb(null, true);
+  },
+});
+
+// POST /api/companions/apply
+// Endpoint for companions to submit their voice sample for verification
+router.post(
+  "/apply",
+  authMiddleware,
+  (req, res, next) => {
+    voiceSampleUpload.single("voiceSample")(req, res, (err) => {
+      if (!err) return next();
+      const message = err instanceof Error ? err.message : "Upload failed";
+      res.status(400).json({ success: false, error: { message } });
+    });
+  },
+  asyncHandler(async (req: Request, res: Response) => {
+    const { user: authUser } = req as unknown as AuthenticatedRequest;
+    const file = (req as Request & { file?: Express.Multer.File }).file;
+
+    if (!file) {
+      res.status(400).json({
+        success: false,
+        error: { message: "No voice sample provided." },
+      });
+      return;
+    }
+
+    const uploaded = await UploadService.uploadVoiceSample(authUser.id, file);
+
+    // Create a verification document
+    await db.insert(verificationDocument).values({
+      userId: authUser.id,
+      documentType: "voice_sample",
+      documentUrl: uploaded.url,
+      status: "pending",
+    });
+
+    // Ensure profile is marked as pending
+    await db
+      .update(profile)
+      .set({ verificationStatus: "pending" })
+      .where(eq(profile.userId, authUser.id));
+
+    res.json({
+      success: true,
+      data: { url: uploaded.url, status: "pending" },
+    });
+  })
+);
 
 // GET /api/companions
 // Public endpoint to search/filter companions
