@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export interface SimpleProfileForm {
@@ -133,6 +134,7 @@ export function SimpleProfileEditor({
   showInterests = true,
 }: SimpleProfileEditorProps) {
   const [uploadError, setUploadError] = useState("");
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   const updateField = <K extends keyof SimpleProfileForm>(
     key: K,
@@ -162,22 +164,32 @@ export function SimpleProfileEditor({
     );
   };
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
 
     if (file.size > MAX_FILE_SIZE) {
       setUploadError("Please upload an image smaller than 2MB.");
       return;
     }
+    if (!file.type.startsWith("image/")) {
+      setUploadError("Only image files are allowed.");
+      return;
+    }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setUploadError("");
-      updateField("avatar", typeof reader.result === "string" ? reader.result : "");
-    };
-    reader.readAsDataURL(file);
-    event.target.value = "";
+    setUploadError("");
+    setIsUploadingAvatar(true);
+    try {
+      const { url } = await api.user.uploadAvatar(file);
+      updateField("avatar", url);
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : "Failed to upload image.",
+      );
+    } finally {
+      setIsUploadingAvatar(false);
+    }
   };
 
   return (
@@ -208,13 +220,17 @@ export function SimpleProfileEditor({
               </h3>
               <p className="text-sm text-muted-foreground">{form.email}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <label className="cursor-pointer rounded-lg border border-border bg-background px-3.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted">
-                  Upload image
+                <label className={cn(
+                  "cursor-pointer rounded-lg border border-border bg-background px-3.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted",
+                  isUploadingAvatar && "pointer-events-none opacity-60",
+                )}>
+                  {isUploadingAvatar ? "Uploading..." : "Upload image"}
                   <input
                     type="file"
                     accept="image/*"
                     className="sr-only"
                     onChange={handleFileChange}
+                    disabled={isUploadingAvatar}
                   />
                 </label>
                 <Button
@@ -226,6 +242,7 @@ export function SimpleProfileEditor({
                     setUploadError("");
                     updateField("avatar", "");
                   }}
+                  disabled={isUploadingAvatar}
                 >
                   Remove
                 </Button>

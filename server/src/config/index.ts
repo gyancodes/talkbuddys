@@ -198,10 +198,27 @@ export const config = {
     firebase: {
       serviceAccountPath: optionalEnv("FIREBASE_SERVICE_ACCOUNT_PATH", ""),
       projectId: optionalEnv("FIREBASE_PROJECT_ID", ""),
-      privateKey: optionalEnv("FIREBASE_PRIVATE_KEY", ""),
       clientEmail: optionalEnv("FIREBASE_CLIENT_EMAIL", ""),
+      privateKey: optionalEnv("FIREBASE_PRIVATE_KEY", ""),
+      /** Storage bucket for user-uploaded files (e.g. avatars). */
+      storageBucket: optionalEnv("FIREBASE_STORAGE_BUCKET", ""),
     },
 
+  },
+
+  /** Cloudflare R2 — free tier: 10 GB storage/mo, zero egress. */
+  r2: {
+    accountId: optionalEnv("R2_ACCOUNT_ID", ""),
+    accessKeyId: optionalEnv("R2_ACCESS_KEY_ID", ""),
+    secretAccessKey: optionalEnv("R2_SECRET_ACCESS_KEY", ""),
+    bucket: optionalEnv("R2_BUCKET", ""),
+    /**
+     * Public base URL where uploaded files are served from.
+     * For a custom domain: https://cdn.yourdomain.com
+     * For the r2.dev public bucket URL: https://pub-<hash>.r2.dev
+     * (Enable "Public Access" on the bucket in the Cloudflare dashboard.)
+     */
+    publicUrl: optionalEnv("R2_PUBLIC_URL", "").replace(/\/+$/, ""),
   },
 };
 

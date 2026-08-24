@@ -1,7 +1,9 @@
 import { Router, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
+import multer from "multer";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { UserService } from "../services/UserService.js";
+import { UploadService } from "../services/UploadService.js";
 import { PresenceService } from "../services/PresenceService.js";
 import { AgoraTokenService } from "../services/AgoraTokenService.js";
 import { logger } from "../lib/logger.js";
@@ -16,6 +18,21 @@ import {
 } from "../validators/user.validators.js";
 
 const router = Router();
+
+// In-memory multer for avatar uploads. Files are streamed straight to
+// Firebase Storage from `req.file.buffer`, so we cap at 2 MB and only
+// accept image/* types.
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (!file.mimetype.startsWith("image/")) {
+      cb(new Error("Only image uploads are allowed."));
+      return;
+    }
+    cb(null, true);
+  },
+});
 
 // Tight per-IP limit for the public email-availability check to reduce
 // abuse (email enumeration) while still supporting live signup validation.
@@ -119,6 +136,58 @@ router.put(
         error: {
           code: statusCode === 400 ? "EMAIL_TAKEN" : "INTERNAL_ERROR",
           message: errorMessage,
+        },
+      });
+    }
+  },
+);
+
+// ─── UPLOAD PROFILE AVATAR ─────────────────────────────────────
+// Accepts a single image (≤2MB), uploads to Firebase Storage, and
+// stores the resulting public URL on the user's profile row.
+router.post(
+  "/me/avatar",
+  authMiddleware,
+  (req: Request, res: Response, next) => {
+    avatarUpload.single("avatar")(req, res, (err) => {
+      if (!err) return next();
+      const message = err instanceof Error ? err.message : "Upload failed";
+      const code = /file too large/i.test(message) ? "FILE_TOO_LARGE" : "UPLOAD_REJECTED";
+      res.status(400).json({
+        success: false,
+        error: { code, message },
+      });
+    });
+  },
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      const file = (req as Request & { file?: Express.Multer.File }).file;
+
+      if (!file) {
+        res.status(400).json({
+          success: false,
+          error: { code: "NO_FILE", message: "No image file was provided." },
+        });
+        return;
+      }
+
+      const uploaded = await UploadService.uploadAvatar(user.id, file);
+      const updatedProfile = await UserService.updateProfile(user.id, {
+        avatar: uploaded.url,
+      });
+
+      res.json({
+        success: true,
+        data: { url: uploaded.url, profile: updatedProfile },
+      });
+    } catch (error) {
+      logger.error({ error }, "Avatar upload error");
+      res.status(500).json({
+        success: false,
+        error: {
+          code: "UPLOAD_FAILED",
+          message: "Failed to upload avatar.",
         },
       });
     }

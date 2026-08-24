@@ -547,6 +547,20 @@ export const api = {
       }
       return unwrapApiData(await res.json());
     },
+    uploadAvatar: async (file: File): Promise<{ url: string; profile: UserProfile }> => {
+      const formData = new FormData();
+      formData.append("avatar", file);
+      const res = await fetch(`${API_BASE}/api/users/me/avatar`, {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(apiErrorMessage(data, "Failed to upload avatar"));
+      }
+      return unwrapApiData(await res.json());
+    },
     updateStatus: async (isOnline: boolean) => {
       const res = await fetch(`${API_BASE}/api/users/me/status`, {
         method: "PUT",
