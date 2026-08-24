@@ -6,6 +6,7 @@ import { UserService } from "../services/UserService.js";
 import { UploadService } from "../services/UploadService.js";
 import { PresenceService } from "../services/PresenceService.js";
 import { AgoraTokenService } from "../services/AgoraTokenService.js";
+import { EmailService } from "../services/EmailService.js";
 import { logger } from "../lib/logger.js";
 import { AuthenticatedRequest } from "../types/express.js";
 import { config } from "../config/index.js";
@@ -110,6 +111,43 @@ router.get("/me", authMiddleware, async (req: Request, res: Response) => {
     });
   }
 });
+
+// ─── SEND WELCOME EMAIL ──────────────────────────────────────────
+router.post(
+  "/me/welcome",
+  authMiddleware,
+  async (req: Request, res: Response) => {
+    try {
+      const { user } = req as unknown as AuthenticatedRequest;
+      // Get the latest user role since req.user might be cached or missing it
+      const dbUser = await UserService.getUserById(user.id);
+      
+      // Determine role from DB, default to user
+      const role = (dbUser as any)?.role || "user";
+
+      // Fire off email in the background based on role
+      if (role === "companion") {
+        EmailService.sendCompanionUnderVerificationEmail({
+          to: user.email,
+          user: { id: user.id, name: user.name },
+        }).catch(err => logger.error({ err }, "Failed to send companion verification email"));
+      } else {
+        EmailService.sendUserWelcomeEmail({
+          to: user.email,
+          user: { id: user.id, name: user.name },
+        }).catch(err => logger.error({ err }, "Failed to send user welcome email"));
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      logger.error({ error }, "Send welcome email error");
+      res.status(500).json({
+        success: false,
+        error: { code: "INTERNAL_ERROR", message: "Failed to send welcome email" },
+      });
+    }
+  }
+);
 
 // ─── UPDATE USER PROFILE ───────────────────────────────────────
 router.put(

@@ -327,4 +327,106 @@ export class EmailService {
       text,
     });
   }
+
+  /** Sends a welcome email to a standard user */
+  static async sendUserWelcomeEmail(input: {
+    to: string;
+    user?: { name?: string | null; id: string };
+  }): Promise<boolean> {
+    const { to, user } = input;
+    const firstName = user?.name?.split(" ")[0] || "there";
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#fafafa;color:#18181b;">
+  <div style="max-width:520px;margin:0 auto;padding:32px 16px;">
+    <div style="background:#ffffff;border:2px solid #e4e4e7;border-radius:12px;padding:32px;text-align:center;">
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:24px;">
+        <img src="https://talkbuddys.com/talkbuddys.svg" alt="TalkBuddys" width="32" height="32" style="display:block;border-radius:6px;" />
+        <span style="font-weight:900;font-size:20px;letter-spacing:-0.02em;">TalkBuddys</span>
+      </div>
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:800;">Account Verified!</h1>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">Hi ${firstName},</p>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">
+        Welcome to TalkBuddys! Your account is fully verified. You can now start browsing and calling amazing companions.
+      </p>
+      <a href="https://talkbuddys.com/dashboard" style="display:inline-block;background:#000000;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 28px;border-radius:8px;margin-bottom:24px;">
+        Go to Dashboard
+      </a>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const text = [
+      "TalkBuddys Account Verified!",
+      "",
+      `Hi ${firstName},`,
+      "",
+      "Welcome to TalkBuddys! Your account is fully verified. You can now start browsing and calling amazing companions.",
+      "",
+      "Go to Dashboard: https://talkbuddys.com/dashboard",
+    ].join("\n");
+
+    return EmailService.send({
+      to,
+      subject: "Welcome to TalkBuddys!",
+      html,
+      text,
+      idempotencyKey: `welcome-user/${user?.id}`,
+    });
+  }
+
+  /** Sends a notification to a companion that their account is under verification */
+  static async sendCompanionUnderVerificationEmail(input: {
+    to: string;
+    user?: { name?: string | null; id: string };
+  }): Promise<boolean> {
+    const { to, user } = input;
+    const firstName = user?.name?.split(" ")[0] || "there";
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#fafafa;color:#18181b;">
+  <div style="max-width:520px;margin:0 auto;padding:32px 16px;">
+    <div style="background:#ffffff;border:2px solid #e4e4e7;border-radius:12px;padding:32px;text-align:center;">
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:24px;">
+        <img src="https://talkbuddys.com/talkbuddys.svg" alt="TalkBuddys" width="32" height="32" style="display:block;border-radius:6px;" />
+        <span style="font-weight:900;font-size:20px;letter-spacing:-0.02em;">TalkBuddys</span>
+      </div>
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:800;">Account Under Verification</h1>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">Hi ${firstName},</p>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">
+        Thank you for applying to be a companion! Your email is verified, and your application is now under review by our admin team.
+      </p>
+      <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">
+        This process usually takes 24-48 hours. We'll send you another email as soon as you're approved.
+      </p>
+      <a href="https://talkbuddys.com/companion" style="display:inline-block;background:#000000;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 28px;border-radius:8px;margin-bottom:24px;">
+        View Status
+      </a>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const text = [
+      "TalkBuddys Account Under Verification",
+      "",
+      `Hi ${firstName},`,
+      "",
+      "Thank you for applying to be a companion! Your email is verified, and your application is now under review.",
+      "This process usually takes 24-48 hours. We'll send you another email as soon as you're approved.",
+      "",
+      "View Status: https://talkbuddys.com/companion",
+    ].join("\n");
+
+    return EmailService.send({
+      to,
+      subject: "Your TalkBuddys Application is Under Review",
+      html,
+      text,
+      idempotencyKey: `verification-pending/${user?.id}`,
+    });
+  }
 }

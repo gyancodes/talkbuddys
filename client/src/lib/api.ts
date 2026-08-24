@@ -562,6 +562,14 @@ export const api = {
       }
       return unwrapApiData(await res.json());
     },
+    sendWelcomeEmail: async () => {
+      const res = await fetch(`${API_BASE}/api/users/me/welcome`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to send welcome email");
+      return unwrapApiData(await res.json());
+    },
     updateStatus: async (isOnline: boolean) => {
       const res = await fetch(`${API_BASE}/api/users/me/status`, {
         method: "PUT",

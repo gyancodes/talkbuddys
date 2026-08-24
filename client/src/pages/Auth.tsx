@@ -245,6 +245,15 @@ export default function AuthPage({
         return;
       }
 
+      // Log the user in
+      await signIn.email({
+        email,
+        password,
+      });
+
+      // Trigger the welcome email
+      api.user.sendWelcomeEmail().catch(console.error);
+
       toast({
         title: "Email verified!",
         description: isCompanion

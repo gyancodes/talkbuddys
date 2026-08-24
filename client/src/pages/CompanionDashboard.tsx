@@ -59,7 +59,6 @@ import {
   SimpleProfileEditor,
   type SimpleProfileForm,
 } from "@/components/profile/SimpleProfileEditor";
-import { AvatarRequiredModal } from "@/components/profile/AvatarRequiredModal";
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -751,15 +750,6 @@ export default function CompanionDashboard() {
             </>
           )}
         </div>
-
-        <AvatarRequiredModal
-          open={!profile.avatar}
-          name={profile.name}
-          email={profile.email}
-          onUploaded={(url) =>
-            setProfile((current) => ({ ...current, avatar: url }))
-          }
-        />
 
         {/* Mobile Bottom Navigation */}
         {isMobile && (

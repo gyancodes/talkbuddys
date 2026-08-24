@@ -39,7 +39,6 @@ import {
 import type { Companion } from "@/components/call";
 import { TransactionHistory } from "@/components/TransactionHistory";
 import { ReviewWidget } from "@/components/review/ReviewWidget";
-import { AvatarRequiredModal } from "@/components/profile/AvatarRequiredModal";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -950,15 +949,6 @@ export default function Dashboard() {
             />
           )}
         </div>
-
-        <AvatarRequiredModal
-          open={!profileForm.avatar}
-          name={profileForm.name}
-          email={profileForm.email}
-          onUploaded={(url) =>
-            setProfileForm((current) => ({ ...current, avatar: url }))
-          }
-        />
 
         {/* Mobile Bottom Navigation */}
         {isMobile && (
