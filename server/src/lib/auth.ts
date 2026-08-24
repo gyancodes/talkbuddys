@@ -50,7 +50,8 @@ export const auth = betterAuth({
   // ─── Email + Password auth ─────────────────────────────────
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 10,
+    // minPasswordLength: 10,
+    minPasswordLength: 1, // Let users keep any password for now
     maxPasswordLength: 128,
     // Prevent timing attacks on email enumeration
     autoSignIn: false,
