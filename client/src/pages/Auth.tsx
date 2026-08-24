@@ -3,7 +3,7 @@ import { useNavigate, Link } from "@tanstack/react-router";
 import { BrutalCard, BrutalButton } from "@/components/ui/brutal-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, Loader2, CheckCircle2, XCircle, User, Headphones } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { signIn, signUp, useSession, authClient } from "@/lib/auth";
 import { api } from "@/lib/api";
@@ -101,15 +101,15 @@ export default function AuthPage({
           setIsLoading(false);
           return;
         }
-        if (!allRulesMet) {
-          toast({
-            title: "Weak password",
-            description: "Please meet all password requirements before signing up.",
-            variant: "destructive",
-          });
-          setIsLoading(false);
-          return;
-        }
+        // if (!allRulesMet) {
+        //   toast({
+        //     title: "Weak password",
+        //     description: "Please meet all password requirements before signing up.",
+        //     variant: "destructive",
+        //   });
+        //   setIsLoading(false);
+        //   return;
+        // }
         const { error } = await signUp.email({
           name,
           email,
@@ -411,13 +411,13 @@ export default function AuthPage({
                     type="password"
                     placeholder="••••••••"
                     required
-                    minLength={8}
+                    // minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     onFocus={() => setPasswordTouched(true)}
                     className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
                   />
-                  {mode === "signup" && passwordTouched && (
+                  {/* mode === "signup" && passwordTouched && (
                     <div className="mt-3 space-y-1.5">
                       {passwordRules.map((rule) => {
                         const met = rule.test(password);
@@ -435,7 +435,7 @@ export default function AuthPage({
                         );
                       })}
                     </div>
-                  )}
+                  ) */}
                 </div>
 
                 <BrutalButton
@@ -453,25 +453,45 @@ export default function AuthPage({
                 </BrutalButton>
 
                 {mode === "signup" && (
-                  <div className="space-y-4 pt-2">
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="checkbox"
-                        id="companion-check"
-                        checked={isCompanion}
-                        onChange={(e) => setIsCompanion(e.target.checked)}
-                        className="w-5 h-5 border-2 border-border rounded focus:ring-primary"
-                      />
-                      <Label
-                        htmlFor="companion-check"
-                        className="font-bold cursor-pointer select-none"
+                  <div className="space-y-3 pt-4">
+                    <Label className="font-bold text-base">I want to join as a:</Label>
+                    <div className="grid grid-cols-2 gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setIsCompanion(false)}
+                        className={`flex flex-col items-center justify-center p-4 border-2 rounded-xl transition-all ${
+                          !isCompanion 
+                            ? "border-primary bg-primary/10 shadow-[4px_4px_0px_0px_hsl(var(--primary))] scale-[1.02]" 
+                            : "border-border bg-card hover:bg-accent hover:border-primary/50"
+                        }`}
                       >
-                        Join as a Companion
-                      </Label>
+                        <div className={`p-3 rounded-full mb-2 ${!isCompanion ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                          <User className="w-6 h-6" />
+                        </div>
+                        <span className="font-bold text-base">User</span>
+                        <span className="text-[10px] text-muted-foreground mt-1 text-center leading-tight">Find someone<br/>to talk to</span>
+                      </button>
+                      
+                      <button
+                        type="button"
+                        onClick={() => setIsCompanion(true)}
+                        className={`flex flex-col items-center justify-center p-4 border-2 rounded-xl transition-all ${
+                          isCompanion 
+                            ? "border-primary bg-primary/10 shadow-[4px_4px_0px_0px_hsl(var(--primary))] scale-[1.02]" 
+                            : "border-border bg-card hover:bg-accent hover:border-primary/50"
+                        }`}
+                      >
+                        <div className={`p-3 rounded-full mb-2 ${isCompanion ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                          <Headphones className="w-6 h-6" />
+                        </div>
+                        <span className="font-bold text-base">Companion</span>
+                        <span className="text-[10px] text-muted-foreground mt-1 text-center leading-tight">Listen and<br/>get paid</span>
+                      </button>
                     </div>
 
                     {isCompanion && (
-                      <div className="text-xs text-muted-foreground bg-muted/50 border border-border/50 rounded-md p-3">
+                      <div className="text-xs text-muted-foreground bg-muted/50 border border-border/50 rounded-md p-3 mt-4 animate-in fade-in slide-in-from-top-2">
+                        <span className="font-semibold block mb-1 text-foreground">Companion Onboarding:</span>
                         After verifying your email you'll be asked to record a
                         short voice introduction, which our admin team will
                         review before you can take calls.
