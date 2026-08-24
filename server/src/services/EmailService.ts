@@ -293,10 +293,10 @@ export class EmailService {
         <img src="https://talkbuddys.com/talkbuddys.svg" alt="TalkBuddys" width="32" height="32" style="display:block;border-radius:6px;" />
         <span style="font-weight:900;font-size:20px;letter-spacing:-0.02em;">TalkBuddys</span>
       </div>
-      <h1 style="margin:0 0 12px;font-size:22px;font-weight:800;">Application Approved!</h1>
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:800;">Your Companion Profile Is Verified!</h1>
       <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">Hi ${firstName},</p>
       <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">
-        Great news! Your companion application has been reviewed and approved by our team.
+        Great news! Your companion profile has been reviewed and fully verified by our admin team.
       </p>
       <p style="margin:0 0 24px;color:#52525b;line-height:1.6;">
         You can now log in to the Companion Studio, toggle your status to online, and start receiving calls from users.
@@ -310,11 +310,11 @@ export class EmailService {
 </html>`;
 
     const text = [
-      "TalkBuddys Application Approved!",
+      "Your TalkBuddys Companion Profile Is Verified!",
       "",
       `Hi ${firstName},`,
       "",
-      "Great news! Your companion application has been reviewed and approved.",
+      "Great news! Your companion profile has been reviewed and fully verified by our admin team.",
       "You can now log in to the Companion Studio and start receiving calls.",
       "",
       "Go to Dashboard: https://talkbuddys.com/companion",
@@ -322,7 +322,7 @@ export class EmailService {
 
     return EmailService.send({
       to,
-      subject: "Your TalkBuddys account is verified — welcome aboard!",
+      subject: "Your companion profile on TalkBuddys is verified",
       html,
       text,
     });

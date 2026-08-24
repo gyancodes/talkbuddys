@@ -1444,6 +1444,7 @@ function PendingVerificationCard({ onRefresh }: { onRefresh: () => Promise<void>
   const [checking, setChecking] = useState(false);
   const [voiceSample, setVoiceSample] = useState<Blob | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [hasSubmittedOnce, setHasSubmittedOnce] = useState(false);
   const { toast } = useToast();
 
   const handleCheck = async () => {
@@ -1459,35 +1460,28 @@ function PendingVerificationCard({ onRefresh }: { onRefresh: () => Promise<void>
     if (!voiceSample) {
       toast({
         title: "Voice sample required",
-        description: "Please record a short voice sample before submitting.",
+        description:
+          "Please record a short introduction before submitting for review.",
         variant: "destructive",
       });
       return;
     }
     setIsUploading(true);
     try {
-      const formData = new FormData();
-      formData.append("voiceSample", voiceSample, "voice-sample.webm");
-      const res = await fetch("/api/companions/apply", {
-        method: "POST",
-        body: formData,
-        credentials: "include",
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error?.message || "Upload failed");
-      }
+      await api.companions.apply(voiceSample);
       toast({
         title: "Application submitted!",
         description:
-          "Your voice sample has been sent for review. You'll receive an email once approved.",
+          "Your voice introduction has been sent to our admin team. " +
+          "You'll receive an email as soon as your profile is approved.",
       });
       setVoiceSample(null);
+      setHasSubmittedOnce(true);
       await onRefresh();
     } catch (err: any) {
       toast({
         title: "Upload failed",
-        description: err.message || "Please try again.",
+        description: err.message || "Please try again in a moment.",
         variant: "destructive",
       });
     } finally {
@@ -1496,44 +1490,68 @@ function PendingVerificationCard({ onRefresh }: { onRefresh: () => Promise<void>
   };
 
   return (
-    <div className="flex flex-col items-center justify-center py-12 md:py-16 text-center max-w-xl mx-auto">
+    <div className="flex flex-col items-center justify-center py-10 md:py-14 text-center max-w-2xl mx-auto">
       <div className="relative mb-6">
         <div className="absolute inset-0 bg-amber-400/20 blur-2xl rounded-full" />
         <div className="relative w-20 h-20 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center">
           <Clock className="w-10 h-10 text-amber-600 dark:text-amber-500" />
         </div>
       </div>
-      <h2 className="text-2xl font-bold font-display mb-2">
-        Account Verification Under Process
+      <h2 className="text-2xl md:text-3xl font-bold font-display mb-2">
+        Introduce Yourself to Get Verified
       </h2>
-      <p className="text-muted-foreground max-w-md mb-6">
-        Your voice sample and profile are currently being reviewed by our admin
-        team. This usually takes 24-48 hours. You'll receive an email and gain
-        full dashboard access as soon as your account is approved.
+      <p className="text-muted-foreground max-w-lg mb-8">
+        Record a short 10–20 second voice intro telling us a bit about yourself,
+        your personality, and what callers can expect when they connect with you.
+        Our admin team will review it — once approved, your companion profile is
+        fully live and you can start receiving calls.
       </p>
 
-      <div className="w-full max-w-md mb-6">
-        <div className="text-xs text-muted-foreground bg-muted/50 border border-border/50 rounded-md p-3 mb-3 text-left">
-          Haven't submitted your voice sample yet, or want to re-record? Record
-          and upload a new sample below.
-        </div>
-        <div className="border-2 border-border rounded-lg p-4 bg-background shadow-[4px_4px_0px_0px_hsl(var(--border))]">
+      <div className="w-full max-w-xl mb-8">
+        <div className="border-2 border-border rounded-xl p-5 md:p-6 bg-background shadow-[6px_6px_0px_0px_hsl(var(--border))]">
+          <div className="flex items-start gap-3 mb-4 text-left">
+            <div className="w-9 h-9 shrink-0 bg-primary/10 rounded-lg flex items-center justify-center text-primary font-black">
+              1
+            </div>
+            <div className="text-left">
+              <div className="font-bold mb-0.5">Record your intro</div>
+              <div className="text-sm text-muted-foreground">
+                A warm, friendly sample — keep it natural and under 30 seconds.
+              </div>
+            </div>
+          </div>
           <AudioRecorder onRecordingComplete={(blob) => setVoiceSample(blob)} />
           <Button
             onClick={handleUpload}
             disabled={isUploading || !voiceSample}
-            className="w-full mt-4"
+            className="w-full mt-5 h-12 text-base"
           >
             {isUploading ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading…
               </>
             ) : (
-              "Submit Voice Sample"
+              "Submit for Admin Review"
             )}
           </Button>
         </div>
       </div>
+
+      {hasSubmittedOnce && (
+        <div className="w-full max-w-xl mb-6 p-4 rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-800 text-left">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div className="text-sm text-emerald-800 dark:text-emerald-200">
+              <div className="font-bold mb-0.5">Application received</div>
+              <div>
+                Your voice sample is now in our review queue. Reviews typically
+                complete within 24–48 hours. Hit <b>Check Status</b> below to
+                refresh.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col sm:flex-row gap-3">
         <Button

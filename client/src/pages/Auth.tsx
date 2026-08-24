@@ -3,11 +3,10 @@ import { useNavigate, Link } from "@tanstack/react-router";
 import { BrutalCard, BrutalButton } from "@/components/ui/brutal-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Heart, ArrowLeft, Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { signIn, signUp, useSession, authClient } from "@/lib/auth";
 import { api } from "@/lib/api";
-import { AudioRecorder } from "@/components/ui/AudioRecorder";
 
 type EmailStatus = "idle" | "checking" | "available" | "taken";
 
@@ -23,13 +22,11 @@ export default function AuthPage({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isCompanion, setIsCompanion] = useState(false);
-  const [voiceSample, setVoiceSample] = useState<Blob | null>(null);
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle");
   const [showOtp, setShowOtp] = useState(false);
   const [otp, setOtp] = useState("");
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  const [isUploadingVoice, setIsUploadingVoice] = useState(false);
   const { data: session, isPending: isSessionLoading } = useSession();
 
   const passwordRules = useMemo(() => [
@@ -113,15 +110,6 @@ export default function AuthPage({
           setIsLoading(false);
           return;
         }
-        if (isCompanion && !voiceSample) {
-          toast({
-            title: "Voice sample required",
-            description: "Please record a short voice sample to apply as a companion.",
-            variant: "destructive",
-          });
-          setIsLoading(false);
-          return;
-        }
         const { error } = await signUp.email({
           name,
           email,
@@ -140,9 +128,9 @@ export default function AuthPage({
           return;
         }
 
-        // Send OTP for BOTH user and companion — the OTP verifies the
-        // email, and (for companions) it's also the gate that produces
-        // an authenticated session, which the voice sample upload needs.
+        // Send OTP for BOTH user and companion — verifies email ownership
+        // and (for companions) is what creates the session. The voice
+        // sample is recorded LATER on the companion dashboard, not here.
         const { error: otpError } = await authClient.emailOtp.sendVerificationOtp({
           email,
           type: "email-verification",
@@ -229,67 +217,24 @@ export default function AuthPage({
         return;
       }
 
-      // Log the user in — this creates the authenticated session
-      // that the /api/companions/apply endpoint needs.
+      // Log the user in — creates the authenticated session.
       await signIn.email({
         email,
         password,
       });
 
-      if (isCompanion && voiceSample) {
-        // Upload the voice sample that was recorded during signup.
-        // Now that we have a session (from signIn.email above),
-        // the authMiddleware on the apply endpoint will accept it.
-        setIsUploadingVoice(true);
-        try {
-          const formData = new FormData();
-          formData.append("voiceSample", voiceSample, "voice-sample.webm");
-
-          const res = await fetch("/api/companions/apply", {
-            method: "POST",
-            body: formData,
-            credentials: "include",
-          });
-
-          if (!res.ok) {
-            const data = await res.json().catch(() => ({}));
-            throw new Error(data?.error?.message || "Voice sample upload failed");
-          }
-
-          toast({
-            title: "Application submitted!",
-            description:
-              "Your account is under review. You'll receive an email once our team approves your voice sample.",
-          });
-
-          window.location.href = "/companion";
-          return;
-        } catch (err: any) {
-          toast({
-            title: "Upload failed",
-            description:
-              err.message ||
-              "Could not upload voice sample. You can retry from the Companion Studio.",
-            variant: "destructive",
-          });
-          // Even if the upload fails, the email is verified and the
-          // session exists — send them to the companion dashboard so
-          // they can re-upload from there.
-          window.location.href = "/companion";
-          return;
-        } finally {
-          setIsUploadingVoice(false);
-        }
-      }
-
-      // Regular user flow (or companion who somehow got here without a sample)
+      // Regular users get a welcome email. Companions don't — they get
+      // an "under review" email later when they upload their voice
+      // sample from the companion dashboard.
       if (!isCompanion) {
         api.user.sendWelcomeEmail().catch(console.error);
       }
 
       toast({
         title: "Email verified!",
-        description: "Redirecting to dashboard...",
+        description: isCompanion
+          ? "Welcome! Next, introduce yourself with a short voice recording."
+          : "Redirecting to dashboard...",
       });
 
       if (isCompanion) {
@@ -526,12 +471,10 @@ export default function AuthPage({
                     </div>
 
                     {isCompanion && (
-                      <div className="space-y-3">
-                        <div className="text-xs text-muted-foreground bg-muted/50 border border-border/50 rounded-md p-3">
-                          Record a short 10–20 second voice sample. Our team will
-                          review it after you verify your email. This stays private.
-                        </div>
-                        <AudioRecorder onRecordingComplete={(blob) => setVoiceSample(blob)} />
+                      <div className="text-xs text-muted-foreground bg-muted/50 border border-border/50 rounded-md p-3">
+                        After verifying your email you'll be asked to record a
+                        short voice introduction, which our admin team will
+                        review before you can take calls.
                       </div>
                     )}
                   </div>
