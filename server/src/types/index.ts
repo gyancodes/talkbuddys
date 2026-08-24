@@ -21,6 +21,7 @@ export interface User {
   reviewCount?: number;
   verified?: boolean;
   verificationStatus?: "pending" | "approved" | "rejected";
+  hasVoiceSample?: boolean;
   balance?: number;
   earningsTotal?: number;
   earningsPending?: number;

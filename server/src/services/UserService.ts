@@ -1,6 +1,6 @@
 import { eq, and, sql } from "drizzle-orm";
 import { compatDb, db } from "../lib/db.js";
-import { user, profile, block } from "../db/schema.js";
+import { user, profile, block, verificationDocument } from "../db/schema.js";
 import { authUserCompat, profileCompat } from "../db/compatSchema.js";
 import { logger } from "../lib/logger.js";
 import { User, PresenceState } from "../types/index.js";
@@ -46,6 +46,19 @@ export class UserService {
 
     if (rows.length === 0) return null;
 
+    const voiceRows = await db
+      .select({ id: verificationDocument.id })
+      .from(verificationDocument)
+      .where(
+        and(
+          eq(verificationDocument.userId, userId),
+          eq(verificationDocument.documentType, "voice_sample"),
+        ),
+      )
+      .limit(1);
+
+    const hasVoiceSample = voiceRows.length > 0;
+
     const row = rows[0];
     return {
       id: row.id,
@@ -68,6 +81,7 @@ export class UserService {
       reviewCount: row.reviewCount ?? undefined,
       verified: row.verified ?? undefined,
       verificationStatus: row.verificationStatus ?? undefined,
+      hasVoiceSample,
       balance: row.balance ?? undefined,
       earningsTotal: row.earningsTotal ?? undefined,
       earningsPending: row.earningsPending ?? undefined,

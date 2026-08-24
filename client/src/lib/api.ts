@@ -157,7 +157,10 @@ export interface UserProfile {
   earningsTotal?: number;
   earningsPending?: number;
   isOnline?: boolean;
+  verified?: boolean;
+  balance?: number;
   verificationStatus?: "pending" | "approved" | "rejected" | null;
+  hasVoiceSample?: boolean;
 }
 
 // ─── API Client ─────────────────────────────────────────────────

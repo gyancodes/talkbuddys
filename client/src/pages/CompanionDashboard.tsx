@@ -100,6 +100,7 @@ interface CompanionProfile {
   earningsTotal: number;
   earningsPending: number;
   verificationStatus: string;
+  hasVoiceSample: boolean;
 }
 
 interface SessionHistory {
@@ -147,6 +148,7 @@ const createCompanionProfileForm = (
   earningsTotal: profile?.earningsTotal ?? 0,
   earningsPending: profile?.earningsPending ?? 0,
   verificationStatus: profile?.verificationStatus ?? "pending",
+  hasVoiceSample: profile?.hasVoiceSample ?? false,
 });
 
 // ─── Main Component ─────────────────────────────────────────────
@@ -700,6 +702,7 @@ export default function CompanionDashboard() {
         <div className={cn("max-w-5xl mx-auto px-4 md:px-8 py-6 md:py-10", isMobile && "pb-24")}>
           {profile.verificationStatus === "pending" ? (
             <PendingVerificationCard
+              hasVoiceSample={profile.hasVoiceSample}
               onRefresh={async () => {
                 try {
                   const profileRes = await api.user.getProfile();
@@ -1440,11 +1443,16 @@ function WithdrawDialog({ onChange = () => {}, earningsPending = 0, onSuccess }:
 
 // ─── Pending Verification Card ──────────────────────────────────
 
-function PendingVerificationCard({ onRefresh }: { onRefresh: () => Promise<void> }) {
+function PendingVerificationCard({
+  hasVoiceSample,
+  onRefresh,
+}: {
+  hasVoiceSample: boolean;
+  onRefresh: () => Promise<void>;
+}) {
   const [checking, setChecking] = useState(false);
   const [voiceSample, setVoiceSample] = useState<Blob | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [hasSubmittedOnce, setHasSubmittedOnce] = useState(false);
   const { toast } = useToast();
 
   const handleCheck = async () => {
@@ -1476,7 +1484,6 @@ function PendingVerificationCard({ onRefresh }: { onRefresh: () => Promise<void>
           "You'll receive an email as soon as your profile is approved.",
       });
       setVoiceSample(null);
-      setHasSubmittedOnce(true);
       await onRefresh();
     } catch (err: any) {
       toast({
@@ -1537,7 +1544,7 @@ function PendingVerificationCard({ onRefresh }: { onRefresh: () => Promise<void>
         </div>
       </div>
 
-      {hasSubmittedOnce && (
+      {hasVoiceSample && (
         <div className="w-full max-w-xl mb-6 p-4 rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-800 text-left">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -1546,7 +1553,8 @@ function PendingVerificationCard({ onRefresh }: { onRefresh: () => Promise<void>
               <div>
                 Your voice sample is now in our review queue. Reviews typically
                 complete within 24–48 hours. Hit <b>Check Status</b> below to
-                refresh.
+                refresh. If you'd like to submit a better recording, record
+                above and upload again.
               </div>
             </div>
           </div>
