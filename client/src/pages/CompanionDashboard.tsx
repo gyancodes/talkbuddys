@@ -99,6 +99,7 @@ interface CompanionProfile {
   tags: string[];
   earningsTotal: number;
   earningsPending: number;
+  verified: boolean;
   verificationStatus: string;
   hasVoiceSample: boolean;
 }
@@ -147,7 +148,11 @@ const createCompanionProfileForm = (
   tags: profile?.tags ?? [],
   earningsTotal: profile?.earningsTotal ?? 0,
   earningsPending: profile?.earningsPending ?? 0,
-  verificationStatus: profile?.verificationStatus ?? "pending",
+  verified: profile?.verified ?? profile?.verificationStatus === "approved",
+  verificationStatus:
+    profile?.verified || profile?.verificationStatus === "approved"
+      ? "approved"
+      : profile?.verificationStatus ?? "pending",
   hasVoiceSample: profile?.hasVoiceSample ?? false,
 });
 
@@ -708,7 +713,7 @@ export default function CompanionDashboard() {
 
         {/* Content */}
         <div className={cn("max-w-5xl mx-auto px-4 md:px-8 py-6 md:py-10", isMobile && "pb-24")}>
-          {profile.verificationStatus === "pending" ? (
+          {!profile.verified && profile.verificationStatus === "pending" ? (
             <PendingVerificationCard
               hasVoiceSample={profile.hasVoiceSample}
               onRefresh={async () => {
@@ -722,7 +727,10 @@ export default function CompanionDashboard() {
                         email: session.user.email,
                       }),
                     );
-                    if (profileRes.verificationStatus !== "pending") {
+                    if (
+                      profileRes.verified ||
+                      profileRes.verificationStatus !== "pending"
+                    ) {
                       toast({
                         title: "You're approved!",
                         description:
