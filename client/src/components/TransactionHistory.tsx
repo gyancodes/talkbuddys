@@ -172,7 +172,8 @@ export function TransactionHistory({
     try {
       const result = await api.wallet.getTransactions(filters);
       setData(result);
-    } catch (error) {
+    } catch {
+      // keep previously loaded transactions on refresh failure
     } finally {
       setLoading(false);
     }

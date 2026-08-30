@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Mic, Square, Play, Trash2, Loader2 } from "lucide-react";
+import { Mic, Square, Trash2 } from "lucide-react";
 import { Button } from "./button";
 
 interface AudioRecorderProps {
@@ -52,7 +52,7 @@ export function AudioRecorder({ onRecordingComplete }: AudioRecorderProps) {
       timerRef.current = setInterval(() => {
         setRecordingTime((prev) => prev + 1);
       }, 1000);
-    } catch (err) {
+    } catch {
       alert("Could not access microphone. Please allow microphone permissions.");
     }
   };

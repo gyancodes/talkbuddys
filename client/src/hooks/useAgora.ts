@@ -22,7 +22,6 @@ import type {
   ICameraVideoTrack,
   IMicrophoneAudioTrack,
   ConnectionState,
-  ConnectionDisconnectedReason,
 } from "agora-rtc-sdk-ng";
 
 // Set Agora log level (0=DEBUG, 1=INFO, 2=WARNING, 3=ERROR, 4=NONE)
@@ -140,7 +139,7 @@ export function useAgora() {
         });
 
         // Handle remote user unpublishing tracks
-        client.on("user-unpublished", (user, mediaType) => {
+        client.on("user-unpublished", () => {
           // Log removed for production
           setState((prev) => ({
             ...prev,
@@ -149,7 +148,7 @@ export function useAgora() {
         });
 
         // Handle remote user joining
-        client.on("user-joined", (user) => {
+        client.on("user-joined", () => {
           // Log removed for production
           setState((prev) => ({
             ...prev,
@@ -158,7 +157,7 @@ export function useAgora() {
         });
 
         // Handle remote user leaving
-        client.on("user-left", (user, reason) => {
+        client.on("user-left", (user) => {
           // Log removed for production
           setState((prev) => ({
             ...prev,
@@ -169,11 +168,7 @@ export function useAgora() {
         // Handle connection state changes for network interruption
         client.on(
           "connection-state-change",
-          (
-            curState: ConnectionState,
-            prevState: ConnectionState,
-            reason?: ConnectionDisconnectedReason,
-          ) => {
+          (curState: ConnectionState) => {
             setState((prev) => ({
               ...prev,
               connectionState: curState,
@@ -203,7 +198,7 @@ export function useAgora() {
                 await client.renewToken(data.data.token);
               }
             }
-          } catch (err) {
+          } catch {
             // Network drop timer will handle the disconnection if it occurs
           }
         });
@@ -299,7 +294,7 @@ export function useAgora() {
         isVideoMuted: false,
         error: null,
       });
-    } catch (error: any) {
+    } catch {
       // Error hidden for production
     }
   }, []);
@@ -366,7 +361,7 @@ export function useAgora() {
         isVideoMuted: false,
       }));
       return true;
-    } catch (error) {
+    } catch {
       return false;
     }
   }, []);
@@ -385,7 +380,7 @@ export function useAgora() {
       }
       await videoTrack.setEnabled(false);
       setState((prev) => ({ ...prev, isVideoMuted: true }));
-    } catch (error) {
+    } catch {
       // Error hidden for production
     }
   }, []);
@@ -428,7 +423,7 @@ export function useAgora() {
             localVideoTrack: newVideoTrack,
           }));
         }
-      } catch (error) {
+      } catch {
         // Error hidden for production
       }
     }

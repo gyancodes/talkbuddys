@@ -4,7 +4,6 @@ import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import {
   Search,
-  Filter,
   MoreHorizontal,
   Ban,
   ShieldOff,
@@ -15,7 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -56,7 +55,7 @@ export default function UserManagement() {
       const result = await api.admin.users.list(filters);
       setUsers(result.users);
       setTotal(result.total);
-    } catch (error) {
+    } catch {
       toast({ title: "Error", description: "Failed to fetch users", variant: "destructive" });
     } finally {
       setLoading(false);

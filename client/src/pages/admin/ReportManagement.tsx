@@ -57,7 +57,7 @@ export default function ReportManagement() {
       });
       setReports(result.reports);
       setTotal(result.total);
-    } catch (error) {
+    } catch {
       toast({ title: "Error", description: "Failed to load reports", variant: "destructive" });
     } finally {
       setLoading(false);
