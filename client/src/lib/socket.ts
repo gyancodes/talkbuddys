@@ -50,16 +50,16 @@ export class BillingWebSocket {
       }
     };
 
-    this.socket.onclose = () => {
+    this.socket.onclose = (event: CloseEvent) => {
       // Log removed for production
       this.socket = null;
       this.emit("disconnect", null);
-      if (!this.manualClose) {
+      if (!this.manualClose && event.code !== 4001) {
         this.handleReconnect();
       }
     };
 
-    this.socket.onerror = (error) => {
+    this.socket.onerror = () => {
       // Error hidden for production
       this.socket?.close();
     };

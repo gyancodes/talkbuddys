@@ -269,8 +269,14 @@ const startServer = async () => {
       try {
         // 1. Try Authorization header token (preferred — avoids tokens in URLs/logs)
         let queryToken: string | null = null;
-        const url = new URL(req.url || "", `http://${req.headers.host}`);
-        queryToken = url.searchParams.get("token");
+        try {
+          const host = req.headers.host || "localhost";
+          const url = new URL(req.url || "/", `http://${host}`);
+          queryToken = url.searchParams.get("token");
+        } catch {
+          const match = (req.url || "").match(/[?&]token=([^&]+)/);
+          if (match) queryToken = decodeURIComponent(match[1]);
+        }
 
         const authHeader = req.headers.authorization || "";
         const headerToken = authHeader.startsWith("Bearer ")
