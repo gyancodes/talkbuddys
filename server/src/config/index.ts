@@ -75,6 +75,10 @@ const defaultDevCorsOrigins = [
   "http://127.0.0.1:5173",
   "http://127.0.0.1:5174",
   "http://127.0.0.1:5175",
+  "https://talkbuddys.com",
+  "https://www.talkbuddys.com",
+  "https://admin.talkbuddys.com",
+  "https://api.talkbuddys.com",
 ].join(",");
 
 function parseOrigins(rawOrigins: string): string[] {

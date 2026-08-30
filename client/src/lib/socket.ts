@@ -74,7 +74,7 @@ export class BillingWebSocket {
       // Log removed for production
       this.socket = null;
       this.emit("disconnect", null);
-      if (!this.manualClose && event.code !== 4001) {
+      if (!this.manualClose && event.code !== 4001 && event.code !== 4003) {
         this.handleReconnect();
       }
     };
@@ -150,7 +150,7 @@ export class BillingWebSocket {
 }
 
 // Singleton for billing events
-const getWsUrl = () => {
+export const getWsUrl = () => {
   // 1. Explicit WS URL override
   if (import.meta.env.VITE_WS_URL) return import.meta.env.VITE_WS_URL;
 
@@ -164,17 +164,18 @@ const getWsUrl = () => {
 
   const { hostname } = window.location;
 
-  if (hostname === "talkbuddys.com" || hostname === "api.talkbuddys.com") {
-    return "wss://api.talkbuddys.com/ws";
+  // Local development — Vite dev server proxies /ws to localhost:3001
+  if (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname.endsWith(".localhost")
+  ) {
+    return `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws`;
   }
 
-  // Client hosted on Railway — WS on the same domain
-  if (hostname.endsWith(".railway.app")) {
-    return `wss://${hostname}/ws`;
-  }
-
-  // Client on Vercel or other host — use same origin (assumes API is co-located)
-  return `${window.location.protocol === "https:" ? "wss" : "ws"}://${hostname}/ws`;
+  // All production environments (talkbuddys.com, www.talkbuddys.com, admin.talkbuddys.com, *.vercel.app, *.railway.app)
+  // The WebSocket server is hosted on Railway at wss://api.talkbuddys.com/ws
+  return "wss://api.talkbuddys.com/ws";
 };
 
 export const billingWs = new BillingWebSocket(getWsUrl());

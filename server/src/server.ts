@@ -47,11 +47,64 @@ function getErrorMessage(error: unknown): string {
 
 validateConfig();
 
+function isAllowedOrigin(origin?: string): boolean {
+  if (!origin) return true;
+
+  let normalizedOrigin: string;
+  try {
+    const parsedOrigin = new URL(origin);
+    if (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") {
+      return false;
+    }
+    normalizedOrigin = `${parsedOrigin.protocol}//${parsedOrigin.host}`.toLowerCase();
+  } catch {
+    return false;
+  }
+
+  const allowedOrigins = config.corsOrigins.map((allowed) =>
+    allowed.trim().replace(/\/$/, "").toLowerCase(),
+  );
+
+  if (allowedOrigins.includes(normalizedOrigin)) {
+    return true;
+  }
+
+  try {
+    const { hostname } = new URL(normalizedOrigin);
+    if (hostname === "talkbuddys.com" || hostname.endsWith(".talkbuddys.com")) {
+      return true;
+    }
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname.endsWith(".localhost")
+    ) {
+      return true;
+    }
+    if (
+      hostname.endsWith(".railway.app") ||
+      hostname.endsWith(".vercel.app")
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
+}
+
 // ─── Security middleware ────────────────────────────────────────
 app.use(helmet());
 app.use(
   cors({
-    origin: config.corsOrigins,
+    origin: (origin, callback) => {
+      if (!origin || isAllowedOrigin(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("CORS origin not allowed"));
+      }
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   }),
@@ -267,31 +320,12 @@ const startServer = async () => {
       let userId: string | null = null;
 
       try {
-        // 0. Validate Origin header — the `ws` library does not run Express's
-        // CORS middleware on upgrade requests, so we must check it ourselves.
+        // 0. Validate Origin header
         const origin = req.headers.origin;
-        if (origin) {
-          let normalizedOrigin: string | null = null;
-          try {
-            const parsedOrigin = new URL(origin);
-            if (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") {
-              normalizedOrigin = null;
-            } else {
-              normalizedOrigin = `${parsedOrigin.protocol}//${parsedOrigin.host}`;
-            }
-          } catch {
-            normalizedOrigin = null;
-          }
-
-          const allowedOrigins = config.corsOrigins.map((allowed) =>
-            allowed.trim().replace(/\/$/, ""),
-          );
-
-          if (!normalizedOrigin || !allowedOrigins.includes(normalizedOrigin)) {
-            logger.warn({ origin }, "WS rejected — origin not allowed");
-            ws.close(4003, "Origin not allowed");
-            return;
-          }
+        if (origin && !isAllowedOrigin(origin)) {
+          logger.warn({ origin }, "WS rejected — origin not allowed");
+          ws.close(4003, "Origin not allowed");
+          return;
         }
 
         // 1. Try Authorization header token (preferred — avoids tokens in URLs/logs)
@@ -326,7 +360,24 @@ const startServer = async () => {
           }
         }
 
-        // 2. Fall back to cookie-based auth (local development)
+        // 2. Fall back to Better Auth token verification
+        if (!userId && wsToken) {
+          try {
+            const authSession = await auth.api.getSession({
+              headers: new Headers({
+                authorization: `Bearer ${wsToken}`,
+              }),
+            });
+
+            if (authSession?.user) {
+              userId = authSession.user.id;
+            }
+          } catch {
+            // Ignore fallback error
+          }
+        }
+
+        // 3. Fall back to cookie-based auth (local development)
         if (!userId) {
           const authSession = await auth.api.getSession({
             headers: fromNodeHeaders(
