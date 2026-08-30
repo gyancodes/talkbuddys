@@ -26,7 +26,7 @@ export class BillingWebSocket {
       return;
     this.manualClose = false;
 
-    const connectUrl = this.token ? `${this.url}?token=${this.token}` : this.url;
+    const connectUrl = this.token ? `${this.url}?token=${encodeURIComponent(this.token)}` : this.url;
     this.socket = new WebSocket(connectUrl);
 
     this.socket.onopen = () => {
@@ -120,11 +120,16 @@ export class BillingWebSocket {
 const getWsUrl = () => {
   if (import.meta.env.VITE_WS_URL) return import.meta.env.VITE_WS_URL;
 
-  if (
-    typeof window !== "undefined" &&
-    window.location.hostname === "talkbuddys.com"
-  ) {
+  if (typeof window === "undefined") return "ws://localhost:3001/ws";
+
+  const { hostname } = window.location;
+
+  if (hostname === "talkbuddys.com" || hostname === "api.talkbuddys.com") {
     return "wss://api.talkbuddys.com/ws";
+  }
+
+  if (hostname.endsWith(".railway.app")) {
+    return `wss://${hostname}/ws`;
   }
 
   return "ws://localhost:3001/ws";
