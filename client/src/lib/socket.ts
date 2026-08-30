@@ -68,11 +68,24 @@ export class BillingWebSocket {
   private handleReconnect() {
     if (this.reconnectAttempts < this.maxReconnectAttempts) {
       this.reconnectAttempts++;
+      // Exponential backoff: 2s, 4s, 8s, 16s, 30s (capped)
       const timeout = Math.min(
         1000 * Math.pow(2, this.reconnectAttempts),
-        10000,
+        30000,
       );
-      this.reconnectTimeout = setTimeout(() => this.connect(), timeout);
+      this.reconnectTimeout = setTimeout(() => {
+        // Only reconnect if the page is visible (don't spam in background tabs)
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+          // Retry when the page becomes visible again
+          const onVisible = () => {
+            document.removeEventListener("visibilitychange", onVisible);
+            this.connect();
+          };
+          document.addEventListener("visibilitychange", onVisible);
+          return;
+        }
+        this.connect();
+      }, timeout);
     }
   }
 
@@ -118,7 +131,14 @@ export class BillingWebSocket {
 
 // Singleton for billing events
 const getWsUrl = () => {
+  // 1. Explicit WS URL override
   if (import.meta.env.VITE_WS_URL) return import.meta.env.VITE_WS_URL;
+
+  // 2. Derive from API URL (most reliable when client & server are on different domains)
+  const apiUrl = import.meta.env.VITE_API_URL;
+  if (apiUrl) {
+    return apiUrl.replace(/^http/, "ws").replace(/\/$/, "") + "/ws";
+  }
 
   if (typeof window === "undefined") return "ws://localhost:3001/ws";
 
@@ -128,11 +148,13 @@ const getWsUrl = () => {
     return "wss://api.talkbuddys.com/ws";
   }
 
+  // Client hosted on Railway — WS on the same domain
   if (hostname.endsWith(".railway.app")) {
     return `wss://${hostname}/ws`;
   }
 
-  return "ws://localhost:3001/ws";
+  // Client on Vercel or other host — use same origin (assumes API is co-located)
+  return `${window.location.protocol === "https:" ? "wss" : "ws"}://${hostname}/ws`;
 };
 
 export const billingWs = new BillingWebSocket(getWsUrl());
