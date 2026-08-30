@@ -179,6 +179,7 @@ export default function CompanionDashboard() {
     createCompanionProfileForm(),
   );
   const [isProfileLoading, setIsProfileLoading] = useState(true);
+  const [hasLoadedProfile, setHasLoadedProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Call state
@@ -335,6 +336,7 @@ export default function CompanionDashboard() {
             }),
           );
           setIsOnline(profileRes.isOnline || false);
+          setHasLoadedProfile(true);
         }
 
         // Fetch real session history from API
@@ -601,7 +603,7 @@ export default function CompanionDashboard() {
 
   // ─── Loading state ──────────────────────────────────────────
 
-  if (isSessionLoading || (session?.user && isProfileLoading)) {
+  if (isSessionLoading || (session?.user && (!isProfileLoading || !hasLoadedProfile))) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
