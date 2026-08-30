@@ -336,7 +336,6 @@ export default function CompanionDashboard() {
             }),
           );
           setIsOnline(profileRes.isOnline || false);
-          setHasLoadedProfile(true);
         }
 
         // Fetch real session history from API
@@ -365,10 +364,16 @@ export default function CompanionDashboard() {
         } catch (historyError) {
           // Error fetching history
         }
-      } catch (error) {
-        // Error fetching dashboard
+      } catch {
+        toast({
+          title: "Couldn't load your dashboard",
+          description:
+            "There was a problem fetching your profile. Please try again.",
+          variant: "destructive",
+        });
       } finally {
         setIsProfileLoading(false);
+        setHasLoadedProfile(true);
       }
     };
 

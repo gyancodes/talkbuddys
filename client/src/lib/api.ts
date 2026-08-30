@@ -583,11 +583,18 @@ export const api = {
       return unwrapApiData(await res.json());
     },
     getProfile: async (): Promise<UserProfile> => {
-      const res = await fetch(`${API_BASE}/api/users/me`, {
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to fetch profile");
-      return unwrapApiData(await res.json());
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const res = await fetch(`${API_BASE}/api/users/me`, {
+          credentials: "include",
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error("Failed to fetch profile");
+        return unwrapApiData(await res.json());
+      } finally {
+        clearTimeout(timeout);
+      }
     },
     updateProfile: async (
       data: Record<string, unknown>,
