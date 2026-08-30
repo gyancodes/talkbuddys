@@ -65,7 +65,7 @@ export class BillingWebSocket {
         const type = message.type;
         const payload = message.payload || message;
         this.emit(type, payload);
-      } catch (error) {
+      } catch {
         // Error hidden for production
       }
     };

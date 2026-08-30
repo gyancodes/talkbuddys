@@ -206,7 +206,7 @@ export default function AuthPage({
           window.location.href = "/dashboard";
         }
       }
-    } catch (err) {
+    } catch {
       toast({
         title: "Something went wrong",
         description: "Please try again later.",
@@ -260,7 +260,7 @@ export default function AuthPage({
       } else {
         window.location.href = "/dashboard";
       }
-    } catch (err) {
+    } catch {
       toast({
         title: "Verification failed",
         description: "Something went wrong. Please try again.",

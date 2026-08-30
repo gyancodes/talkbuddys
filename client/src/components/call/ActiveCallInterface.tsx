@@ -107,7 +107,7 @@ export function ActiveCallInterface({
         }
       }
       setIsSpeaker(targetMode);
-    } catch (e) {
+    } catch {
       // Fallback state toggle even if device switching fails or is not supported
       setIsSpeaker(!isSpeaker);
     }
@@ -140,7 +140,6 @@ export function ActiveCallInterface({
   }, [remoteUsers, callType]);
 
   // Auto-hide controls removed
-  const isReconnecting = connectionState === "RECONNECTING";
 
   return (
     <AnimatePresence>

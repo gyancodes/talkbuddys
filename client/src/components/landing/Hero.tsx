@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import { BrutalButton } from "@/components/ui/brutal-card";
-import { ShieldCheck } from "lucide-react";
 
 export function Hero() {
   const navigate = useNavigate();

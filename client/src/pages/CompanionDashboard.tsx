@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useSession, signOut } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import type { UserProfile, PayoutRecord, ReportRecord } from "@/lib/api";
+import type { UserProfile, PayoutRecord } from "@/lib/api";
 import { useAgora } from "@/hooks/useAgora";
 import {
   useAgoraSignaling,
@@ -17,17 +17,12 @@ import {
   Loader2,
   Clock,
   LogOut,
-  Video,
   Phone,
   Sun,
   Moon,
   User,
   Headphones,
-  Bell,
-  ToggleLeft,
-  ToggleRight,
   Flag,
-  MoreVertical,
   CheckCircle2,
   PhoneOff,
   TimerOff,
@@ -178,7 +173,6 @@ export default function CompanionDashboard() {
   const [profile, setProfile] = useState<CompanionProfile>(
     createCompanionProfileForm(),
   );
-  const [isProfileLoading, setIsProfileLoading] = useState(true);
   const [hasLoadedProfile, setHasLoadedProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
@@ -319,11 +313,9 @@ export default function CompanionDashboard() {
   useEffect(() => {
     const fetchData = async () => {
       if (!session?.user) {
-        setIsProfileLoading(false);
         return;
       }
 
-      setIsProfileLoading(true);
       try {
         // Fetch profile
         const profileRes = await api.user.getProfile();
@@ -361,7 +353,7 @@ export default function CompanionDashboard() {
             setSessionHistory(history);
             setTotalCalls(historyRes.total);
           }
-        } catch (historyError) {
+        } catch {
           // Error fetching history
         }
       } catch {
@@ -372,7 +364,6 @@ export default function CompanionDashboard() {
           variant: "destructive",
         });
       } finally {
-        setIsProfileLoading(false);
         setHasLoadedProfile(true);
       }
     };
@@ -497,7 +488,7 @@ export default function CompanionDashboard() {
           ? "You are now visible to users and can receive calls."
           : "You are now offline. Users cannot call you.",
       });
-    } catch (err) {
+    } catch {
       // Error toggling status
       toast({
         title: "Error",
@@ -1261,7 +1252,7 @@ function ReportUserDialog({
           <Button
             onClick={handleReport}
             variant="destructive"
-            disabled={!reason}
+            disabled={!reason || submitting}
           >
             Submit Report
           </Button>

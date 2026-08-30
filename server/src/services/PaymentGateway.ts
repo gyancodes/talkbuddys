@@ -100,7 +100,7 @@ function getGatewayErrorMessage(error: unknown): {
   };
 }
 
-export class RazorpayGateway implements PaymentGateway {
+class RazorpayGateway implements PaymentGateway {
   private razorpay: InstanceType<typeof Razorpay>;
   private keySecret: string;
 

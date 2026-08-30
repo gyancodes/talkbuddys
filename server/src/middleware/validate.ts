@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { AnyZodObject, ZodError, ZodSchema } from "zod";
+import { ZodError, ZodSchema } from "zod";
 import { sendError } from "../lib/apiResponse.js";
 
 type RequestSchemas = {
@@ -67,7 +67,3 @@ export const validateRequest = (schemas: RequestSchemas) => {
     next();
   };
 };
-
-export function strictObject<T extends AnyZodObject>(schema: T): T {
-  return schema.strict() as T;
-}

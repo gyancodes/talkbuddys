@@ -137,14 +137,6 @@ export const log = {
 /** Backward-compatible default: general application events (same as `log.app`). */
 export const logger = log.app;
 
-/** High-signal “happy path” events (custom pino level `success`). */
-export function logSuccess(
-  context: Record<string, unknown>,
-  message: string,
-): void {
-  root.success({ ...context, channel: "app" }, message);
-}
-
 const auditLogger = root.child({ channel: "app", audit: true });
 
 export function logAudit(
@@ -187,6 +179,3 @@ export function createModuleLogger(
     module,
   }) as unknown as RootLogger;
 }
-
-/** Alias for `createModuleLogger` (common naming convention). */
-export const createLogger = createModuleLogger;

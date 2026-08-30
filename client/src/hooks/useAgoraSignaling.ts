@@ -3,7 +3,6 @@ import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { billingWs } from "@/lib/socket";
 import AgoraRTM from "agora-rtm";
-import type { RTMClient } from "agora-rtm";
 
 // ─── Exported types ─────────────────────────────────────────────
 
@@ -282,7 +281,7 @@ export function useAgoraSignaling(
           break;
         }
       }
-    } catch (err) {
+    } catch {
       // Parse fail
     }
   }, [dispatchCallAccepted]);
@@ -364,7 +363,9 @@ export function useAgoraSignaling(
     if (sharedRtm && currentUserId !== userId) {
       try {
         await sharedRtm.logout();
-      } catch (err) {}
+      } catch {
+        // stale client; discarded below regardless
+      }
       sharedRtm = null;
       sharedIsConnected = false;
     }
@@ -439,7 +440,9 @@ export function useAgoraSignaling(
     try {
       sharedRtm.removeEventListener("message", handleRtmMessage);
       sharedRtm.removeEventListener("presence", handlePresenceEvent);
-    } catch (err) {}
+    } catch {
+      // client already torn down
+    }
     setIsConnected(false);
     setIsConnecting(false);
   }, [handleRtmMessage, handlePresenceEvent]);
@@ -462,7 +465,7 @@ export function useAgoraSignaling(
           channelType: "USER",
         });
         return true;
-      } catch (err) {
+      } catch {
         // If publish fails, try one reconnect and retry
         try {
           sharedIsConnected = false;
@@ -532,7 +535,9 @@ export function useAgoraSignaling(
       await sharedRtm.presence.setState(PRESENCE_CHANNEL, "MESSAGE", {
         status: "online",
       });
-    } catch (err) {}
+    } catch {
+      // presence is best-effort
+    }
   }, []);
 
   const setUserOffline = useCallback(async () => {
@@ -541,7 +546,9 @@ export function useAgoraSignaling(
       await sharedRtm.presence.setState(PRESENCE_CHANNEL, "MESSAGE", {
         status: "offline",
       });
-    } catch (err) {}
+    } catch {
+      // presence is best-effort
+    }
   }, []);
 
   const subscribePresenceChannel = useCallback(

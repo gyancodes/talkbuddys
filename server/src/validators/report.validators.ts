@@ -18,7 +18,3 @@ export const reportQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).optional(),
   status: z.enum(["pending", "resolved", "dismissed"]).optional(),
 }).strict();
-
-export const reportIdParamSchema = z.object({
-  id: z.string().uuid().trim().min(1),
-}).strict();

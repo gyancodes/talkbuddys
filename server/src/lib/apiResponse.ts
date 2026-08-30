@@ -165,22 +165,6 @@ export function apiResponseMiddleware(
   next();
 }
 
-export function sendSuccess(
-  res: Response,
-  message: string,
-  data: unknown = null,
-  meta: JsonBody = {},
-  statusCode = 200,
-): Response {
-  return res.status(statusCode).json({
-    success: true,
-    message,
-    data,
-    meta,
-    error: null,
-  });
-}
-
 export function sendError(
   res: Response,
   statusCode: number,

@@ -50,7 +50,7 @@ export default function AdminLogin() {
 
       // Navigate to admin dashboard
       navigate({ to: "/" });
-    } catch (err) {
+    } catch {
       toast({
         title: "Something went wrong",
         description: "Please try again later.",

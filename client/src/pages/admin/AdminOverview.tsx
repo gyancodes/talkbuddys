@@ -9,12 +9,7 @@ import {
   Activity,
   Loader2,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface KeyMetrics {
   totalUsers: number;
@@ -46,7 +41,8 @@ export default function AdminOverview() {
             0,
           ),
         );
-      } catch (error) {
+      } catch {
+        // keep previously loaded stats on refresh failure
       } finally {
         setLoading(false);
       }

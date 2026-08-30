@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -75,14 +75,6 @@ interface ActiveCallInfo {
   remoteUserId: string;
   ratePerMinute: number;
 }
-
-// ─── Loading Spinner ────────────────────────────────────────────
-
-const LoadingSpinner = () => (
-  <div className="flex justify-center items-center h-40">
-    <Loader2 className="w-8 h-8 animate-spin text-primary" />
-  </div>
-);
 
 const createUserProfileForm = (
   profile?: Partial<UserProfile>,
@@ -198,7 +190,7 @@ export default function Dashboard() {
           event.uid,
           event.callType || callingType,
         );
-      } catch (err) {
+      } catch {
         toast({
           title: "Error",
           description: "Failed to join call",
@@ -437,7 +429,7 @@ export default function Dashboard() {
           );
         }
         setIsLoadingCompanions(false);
-      } catch (err) {
+      } catch {
         // Log removed for production
       }
     };

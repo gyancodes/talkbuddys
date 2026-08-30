@@ -37,7 +37,8 @@ export default function AppMonitoring() {
       ]);
       setData({ realtime: rt, health: h, database: db, errors: errs, uptime: up });
       setLastUpdated(new Date());
-    } catch (error) {
+    } catch {
+      // keep last successful snapshot on poll failure
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Outlet, useLocation } from "@tanstack/react-router";
+import { useNavigate, useLocation } from "@tanstack/react-router";
 import { useSession, signOut } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { getAdminBasePath, isAdminSubdomain } from "@/lib/subdomain";
@@ -15,12 +15,10 @@ import {
   Wallet,
   Menu,
   X,
-  ChevronRight,
   Flag,
   Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 
 const base = getAdminBasePath();
 
