@@ -200,7 +200,6 @@ function VerificationsTab() {
       const data = await api.admin.getVerifications();
       setVerifications(data);
     } catch (error) {
-      console.error(error);
       toast({
         title: "Error",
         description: "Failed to fetch verifications",

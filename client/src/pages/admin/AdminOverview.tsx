@@ -47,7 +47,6 @@ export default function AdminOverview() {
           ),
         );
       } catch (error) {
-        console.error("Failed to fetch admin overview data:", error);
       } finally {
         setLoading(false);
       }

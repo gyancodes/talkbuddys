@@ -173,7 +173,6 @@ export function TransactionHistory({
       const result = await api.wallet.getTransactions(filters);
       setData(result);
     } catch (error) {
-      console.error("Failed to fetch transactions:", error);
     } finally {
       setLoading(false);
     }

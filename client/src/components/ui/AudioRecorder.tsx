@@ -53,7 +53,6 @@ export function AudioRecorder({ onRecordingComplete }: AudioRecorderProps) {
         setRecordingTime((prev) => prev + 1);
       }, 1000);
     } catch (err) {
-      console.error("Error accessing microphone", err);
       alert("Could not access microphone. Please allow microphone permissions.");
     }
   };

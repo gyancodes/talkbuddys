@@ -74,7 +74,6 @@ export function Wallet() {
       const data = await api.wallet.getSummary();
       setSummary(data);
     } catch (error) {
-      console.error("Failed to fetch wallet summary:", error);
     }
   }, []);
 

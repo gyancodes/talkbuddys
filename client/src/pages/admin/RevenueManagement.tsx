@@ -56,7 +56,6 @@ export default function RevenueManagement() {
         setOverview(overviewData);
         setRevenueChart(chartData.revenueOverTime || []);
       } catch {
-        console.error("Failed to fetch revenue overview");
       }
     };
     fetchOverview();

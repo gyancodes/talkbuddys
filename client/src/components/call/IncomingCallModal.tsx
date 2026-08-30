@@ -32,7 +32,7 @@ export function IncomingCallModal({
     // Play ringing sound for the companion receiving the call
     const audio = new Audio("/ringtone.mp3");
     audio.loop = true;
-    audio.play().catch(e => console.error("Error playing ringtone:", e));
+    audio.play().catch(() => {});
 
     const timer = setInterval(() => {
       setCountdown((prev) => {

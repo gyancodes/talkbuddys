@@ -38,7 +38,6 @@ export default function AppMonitoring() {
       setData({ realtime: rt, health: h, database: db, errors: errs, uptime: up });
       setLastUpdated(new Date());
     } catch (error) {
-      console.error("Failed to fetch monitoring data:", error);
     } finally {
       setLoading(false);
     }

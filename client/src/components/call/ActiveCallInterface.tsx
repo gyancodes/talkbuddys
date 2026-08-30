@@ -108,7 +108,6 @@ export function ActiveCallInterface({
       }
       setIsSpeaker(targetMode);
     } catch (e) {
-      console.warn("Failed to switch audio output device", e);
       // Fallback state toggle even if device switching fails or is not supported
       setIsSpeaker(!isSpeaker);
     }

@@ -679,7 +679,7 @@ export default function Dashboard() {
     setActiveCall(null);
     setCallingCompanion(null);
     setCallingSessionId(null);
-    api.wallet.getSummary().then(setWalletSummary).catch(console.error);
+    api.wallet.getSummary().then(setWalletSummary).catch(() => {});
   }, [activeCall, agora, signaling]);
 
   const handleLowBalance = useCallback(
@@ -708,7 +708,7 @@ export default function Dashboard() {
       description: "Your balance has been exhausted.",
       variant: "destructive",
     });
-    api.wallet.getSummary().then(setWalletSummary).catch(console.error);
+    api.wallet.getSummary().then(setWalletSummary).catch(() => {});
   }, [activeCall, agora, toast]);
 
   const handleSwitchCallType = useCallback(

@@ -201,12 +201,9 @@ export function useAgora() {
               const data = await res.json();
               if (data.success && data.data.token) {
                 await client.renewToken(data.data.token);
-              } else {
-                console.warn("Token refresh returned no token — call may drop when token expires");
               }
             }
           } catch (err) {
-            console.warn("Token refresh failed — call may drop when token expires", err);
             // Network drop timer will handle the disconnection if it occurs
           }
         });

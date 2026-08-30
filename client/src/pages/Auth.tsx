@@ -245,7 +245,7 @@ export default function AuthPage({
       // an "under review" email later when they upload their voice
       // sample from the companion dashboard.
       if (!isCompanion) {
-        api.user.sendWelcomeEmail().catch(console.error);
+        api.user.sendWelcomeEmail().catch(() => {});
       }
 
       toast({

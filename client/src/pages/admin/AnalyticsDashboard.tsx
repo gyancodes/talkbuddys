@@ -59,7 +59,6 @@ export default function AnalyticsDashboard() {
         setLeaderboard(leaders);
         setRetention(ret);
       } catch (error) {
-        console.error("Failed to fetch analytics:", error);
       } finally {
         setLoading(false);
       }
