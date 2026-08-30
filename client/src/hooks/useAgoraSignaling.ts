@@ -570,7 +570,7 @@ export function useAgoraSignaling(
       await new Promise((r) => setTimeout(r, 100));
       if (!isMounted) return;
       connect();
-      if (isMounted) {
+      if (isMounted && options.sessionToken) {
         billingWs.connect(options.sessionToken);
       }
     };
@@ -728,6 +728,17 @@ export function useAgoraSignaling(
       disconnect();
     };
   }, [userId, connect, disconnect, dispatchCallAccepted, options.sessionToken]);
+
+  // ─── Update billing WS token once session finishes loading ────
+  const prevSessionTokenRef = useRef<string | undefined>(options.sessionToken);
+  useEffect(() => {
+    const prevToken = prevSessionTokenRef.current;
+    const nextToken = options.sessionToken;
+    prevSessionTokenRef.current = nextToken;
+    if (!prevToken && nextToken) {
+      billingWs.setToken(nextToken);
+    }
+  }, [options.sessionToken]);
 
   return {
     isConnected,

@@ -17,6 +17,26 @@ export class BillingWebSocket {
     this.url = url;
   }
 
+  /**
+   * Update the token used for authentication. If the socket is currently
+   * disconnected and no reconnect attempt is already scheduled, this will
+   * immediately attempt to (re)connect using the new token. This allows a
+   * token that becomes available after the initial connection attempt
+   * (e.g. once the auth session finishes loading) to be picked up without
+   * waiting for the exponential backoff retry loop.
+   */
+  setToken(token?: string) {
+    this.token = token;
+    if (!token) return;
+    const isDisconnected =
+      !this.socket ||
+      (this.socket.readyState !== WebSocket.OPEN &&
+        this.socket.readyState !== WebSocket.CONNECTING);
+    if (isDisconnected && !this.reconnectTimeout) {
+      this.connect();
+    }
+  }
+
   connect(token?: string) {
     if (token) this.token = token;
     if (
