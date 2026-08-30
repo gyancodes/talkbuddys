@@ -267,6 +267,33 @@ const startServer = async () => {
       let userId: string | null = null;
 
       try {
+        // 0. Validate Origin header — the `ws` library does not run Express's
+        // CORS middleware on upgrade requests, so we must check it ourselves.
+        const origin = req.headers.origin;
+        if (origin) {
+          let normalizedOrigin: string | null = null;
+          try {
+            const parsedOrigin = new URL(origin);
+            if (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") {
+              normalizedOrigin = null;
+            } else {
+              normalizedOrigin = `${parsedOrigin.protocol}//${parsedOrigin.host}`;
+            }
+          } catch {
+            normalizedOrigin = null;
+          }
+
+          const allowedOrigins = config.corsOrigins.map((allowed) =>
+            allowed.trim().replace(/\/$/, ""),
+          );
+
+          if (!normalizedOrigin || !allowedOrigins.includes(normalizedOrigin)) {
+            logger.warn({ origin }, "WS rejected — origin not allowed");
+            ws.close(4003, "Origin not allowed");
+            return;
+          }
+        }
+
         // 1. Try Authorization header token (preferred — avoids tokens in URLs/logs)
         let queryToken: string | null = null;
         try {
