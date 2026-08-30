@@ -375,7 +375,7 @@ export function useAgoraSignaling(
 
       if (!sharedRtm) {
         sharedRtm = new AgoraRTM.RTM(tokenAppId, userId, {
-          logLevel: "warn",
+          logLevel: "error",
         });
       }
 
