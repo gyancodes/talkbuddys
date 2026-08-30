@@ -289,6 +289,9 @@ export default function Dashboard() {
       ratePerMinute,
     }) => {
       if (!activeCall || activeCall.sessionId !== sessionId) return;
+      // If WE initiated the switch, handleSwitchCallType already handles
+      // startVideo/stopVideo — skip to avoid double-publish.
+      if (isSwitchingCallType) return;
       setActiveCall((current) =>
         current && current.sessionId === sessionId
           ? { ...current, callType, ratePerMinute }

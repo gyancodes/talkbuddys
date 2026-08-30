@@ -333,6 +333,23 @@ export function useAgora() {
   const startVideo = useCallback(async (): Promise<boolean> => {
     if (!clientRef.current || !localAudioTrackRef.current) return false;
     try {
+      // Guard: if a video track is already published, just enable it
+      const alreadyPublishedVideo = clientRef.current.localTracks?.find(
+        (t) => t.trackMediaType === "video",
+      );
+      if (alreadyPublishedVideo) {
+        await alreadyPublishedVideo.setEnabled(true);
+        localVideoTrackRef.current =
+          alreadyPublishedVideo as ICameraVideoTrack;
+        setState((prev) => ({
+          ...prev,
+          localVideoTrack:
+            alreadyPublishedVideo as ICameraVideoTrack,
+          isVideoMuted: false,
+        }));
+        return true;
+      }
+
       let videoTrack = localVideoTrackRef.current;
       if (!videoTrack) {
         videoTrack = await AgoraRTC.createCameraVideoTrack();
@@ -341,10 +358,7 @@ export function useAgora() {
         await videoTrack.setEnabled(true);
       }
 
-      const published = clientRef.current.localTracks?.includes(videoTrack);
-      if (!published) {
-        await clientRef.current.publish(videoTrack);
-      }
+      await clientRef.current.publish(videoTrack);
 
       setState((prev) => ({
         ...prev,

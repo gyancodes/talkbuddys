@@ -141,6 +141,10 @@ let sharedRtm: any = null;
 let sharedIsConnecting = false;
 let sharedIsConnected = false;
 let currentUserId: string | null = null;
+// Reference to the connect function for auto-reconnect on kicked sessions
+let reconnectFn: (() => Promise<void>) | null = null;
+// Debounce reconnect to prevent rapid-fire reconnect loops
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
 // ─── Hook implementation ────────────────────────────────────────
 
@@ -384,6 +388,25 @@ export function useAgoraSignaling(
       sharedRtm.addEventListener("message", handleRtmMessage);
       sharedRtm.addEventListener("presence", handlePresenceEvent);
 
+      // Listen for status changes (e.g. kicked by another session)
+      sharedRtm.addEventListener("status", (event: any) => {
+        if (
+          event?.state === "DISCONNECTED" ||
+          event?.reason === "KICKED" ||
+          event?.reason === "REMOTE_LOGIN"
+        ) {
+          // Session was stolen by another tab/device — reset and auto-reconnect
+          sharedIsConnected = false;
+          sharedIsConnecting = false;
+          sharedRtm = null;
+
+          if (reconnectTimer) clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(() => {
+            reconnectFn?.();
+          }, 3000);
+        }
+      });
+
       // Only login if not already connected
       if (!sharedIsConnected) {
         await sharedRtm.login({ token });
@@ -398,6 +421,8 @@ export function useAgoraSignaling(
       setIsConnected(true);
       setIsConnecting(false);
       sharedIsConnecting = false;
+      // Store reconnect function for kicked-session recovery
+      reconnectFn = connect;
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to connect";
       setError(message);
@@ -423,17 +448,37 @@ export function useAgoraSignaling(
 
   const sendRtmMessage = useCallback(
     async (targetUserId: string, message: RTMMessage): Promise<boolean> => {
-      if (!sharedRtm) return false;
+      // If RTM was kicked/disconnected, attempt reconnect before giving up
+      if (!sharedRtm || !sharedIsConnected) {
+        try {
+          await connect();
+        } catch {
+          return false;
+        }
+        if (!sharedRtm) return false;
+      }
       try {
         await sharedRtm.publish(targetUserId, JSON.stringify(message), {
           channelType: "USER",
         });
         return true;
       } catch (err) {
-        return false;
+        // If publish fails, try one reconnect and retry
+        try {
+          sharedIsConnected = false;
+          sharedRtm = null;
+          await connect();
+          if (!sharedRtm) return false;
+          await sharedRtm.publish(targetUserId, JSON.stringify(message), {
+            channelType: "USER",
+          });
+          return true;
+        } catch {
+          return false;
+        }
       }
     },
-    [],
+    [connect],
   );
 
   // ─── Public call signaling methods ────────────────────────────

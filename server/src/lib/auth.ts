@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { emailOTP } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { eq } from "drizzle-orm";
 import { compatDb, pool } from "./db.js";
 import { config } from "../config/index.js";
 import { log } from "./logger.js";
@@ -130,6 +131,34 @@ export const auth = betterAuth({
 
   // ─── Database hooks ────────────────────────────────────────
   databaseHooks: {
+    session: {
+      create: {
+        before: async (sessionData) => {
+          // ── Single-session enforcement ──────────────────────
+          // Delete ALL existing sessions for this user before
+          // the new one is inserted. This ensures only one
+          // active session per user/companion at any time.
+          const userId = (sessionData as any).userId;
+          if (userId) {
+            try {
+              await authDb
+                .delete(schema.session)
+                .where(eq(schema.session.userId, userId));
+              log.auth.info(
+                { userId },
+                "Revoked previous sessions (single-session enforcement)",
+              );
+            } catch (err) {
+              log.auth.error(
+                { err, userId },
+                "Failed to revoke previous sessions",
+              );
+            }
+          }
+          return { data: sessionData };
+        },
+      },
+    },
     user: {
       create: {
         before: async (user) => {
