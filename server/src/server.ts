@@ -172,7 +172,7 @@ const startServer = async () => {
       logger.info({ port: config.port, startupMs }, "Server listening");
     });
 
-    const wss = new WebSocketServer({ server, path: "/ws" });
+    const wss = new WebSocketServer({ server, path: "/ws", perMessageDeflate: false });
 
     void (async () => {
       const dbStatus = await verifyDatabaseConnection(
