@@ -13,6 +13,13 @@ function optionalEnv(key: string, defaultValue: string): string {
   return process.env[key] || defaultValue;
 }
 
+function optionalAnyEnv(keys: string[], defaultValue: string): string {
+  for (const key of keys) {
+    if (process.env[key]) return process.env[key]!;
+  }
+  return defaultValue;
+}
+
 
 
 /**
@@ -99,7 +106,9 @@ export const config = {
    *  x-forwarded-for hops express trusts for client IP extraction. Set 0 if the
    *  app is exposed directly (prevents IP spoofing). */
   trustProxy: Number(process.env.TRUST_PROXY) || 1,
-  corsOrigins: parseOrigins(optionalEnv("CORS_ORIGIN", defaultDevCorsOrigins)),
+  corsOrigins: parseOrigins(
+    optionalAnyEnv(["CORS_ORIGIN", "CORS_ORIGINS"], defaultDevCorsOrigins),
+  ),
   get corsOrigin(): string {
     return this.corsOrigins[0];
   },

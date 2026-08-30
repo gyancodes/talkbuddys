@@ -157,7 +157,19 @@ export const getWsUrl = () => {
   // 2. Derive from API URL (most reliable when client & server are on different domains)
   const apiUrl = import.meta.env.VITE_API_URL;
   if (apiUrl) {
-    return apiUrl.replace(/^http/, "ws").replace(/\/$/, "") + "/ws";
+    const normalizedApiUrl = apiUrl.replace(/\/$/, "");
+    try {
+      const parsedApiUrl = new URL(normalizedApiUrl);
+      if (
+        parsedApiUrl.hostname === "talkbuddys-production.up.railway.app" ||
+        parsedApiUrl.hostname.endsWith(".up.railway.app")
+      ) {
+        return "wss://api.talkbuddys.com/ws";
+      }
+    } catch {
+      // Fall through to the simple protocol conversion below.
+    }
+    return normalizedApiUrl.replace(/^http/, "ws") + "/ws";
   }
 
   if (typeof window === "undefined") return "ws://localhost:3001/ws";
