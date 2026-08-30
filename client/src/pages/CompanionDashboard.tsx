@@ -173,6 +173,7 @@ export default function CompanionDashboard() {
   const [profile, setProfile] = useState<CompanionProfile>(
     createCompanionProfileForm(),
   );
+  const [isProfileLoading, setIsProfileLoading] = useState(true);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Call state
@@ -311,7 +312,12 @@ export default function CompanionDashboard() {
   // ─── Fetch Data ─────────────────────────────────────────────
   useEffect(() => {
     const fetchData = async () => {
-      if (!session?.user) return;
+      if (!session?.user) {
+        setIsProfileLoading(false);
+        return;
+      }
+
+      setIsProfileLoading(true);
       try {
         // Fetch profile
         const profileRes = await api.user.getProfile();
@@ -354,6 +360,8 @@ export default function CompanionDashboard() {
         }
       } catch (error) {
         // Error fetching dashboard
+      } finally {
+        setIsProfileLoading(false);
       }
     };
 
@@ -588,7 +596,7 @@ export default function CompanionDashboard() {
 
   // ─── Loading state ──────────────────────────────────────────
 
-  if (isSessionLoading) {
+  if (isSessionLoading || (session?.user && isProfileLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
