@@ -1,4 +1,5 @@
 import { WifiOff } from "lucide-react";
+import { Databuddy } from "@databuddy/sdk/react";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { cn } from "../lib/utils";
 
@@ -21,8 +22,25 @@ function OfflineBanner() {
 }
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
+  const databuddyClientId =
+    import.meta.env.VITE_DATABUDDY_CLIENT_ID ||
+    "53c79234-bd08-41ee-acca-d464da7568ee";
+
   return (
     <>
+      <Databuddy
+        clientId={databuddyClientId}
+        trackPerformance={true}
+        trackWebVitals={true}
+        trackErrors={true}
+        trackInteractions={true}
+        trackOutgoingLinks={true}
+        trackAttributes={true}
+        enableBatching={true}
+        batchSize={20}
+        batchTimeout={5000}
+        enableRetries={true}
+      />
       <OfflineBanner />
       {children}
     </>

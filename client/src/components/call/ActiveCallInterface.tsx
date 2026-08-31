@@ -16,6 +16,7 @@ import AgoraRTC from "agora-rtc-sdk-ng";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { BillingDisplay } from "./BillingDisplay";
+import { analytics } from "@/lib/analytics";
 import type {
   IAgoraRTCRemoteUser,
   ICameraVideoTrack,
@@ -67,6 +68,7 @@ interface ActiveCallInterfaceProps {
 export function ActiveCallInterface({
   isActive,
   callType,
+  sessionId,
   remoteName,
   remoteAvatar,
   localVideoTrack,
@@ -291,7 +293,10 @@ export function ActiveCallInterface({
                 <div className="flex items-center justify-center gap-4 md:gap-6">
                   {/* Mute Audio */}
                   <button
-                    onClick={onToggleAudio}
+                    onClick={() => {
+                      analytics.call.mediaToggled(sessionId, "audio", !isAudioMuted);
+                      onToggleAudio();
+                    }}
                     className={cn(
                       "w-14 h-14 rounded-full flex items-center justify-center transition-all",
                       isAudioMuted
@@ -309,7 +314,10 @@ export function ActiveCallInterface({
                   {/* Mute Video (only for video calls) */}
                   {callType === "video" && (
                     <button
-                      onClick={onToggleVideo}
+                      onClick={() => {
+                        analytics.call.mediaToggled(sessionId, "video", !isVideoMuted);
+                        onToggleVideo();
+                      }}
                       className={cn(
                         "w-14 h-14 rounded-full flex items-center justify-center transition-all",
                         isVideoMuted
@@ -346,11 +354,11 @@ export function ActiveCallInterface({
                   {/* Switch voice ↔ video (rate changes server-side) */}
                   {onSwitchCallType && (
                     <button
-                      onClick={() =>
-                        onSwitchCallType(
-                          callType === "video" ? "voice" : "video",
-                        )
-                      }
+                      onClick={() => {
+                        const targetType = callType === "video" ? "voice" : "video";
+                        analytics.call.mediaToggled(sessionId, targetType, true);
+                        onSwitchCallType(targetType);
+                      }}
                       disabled={isSwitchingCallType}
                       className={cn(
                         "w-14 h-14 rounded-full flex items-center justify-center transition-all",

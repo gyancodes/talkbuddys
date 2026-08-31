@@ -13,6 +13,7 @@ import { logger } from "../lib/logger.js";
 import { logAudit } from "../lib/logger.js";
 import { NotificationService } from "./NotificationService.js";
 import { getPaymentGateway } from "./PaymentGateway.js";
+import { AnalyticsService } from "./AnalyticsService.js";
 import type { GatewayOrder, GatewayWebhookEvent } from "../types/index.js";
 
 export class WalletService {
@@ -46,6 +47,7 @@ export class WalletService {
       payload: event.payload ?? null,
     });
   }
+
   // ─── Credit Conversion ──────────────────────────────────────────
 
   /**
@@ -175,6 +177,13 @@ export class WalletService {
       { userId, orderId: order.orderId, amountInr, credits },
       "Payment order created",
     );
+
+    void AnalyticsService.trackPayment("recharge_order_created", {
+      userId,
+      orderId: order.orderId,
+      amountInr,
+      credits,
+    });
 
     return {
       orderId: order.orderId,
@@ -383,6 +392,14 @@ export class WalletService {
         },
       });
 
+      void AnalyticsService.trackPayment("payment_verified", {
+        userId,
+        orderId,
+        paymentId,
+        credits: pendingTx.credits,
+        amountInr: pendingTx.amountInr,
+      });
+
       return {
         success: true,
         credits: pendingTx.credits,
@@ -432,6 +449,13 @@ export class WalletService {
       logger.warn({ orderId }, "Webhook: no transaction found for order");
       return { processed: false, reason: "transaction_not_found" };
     }
+
+    void AnalyticsService.trackPayment("webhook_received", {
+      orderId,
+      paymentId,
+      event: event.event,
+      userId: tx.userId,
+    });
 
     // Already processed — idempotent
     if (tx.status !== "pending") {
@@ -650,6 +674,12 @@ export class WalletService {
         newBalance: updatedWallet.balance,
       });
 
+      void AnalyticsService.trackPayment("call_deducted", {
+        userId,
+        credits,
+        description,
+      });
+
       return {
         transactionId: debitTx.id,
         credits: -credits,
@@ -762,6 +792,13 @@ export class WalletService {
 
     logAudit("wallet_call_charge", userId, {
       transactionId: callTx.id,
+      credits: totalCredits,
+      durationSeconds,
+      description,
+    });
+
+    void AnalyticsService.trackPayment("call_deducted", {
+      userId,
       credits: totalCredits,
       durationSeconds,
       description,
@@ -900,6 +937,13 @@ export class WalletService {
         payoutId: payoutRec.id,
         amount,
         paymentMethod,
+      });
+
+      void AnalyticsService.trackPayment("payout_requested", {
+        userId,
+        amount,
+        paymentMethod,
+        payoutId: payoutRec.id,
       });
 
       return payoutRec;

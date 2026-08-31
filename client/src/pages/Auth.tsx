@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2, CheckCircle2, XCircle, User, Headphones } from "luc
 import { useToast } from "@/hooks/use-toast";
 import { signIn, signUp, useSession, authClient } from "@/lib/auth";
 import { api } from "@/lib/api";
+import { analytics } from "@/lib/analytics";
 
 type EmailStatus = "idle" | "checking" | "available" | "taken";
 
@@ -115,6 +116,7 @@ export default function AuthPage({
         } as any);
 
         if (error) {
+          analytics.auth.loginFailed(error.message || "Signup failed", { email, role: isCompanion ? "companion" : "user" });
           toast({
             title: "Sign up failed",
             description:
@@ -124,6 +126,8 @@ export default function AuthPage({
           setIsLoading(false);
           return;
         }
+
+        analytics.auth.signupSuccess({ role: isCompanion ? "companion" : "user", email });
 
         if (isCompanion) {
           // Send OTP for companion — verifies email ownership
@@ -169,6 +173,8 @@ export default function AuthPage({
             return;
           }
 
+          analytics.auth.loginSuccess({ role: "user", email });
+
           toast({
             title: "Account created!",
             description: "Welcome to TalkBuddys!",
@@ -184,6 +190,7 @@ export default function AuthPage({
         });
 
         if (error) {
+          analytics.auth.loginFailed(error.message || "Invalid credentials", { email });
           toast({
             title: "Login failed",
             description: error.message ?? "Invalid email or password.",
@@ -193,13 +200,15 @@ export default function AuthPage({
           return;
         }
 
+        const user = data?.user as any;
+        analytics.auth.loginSuccess({ userId: user?.id, role: user?.role, email });
+
         toast({
           title: "Welcome back!",
           description: "Redirecting...",
         });
 
         // Redirect based on role in user object
-        const user = data?.user as any;
         if (user?.role === "companion") {
           window.location.href = "/companion";
         } else {

@@ -12,6 +12,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "../errors/AppError.js";
+import { AnalyticsService } from "./AnalyticsService.js";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -57,6 +58,13 @@ export class SessionService {
         startTime: new Date(),
       })
       .returning();
+
+    void AnalyticsService.trackCall("initiated", {
+      sessionId,
+      callerId,
+      calleeId,
+      callType,
+    });
 
     return this.mapFromDb(row);
   }
@@ -179,6 +187,14 @@ export class SessionService {
       throw error;
     }
 
+    void AnalyticsService.trackCall("accepted", {
+      sessionId,
+      callerId: activated.callerId,
+      calleeId: activated.calleeId,
+      callType: activated.session.callType,
+      ratePerMinute: activated.ratePerMinute,
+    });
+
     return activated.session;
   }
 
@@ -198,6 +214,12 @@ export class SessionService {
       logger.warn({ sessionId }, "Session decline failed — invalid state");
       throw new Error("Session cannot be declined");
     }
+
+    void AnalyticsService.trackCall("rejected", {
+      sessionId,
+      callerId: rows[0].callerId,
+      calleeId: rows[0].calleeId,
+    });
 
     return this.mapFromDb(rows[0]);
   }
@@ -298,8 +320,14 @@ export class SessionService {
         throw new Error("Failed to end session");
       }
 
-      // Note: Balance updates and companion earnings happen in real-time via CallBillingService
-      // This method just records the final totals
+      void AnalyticsService.trackCall("ended", {
+        sessionId,
+        callerId: existing.callerId,
+        calleeId: existing.calleeId,
+        durationSeconds: duration,
+        cost,
+        perMinuteRate: rate,
+      });
 
       return this.mapFromDb(updatedSession);
     });
@@ -415,6 +443,14 @@ export class SessionService {
       },
       "Session call type switched",
     );
+
+    void AnalyticsService.trackCall("media_toggled", {
+      sessionId,
+      callerId: session.callerId,
+      calleeId: session.calleeId,
+      callType: newCallType,
+      ratePerMinute: result.ratePerMinute,
+    });
 
     return {
       sessionId,
@@ -575,4 +611,3 @@ export class SessionService {
     };
   }
 }
-

@@ -20,8 +20,6 @@ function optionalAnyEnv(keys: string[], defaultValue: string): string {
   return defaultValue;
 }
 
-
-
 /**
  * Razorpay key resolver — LIVE keys are always preferred.
  * Falls back to the generic key name, then to defaultValue.
@@ -216,7 +214,6 @@ export const config = {
       /** Storage bucket for user-uploaded files (e.g. avatars). */
       storageBucket: optionalEnv("FIREBASE_STORAGE_BUCKET", ""),
     },
-
   },
 
   /** Cloudflare R2 — free tier: 10 GB storage/mo, zero egress. */
@@ -232,6 +229,16 @@ export const config = {
      * (Enable "Public Access" on the bucket in the Cloudflare dashboard.)
      */
     publicUrl: optionalEnv("R2_PUBLIC_URL", "").replace(/\/+$/, ""),
+  },
+
+  databuddy: {
+    apiKey: optionalEnv("DATABUDDY_API_KEY", ""),
+    clientId: optionalAnyEnv(
+      ["DATABUDDY_CLIENT_ID", "DATABUDDY_WEBSITE_ID"],
+      "53c79234-bd08-41ee-acca-d464da7568ee",
+    ),
+    apiUrl: optionalEnv("DATABUDDY_API_URL", "https://basket.databuddy.cc"),
+    disabled: optionalEnv("DATABUDDY_DISABLED", "false") === "true",
   },
 };
 

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { AppError } from "../errors/AppError.js";
 import { log, logSecurity } from "../lib/logger.js";
 import { recordError } from "../services/MonitoringService.js";
+import { AnalyticsService } from "../services/AnalyticsService.js";
 
 enum ErrorType {
   OPERATIONAL = "operational",
@@ -68,6 +69,13 @@ export const errorHandler = (
     err.message,
     err.stack,
   );
+
+  // Track error in Databuddy
+  void AnalyticsService.trackError(err, {
+    errorType,
+    isSecurity,
+    ...requestContext,
+  });
 
   if (isSecurity) {
     logSecurity("security_event", {

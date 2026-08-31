@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { billingWs } from "@/lib/socket";
+import { analytics } from "@/lib/analytics";
 import AgoraRTM from "agora-rtm";
 import type { RTMClient } from "agora-rtm";
 
@@ -495,6 +496,9 @@ export function useAgoraSignaling(
         callerName: displayName || "User",
         callType: invitation.callType,
       };
+      analytics.call.initiated(calleeId, invitation.callType, {
+        sessionId: invitation.channelName,
+      });
       return sendRtmMessage(calleeId, msg);
     },
     [userId, displayName, avatar, sendRtmMessage],
@@ -505,6 +509,10 @@ export function useAgoraSignaling(
       callerId: string,
       data: Omit<RTMCallAcceptedMessage, "type">,
     ): Promise<boolean> => {
+      analytics.call.accepted(data.sessionId, {
+        callerId,
+        callType: data.callType,
+      });
       return sendRtmMessage(callerId, { type: "callAccepted", ...data });
     },
     [sendRtmMessage],
@@ -512,6 +520,7 @@ export function useAgoraSignaling(
 
   const sendCallDeclined = useCallback(
     async (callerId: string, sessionId: string): Promise<boolean> => {
+      analytics.call.rejected(sessionId, "declined_by_callee", { callerId });
       return sendRtmMessage(callerId, { type: "callDeclined", sessionId });
     },
     [sendRtmMessage],
@@ -519,6 +528,7 @@ export function useAgoraSignaling(
 
   const sendCallEnded = useCallback(
     async (otherUserId: string, sessionId: string): Promise<boolean> => {
+      analytics.call.ended(sessionId, 0, { otherUserId });
       return sendRtmMessage(otherUserId, { type: "callEnded", sessionId });
     },
     [sendRtmMessage],

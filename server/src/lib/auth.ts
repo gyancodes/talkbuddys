@@ -13,6 +13,7 @@ import {
   DEFAULT_VOICE_CALL_RATE,
 } from "../constants/callRates.js";
 import { EmailService } from "../services/EmailService.js";
+import { AnalyticsService } from "../services/AnalyticsService.js";
 
 const authDb = drizzle(pool);
 
@@ -79,6 +80,7 @@ export const auth = betterAuth({
     },
     onPasswordReset: async ({ user }) => {
       log.auth.info({ userId: user.id }, "Password reset completed");
+      void AnalyticsService.trackAuth("password_reset", { userId: user.id });
     },
   },
 
@@ -148,6 +150,7 @@ export const auth = betterAuth({
                 { userId },
                 "Revoked previous sessions (single-session enforcement)",
               );
+              void AnalyticsService.trackAuth("session_revoked", { userId });
             } catch (err) {
               log.auth.error(
                 { err, userId },
@@ -155,6 +158,7 @@ export const auth = betterAuth({
               );
             }
           }
+          void AnalyticsService.trackAuth("session_created", { userId });
           return { data: sessionData };
         },
       },
@@ -246,6 +250,12 @@ export const auth = betterAuth({
               );
             }
           }
+
+          void AnalyticsService.trackAuth("signup", {
+            userId: user.id,
+            role: userRole,
+            email: user.email,
+          });
         },
       },
     },

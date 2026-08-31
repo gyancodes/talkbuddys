@@ -35,6 +35,8 @@ import { authApiSecurity } from "./middleware/authApiSecurity.js";
 import { createHttpLogger } from "./middleware/httpLogger.js";
 import { requestMetricsMiddleware } from "./middleware/requestMetrics.js";
 import { apiResponseMiddleware } from "./lib/apiResponse.js";
+import { analyticsMiddleware } from "./middleware/analyticsMiddleware.js";
+import { AnalyticsService } from "./services/AnalyticsService.js";
 
 const startupBootStartedAt = Date.now();
 const app = express();
@@ -127,6 +129,7 @@ app.use(userAgentGuard);
 app.use(requestIdMiddleware);
 app.use(createHttpLogger());
 app.use(requestMetricsMiddleware);
+app.use(analyticsMiddleware);
 app.use(apiResponseMiddleware);
 
 // ─── Rate limiting ──────────────────────────────────────────────
@@ -584,6 +587,13 @@ const startServer = async () => {
           client.close(1001, "Server shutting down");
         });
         logger.info("WebSocket connections closed");
+
+        try {
+          await AnalyticsService.flush();
+          logger.info("Analytics events flushed");
+        } catch {
+          // Ignore flush errors on shutdown
+        }
 
         process.exit(0);
       });

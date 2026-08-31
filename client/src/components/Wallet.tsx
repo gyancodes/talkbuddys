@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/auth";
 import { openRazorpayCheckout } from "@/lib/razorpay";
+import { analytics } from "@/lib/analytics";
 import {
   Dialog,
   DialogContent,
@@ -87,6 +88,8 @@ export function Wallet() {
     setLoading(true);
     setPaymentResult(null);
 
+    analytics.wallet.paymentInitiated(amount, { userId: session?.user?.id });
+
     try {
       const order = await api.wallet.createOrder(amount);
       const payment = await openRazorpayCheckout(order, {
@@ -100,6 +103,12 @@ export function Wallet() {
         payment.razorpay_signature,
       );
 
+      analytics.wallet.paymentSuccess(payment.razorpay_payment_id, amount, {
+        credits: result.credits,
+        newBalance: result.newBalance,
+        orderId: payment.razorpay_order_id,
+      });
+
       setPaymentResult({
         credits: result.credits,
         newBalance: result.newBalance,
@@ -109,6 +118,7 @@ export function Wallet() {
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : "Payment failed";
+      analytics.wallet.paymentFailed(message, { amount });
       setPaymentResult({ error: message });
       setPaymentStep("error");
     } finally {

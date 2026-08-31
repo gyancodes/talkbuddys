@@ -5,6 +5,7 @@ import { AuthService } from "../services/AuthService.js";
 import { log } from "../lib/logger.js";
 import { db } from "../lib/db.js";
 import { auditLog } from "../db/schema.js";
+import { AnalyticsService } from "../services/AnalyticsService.js";
 
 /**
  * Express middleware that verifies the user has admin role.
@@ -161,6 +162,11 @@ export const auditAction = (action: string, targetType: string) => {
                 { adminId: adminUser.id, action, targetType },
                 "Audit log created",
               );
+              void AnalyticsService.trackAdmin(action, {
+                adminId: adminUser.id,
+                targetType,
+                targetId: targetIdValue,
+              });
             })
             .catch((err) => {
               log.auth.error({ err, action, targetType }, "Failed to create audit log");
