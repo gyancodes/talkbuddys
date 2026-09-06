@@ -1,18 +1,29 @@
-import { useState } from "react";
-import { useNavigate, Link } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
+import { Link } from "@tanstack/react-router";
 import { BrutalCard, BrutalButton } from "@/components/ui/brutal-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ShieldCheck, Loader2, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { signIn } from "@/lib/auth";
+import { signIn, useSession } from "@/lib/auth";
+import { getAdminBasePath } from "@/lib/subdomain";
 
 export default function AdminLogin() {
-  const navigate = useNavigate();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const { data: session, isPending: isSessionLoading } = useSession();
+
+  // Auto-redirect if already logged in as admin
+  useEffect(() => {
+    if (!isSessionLoading && session?.user) {
+      if ((session.user as any).role === "admin") {
+        const target = getAdminBasePath() || "/";
+        window.location.href = target;
+      }
+    }
+  }, [session, isSessionLoading]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,8 +59,9 @@ export default function AdminLogin() {
         description: "Accessing control panel...",
       });
 
-      // Navigate to admin dashboard
-      navigate({ to: "/" });
+      // Navigate to admin dashboard using window.location to ensure fresh session state
+      const target = getAdminBasePath() || "/";
+      window.location.href = target;
     } catch (err) {
       toast({
         title: "Something went wrong",

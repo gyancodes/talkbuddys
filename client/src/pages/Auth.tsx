@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { signIn, signUp, useSession, authClient } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { analytics } from "@/lib/analytics";
+import { getAdminBasePath } from "@/lib/subdomain";
 
 type EmailStatus = "idle" | "checking" | "available" | "taken";
 
@@ -46,7 +47,10 @@ export default function AuthPage({
   useEffect(() => {
     if (showOtp) return;
     if (!isSessionLoading && session?.user) {
-      if ((session.user as any).role === "companion") {
+      const role = (session.user as any).role;
+      if (role === "admin") {
+        window.location.href = getAdminBasePath() || "/admin";
+      } else if (role === "companion") {
         navigate({ to: "/companion" });
       } else {
         navigate({ to: "/dashboard" });
@@ -209,7 +213,9 @@ export default function AuthPage({
         });
 
         // Redirect based on role in user object
-        if (user?.role === "companion") {
+        if (user?.role === "admin") {
+          window.location.href = getAdminBasePath() || "/admin";
+        } else if (user?.role === "companion") {
           window.location.href = "/companion";
         } else {
           window.location.href = "/dashboard";
