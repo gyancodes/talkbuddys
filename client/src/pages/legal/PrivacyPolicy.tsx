@@ -1,7 +1,23 @@
 import { Nav } from "@/components/landing/Nav";
 import { Footer } from "@/components/landing/Footer";
+import { legalPageJsonLd, useSeo } from "@/lib/seo";
+
+const SEO = {
+  title: "Privacy Policy — How TalkBuddys Handles Your Data",
+  description:
+    "What data TalkBuddys collects when you make voice or video calls, how it is used, who it is shared with, how long it is kept, and the privacy rights you can exercise.",
+  path: "/privacy-policy",
+  name: "Privacy Policy",
+} as const;
 
 export default function PrivacyPolicy() {
+  useSeo({
+    title: SEO.title,
+    description: SEO.description,
+    path: SEO.path,
+    jsonLd: legalPageJsonLd(SEO),
+  });
+
   return (
     <div className="min-h-screen font-sans bg-background text-foreground">
       <Nav />

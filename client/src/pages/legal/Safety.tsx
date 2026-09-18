@@ -1,7 +1,23 @@
 import { Nav } from "@/components/landing/Nav";
 import { Footer } from "@/components/landing/Footer";
+import { legalPageJsonLd, useSeo } from "@/lib/seo";
+
+const SEO = {
+  title: "Trust & Safety on TalkBuddys — Verified Companions & 24/7 Moderation",
+  description:
+    "How TalkBuddys keeps every conversation safe: ID-verified adult companions, real-time AI monitoring, a 24/7 human moderation team and instant report, block and leave tools.",
+  path: "/safety",
+  name: "Trust & Safety",
+} as const;
 
 export default function Safety() {
+  useSeo({
+    title: SEO.title,
+    description: SEO.description,
+    path: SEO.path,
+    jsonLd: legalPageJsonLd(SEO),
+  });
+
   return (
     <div className="min-h-screen font-sans bg-background text-foreground">
       <Nav />

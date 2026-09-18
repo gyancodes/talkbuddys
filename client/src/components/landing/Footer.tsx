@@ -129,6 +129,14 @@ export function Footer() {
                     </Link>
                   </li>
                 ))}
+                <li>
+                  <a
+                    href="/#faq"
+                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    frequently asked questions
+                  </a>
+                </li>
               </ul>
             </div>
 

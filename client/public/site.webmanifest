@@ -1,0 +1,29 @@
+{
+  "name": "TalkBuddys",
+  "short_name": "TalkBuddys",
+  "description": "Talk one-on-one with ID-verified companions over voice or video call, any time of day. Pay per minute from your wallet.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fcfaf6",
+  "theme_color": "#07070c",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["social", "lifestyle"],
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/talkbuddys.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

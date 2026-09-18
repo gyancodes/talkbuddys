@@ -5,6 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import type { UserProfile, PayoutRecord, ReportRecord } from "@/lib/api";
 import { useAgora } from "@/hooks/useAgora";
+import { NOINDEX_ROBOTS, useSeo } from "@/lib/seo";
 import {
   useAgoraSignaling,
   type CallInvitation,
@@ -159,6 +160,14 @@ const createCompanionProfileForm = (
 // ─── Main Component ─────────────────────────────────────────────
 
 export default function CompanionDashboard() {
+  useSeo({
+    title: "Companion Dashboard — TalkBuddys",
+    description:
+      "Go online, take voice and video calls, manage your companion profile and track your TalkBuddys earnings.",
+    path: "/companion",
+    robots: NOINDEX_ROBOTS,
+  });
+
   const [activeTab, setActiveTab] = useState<"dashboard" | "profile">(
     "dashboard",
   );

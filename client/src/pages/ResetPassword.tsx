@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { ShieldCheck, ArrowLeft, Loader2, CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { authClient } from "@/lib/auth";
+import { NOINDEX_NOFOLLOW_ROBOTS, useSeo } from "@/lib/seo";
 
 function getQueryToken(): string {
   if (typeof window === "undefined") return "";
@@ -14,6 +15,13 @@ function getQueryToken(): string {
 }
 
 export default function ResetPasswordPage() {
+  useSeo({
+    title: "Set a New TalkBuddys Password",
+    description: "Choose a new password for your TalkBuddys account.",
+    path: "/reset-password",
+    robots: NOINDEX_NOFOLLOW_ROBOTS,
+  });
+
   const navigate = useNavigate();
   const { toast } = useToast();
   const token = useMemo(getQueryToken, []);

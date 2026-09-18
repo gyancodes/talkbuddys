@@ -51,8 +51,11 @@ function CompanionCard({
         ) : (
           <img
             src={imgSrc}
-            alt={name}
+            alt={`${name}, a verified companion on TalkBuddys`}
             loading="lazy"
+            decoding="async"
+            width={400}
+            height={533}
             onError={() => setImgFailed(true)}
             className="aspect-[3/4] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
           />

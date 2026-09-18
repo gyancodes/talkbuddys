@@ -3,6 +3,7 @@ import { useNavigate, Outlet, useLocation } from "@tanstack/react-router";
 import { useSession, signOut } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { getAdminBasePath, isAdminSubdomain } from "@/lib/subdomain";
+import { NOINDEX_NOFOLLOW_ROBOTS, useSeo } from "@/lib/seo";
 import {
   LayoutDashboard,
   Users,
@@ -52,6 +53,15 @@ export default function AdminLayout({
   const { toast } = useToast();
   const { data: session, isPending: isSessionLoading } = useSession();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  // The admin panel — on the main domain and on admin.talkbuddys.com — must
+  // never appear in search results.
+  useSeo({
+    title: "TalkBuddys Admin",
+    description: "Internal TalkBuddys administration panel.",
+    path: "/admin",
+    robots: NOINDEX_NOFOLLOW_ROBOTS,
+  });
 
   useEffect(() => {
     if (!isSessionLoading) {

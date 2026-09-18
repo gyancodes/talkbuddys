@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSession, signOut } from "@/lib/auth";
+import { NOINDEX_ROBOTS, useSeo } from "@/lib/seo";
 import { api } from "@/lib/api";
 import type { UserProfile, WalletSummary } from "@/lib/api";
 import { openRazorpayCheckout } from "@/lib/razorpay";
@@ -109,6 +110,14 @@ const createUserProfileForm = (
 // ─── Main Dashboard ─────────────────────────────────────────────
 
 export default function Dashboard() {
+  useSeo({
+    title: "Your TalkBuddys Dashboard",
+    description:
+      "Browse verified companions, start a voice or video call, manage your profile and keep an eye on your coin wallet.",
+    path: "/dashboard",
+    robots: NOINDEX_ROBOTS,
+  });
+
   const [activeTab, setActiveTab] = useState<"browse" | "profile" | "wallet">(
     "browse",
   );

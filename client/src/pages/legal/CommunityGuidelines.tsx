@@ -1,7 +1,23 @@
 import { Nav } from "@/components/landing/Nav";
 import { Footer } from "@/components/landing/Footer";
+import { legalPageJsonLd, useSeo } from "@/lib/seo";
+
+const SEO = {
+  title: "Community Guidelines — Respectful Conversations on TalkBuddys",
+  description:
+    "What is and is not allowed on TalkBuddys. TalkBuddys is strictly non-adult: harassment, exploitation, spam and misleading content are removed and can lead to a permanent ban.",
+  path: "/community-guidelines",
+  name: "Community Guidelines",
+} as const;
 
 export default function CommunityGuidelines() {
+  useSeo({
+    title: SEO.title,
+    description: SEO.description,
+    path: SEO.path,
+    jsonLd: legalPageJsonLd(SEO),
+  });
+
   return (
     <div className="min-h-screen font-sans bg-background text-foreground">
       <Nav />

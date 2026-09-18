@@ -8,6 +8,7 @@ const NAV_LINKS = [
   { label: "live now", href: "#live-now" },
   { label: "how it works", href: "#how-it-works" },
   { label: "pricing", href: "#pricing" },
+  { label: "faq", href: "#faq" },
 ];
 
 const THEME_STORAGE_KEY = "theme";

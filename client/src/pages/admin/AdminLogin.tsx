@@ -7,8 +7,16 @@ import { ShieldCheck, Loader2, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { signIn, useSession } from "@/lib/auth";
 import { getAdminBasePath } from "@/lib/subdomain";
+import { NOINDEX_NOFOLLOW_ROBOTS, useSeo } from "@/lib/seo";
 
 export default function AdminLogin() {
+  useSeo({
+    title: "TalkBuddys Admin Login",
+    description: "Sign in to the TalkBuddys administration panel.",
+    path: "/admin/login",
+    robots: NOINDEX_NOFOLLOW_ROBOTS,
+  });
+
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState("");

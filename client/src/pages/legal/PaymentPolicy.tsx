@@ -1,7 +1,23 @@
 import { Nav } from "@/components/landing/Nav";
 import { Footer } from "@/components/landing/Footer";
+import { legalPageJsonLd, useSeo } from "@/lib/seo";
+
+const SEO = {
+  title: "Payment Policy — TalkBuddys Call Rates, Coins & Refunds",
+  description:
+    "How TalkBuddys billing works: 1 INR = 1 coin, per-minute voice and video call rates, Razorpay top-ups, live transaction history, refund eligibility and fraud protection.",
+  path: "/payment-policy",
+  name: "Payment Policy",
+} as const;
 
 export default function PaymentPolicy() {
+  useSeo({
+    title: SEO.title,
+    description: SEO.description,
+    path: SEO.path,
+    jsonLd: legalPageJsonLd(SEO),
+  });
+
   return (
     <div className="min-h-screen font-sans bg-background text-foreground">
       <Nav />

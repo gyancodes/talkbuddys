@@ -1,7 +1,23 @@
 import { Nav } from "@/components/landing/Nav";
 import { Footer } from "@/components/landing/Footer";
+import { legalPageJsonLd, useSeo } from "@/lib/seo";
+
+const SEO = {
+  title: "Delete Your TalkBuddys Account — Data Deletion Request",
+  description:
+    "How to request deletion of your TalkBuddys account and personal data: what is deleted, which records are retained for tax and compliance, and how long processing takes.",
+  path: "/deletion-request",
+  name: "Account Deletion Request",
+} as const;
 
 export default function DeletionRequest() {
+  useSeo({
+    title: SEO.title,
+    description: SEO.description,
+    path: SEO.path,
+    jsonLd: legalPageJsonLd(SEO),
+  });
+
   return (
     <div className="min-h-screen font-sans bg-background text-foreground">
       <Nav />

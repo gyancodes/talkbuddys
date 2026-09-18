@@ -1,7 +1,23 @@
 import { Nav } from "@/components/landing/Nav";
 import { Footer } from "@/components/landing/Footer";
+import { legalPageJsonLd, useSeo } from "@/lib/seo";
+
+const SEO = {
+  title: "CSAE Policy — Child Safety on TalkBuddys",
+  description:
+    "TalkBuddys' zero-tolerance policy on child sexual abuse and exploitation: prevention, detection, reporting to the authorities, and the action taken against offending accounts.",
+  path: "/csae-policy",
+  name: "CSAE Policy",
+} as const;
 
 export default function CSAEPolicy() {
+  useSeo({
+    title: SEO.title,
+    description: SEO.description,
+    path: SEO.path,
+    jsonLd: legalPageJsonLd(SEO),
+  });
+
   return (
     <div className="min-h-screen font-sans bg-background text-foreground">
       <Nav />

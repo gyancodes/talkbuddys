@@ -2,36 +2,166 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>TalkBuddys — Real Conversations. Real People.</title>
+    <title>TalkBuddys — Talk to Verified Companions on Voice &amp; Video Calls</title>
     <meta
       name="description"
-      content="Talk one-on-one with ID-verified companions over voice or video, anytime. Pay per minute from your wallet — no subscriptions, no bots, no judgement."
+      content="Talk one-on-one with ID-verified companions over voice or video call, any time of day. Pay per minute from your wallet — no subscriptions, no bots, no judgement."
     />
-    <meta name="theme-color" content="#07070c" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <link rel="canonical" href="https://talkbuddys.com/" />
 
+    <meta name="application-name" content="TalkBuddys" />
+    <meta name="apple-mobile-web-app-title" content="TalkBuddys" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="theme-color" content="#fcfaf6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#07070c" media="(prefers-color-scheme: dark)" />
+
+    <!-- Open Graph — absolute URLs, because social scrapers do not run JavaScript -->
     <meta property="og:site_name" content="TalkBuddys" />
-    <meta property="og:url" content="https://talkbuddys.com/" />
-    <meta property="og:title" content="TalkBuddys - Real Conversations. Real People." />
-    <meta property="og:description" content="Connect with verified human companions for friendly, emotional, and social conversations anytime, anywhere." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/opengraph.jpg" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:url" content="https://talkbuddys.com/" />
+    <meta property="og:title" content="TalkBuddys — Talk to Verified Companions on Voice &amp; Video Calls" />
+    <meta
+      property="og:description"
+      content="Talk one-on-one with ID-verified companions over voice or video call, any time of day. Pay per minute from your wallet — no subscriptions, no bots, no judgement."
+    />
+    <meta property="og:image" content="https://talkbuddys.com/opengraph.jpg" />
+    <meta property="og:image:secure_url" content="https://talkbuddys.com/opengraph.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="720" />
+    <meta property="og:image:alt" content="TalkBuddys — real conversations with real, verified people" />
+
+    <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@talkbuddys" />
-    <meta name="twitter:title" content="TalkBuddys - Real Conversations. Real People." />
-    <meta name="twitter:description" content="Connect with verified human companions for friendly, emotional, and social conversations anytime, anywhere." />
-    <meta name="twitter:image" content="/opengraph.jpg" />
+    <meta name="twitter:creator" content="@talkbuddys" />
+    <meta name="twitter:title" content="TalkBuddys — Talk to Verified Companions on Voice &amp; Video Calls" />
+    <meta
+      name="twitter:description"
+      content="Talk one-on-one with ID-verified companions over voice or video call, any time of day. Pay per minute from your wallet — no subscriptions, no bots, no judgement."
+    />
+    <meta name="twitter:image" content="https://talkbuddys.com/opengraph.jpg" />
+    <meta name="twitter:image:alt" content="TalkBuddys — real conversations with real, verified people" />
 
     <link rel="icon" type="image/svg+xml" href="/talkbuddys.svg" />
+    <link rel="icon" type="image/png" sizes="128x128" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://talkbuddys.com/#organization",
+            "name": "TalkBuddys",
+            "url": "https://talkbuddys.com/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://talkbuddys.com/talkbuddys.svg"
+            },
+            "description": "TalkBuddys is a voice and video calling platform where adults talk one-on-one with ID-verified human companions and pay per minute from a prepaid wallet.",
+            "email": "info@talkbuddys.com",
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "customer support",
+              "email": "info@talkbuddys.com",
+              "availableLanguage": ["en", "hi"]
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://talkbuddys.com/#website",
+            "url": "https://talkbuddys.com/",
+            "name": "TalkBuddys",
+            "description": "Real conversations with real, verified people — over voice, video or text.",
+            "publisher": { "@id": "https://talkbuddys.com/#organization" },
+            "inLanguage": "en"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://talkbuddys.com/#app",
+            "name": "TalkBuddys",
+            "url": "https://talkbuddys.com/",
+            "applicationCategory": "SocialNetworkingApplication",
+            "operatingSystem": "Android",
+            "downloadUrl": "https://play.google.com/store/apps/details?id=com.threebrainstech.talkbuddys&hl=en_IN",
+            "installUrl": "https://play.google.com/store/apps/details?id=com.threebrainstech.talkbuddys&hl=en_IN",
+            "publisher": { "@id": "https://talkbuddys.com/#organization" },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "INR",
+              "description": "Free to download. Voice and video calls are billed per minute from your in-app wallet, with no subscription."
+            }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://talkbuddys.com/#webpage",
+            "url": "https://talkbuddys.com/",
+            "name": "TalkBuddys — Talk to Verified Companions on Voice & Video Calls",
+            "description": "Talk one-on-one with ID-verified companions over voice or video call, any time of day. Pay per minute from your wallet — no subscriptions, no bots, no judgement.",
+            "isPartOf": { "@id": "https://talkbuddys.com/#website" },
+            "about": { "@id": "https://talkbuddys.com/#app" },
+            "publisher": { "@id": "https://talkbuddys.com/#organization" },
+            "primaryImageOfPage": {
+              "@type": "ImageObject",
+              "url": "https://talkbuddys.com/opengraph.jpg"
+            },
+            "inLanguage": "en"
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div style="max-width:640px;margin:0 auto;padding:48px 24px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.6;color:#201d1a;background:#fcfaf6">
+        <h1 style="font-size:28px;margin:0 0 12px">TalkBuddys — real conversations with real, verified people</h1>
+        <p>
+          TalkBuddys is a voice and video calling app where you talk one-on-one
+          with ID-verified companions and pay per minute from a prepaid wallet.
+          There are no subscriptions, no bots and no judgement — just a friendly
+          space to talk it out with another human being, whenever life feels like
+          a lot.
+        </p>
+        <h2 style="font-size:20px;margin:24px 0 8px">What you can do on TalkBuddys</h2>
+        <ul>
+          <li>Have one-on-one voice calls, video calls or text chats with verified companions.</li>
+          <li>Filter companions by language, mood and interests, with rates shown before you connect.</li>
+          <li>Top up a wallet and pay only for the minutes you actually talk.</li>
+          <li>Report, block or leave any conversation instantly — every session is moderated.</li>
+        </ul>
+        <h2 style="font-size:20px;margin:24px 0 8px">Explore TalkBuddys</h2>
+        <ul>
+          <li><a href="/signup">Create a free TalkBuddys account</a></li>
+          <li><a href="/safety">Trust &amp; safety</a></li>
+          <li><a href="/payment-policy">Payment policy and call rates</a></li>
+          <li><a href="/community-guidelines">Community guidelines</a></li>
+          <li><a href="/privacy-policy">Privacy policy</a></li>
+          <li><a href="/terms-of-use">Terms of use</a></li>
+        </ul>
+        <p>
+          <strong>JavaScript is required</strong> to sign in and start a call.
+          Please enable JavaScript in your browser, or continue in the TalkBuddys
+          Android app on Google Play.
+        </p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

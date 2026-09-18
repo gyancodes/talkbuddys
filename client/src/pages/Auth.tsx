@@ -8,6 +8,7 @@ import { signIn, signUp, useSession, authClient } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { analytics } from "@/lib/analytics";
 import { getAdminBasePath } from "@/lib/subdomain";
+import { NOINDEX_NOFOLLOW_ROBOTS, useSeo } from "@/lib/seo";
 
 type EmailStatus = "idle" | "checking" | "available" | "taken";
 
@@ -16,6 +17,23 @@ export default function AuthPage({
 }: {
   mode?: "login" | "signup";
 }) {
+  useSeo(
+    mode === "signup"
+      ? {
+          title: "Create Your Free TalkBuddys Account",
+          description:
+            "Sign up for TalkBuddys in minutes and start a voice or video call with an ID-verified companion. You only pay per minute from your wallet — no subscription.",
+          path: "/signup",
+        }
+      : {
+          title: "Log In to TalkBuddys",
+          description:
+            "Log in to your TalkBuddys account to call verified companions, top up your coin wallet and see your conversation history.",
+          path: "/login",
+          robots: NOINDEX_NOFOLLOW_ROBOTS,
+        },
+  );
+
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);

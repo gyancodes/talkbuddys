@@ -1,0 +1,22 @@
+# TalkBuddys — https://talkbuddys.com
+# Public marketing and legal pages are open to crawlers.
+# Private, transactional and admin surfaces are excluded here and are also
+# served with an `X-Robots-Tag: noindex, nofollow` response header
+# (see client/vercel.json) so non-JavaScript crawlers honour it too.
+
+User-agent: *
+Allow: /
+
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /companion
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /api/
+
+# Assets that add nothing to search results
+Disallow: /*.mp3$
+Disallow: /ringtone.mp3
+
+Sitemap: https://talkbuddys.com/sitemap.xml

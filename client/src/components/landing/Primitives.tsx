@@ -162,6 +162,9 @@ export function AvatarStack({ className }: { className?: string }) {
           src={`https://i.pravatar.cc/80?img=${f}`}
           alt=""
           loading="lazy"
+          decoding="async"
+          width={80}
+          height={80}
           className={cn(
             "h-8 w-8 rounded-full border border-background bg-secondary object-cover",
             i > 0 && "-ml-2.5",

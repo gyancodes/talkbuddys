@@ -1,7 +1,23 @@
 import { Nav } from "@/components/landing/Nav";
 import { Footer } from "@/components/landing/Footer";
+import { legalPageJsonLd, useSeo } from "@/lib/seo";
+
+const SEO = {
+  title: "Terms of Use — TalkBuddys",
+  description:
+    "The rules for using TalkBuddys: eligibility, account registration, acceptable conduct, wallet and payments, companion obligations, and how we suspend accounts that break the rules.",
+  path: "/terms-of-use",
+  name: "Terms of Use",
+} as const;
 
 export default function TermsOfUse() {
+  useSeo({
+    title: SEO.title,
+    description: SEO.description,
+    path: SEO.path,
+    jsonLd: legalPageJsonLd(SEO),
+  });
+
   return (
     <div className="min-h-screen font-sans bg-background text-foreground">
       <Nav />

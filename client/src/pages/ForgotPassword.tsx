@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Heart, ArrowLeft, Loader2, MailCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { authClient } from "@/lib/auth";
+import { NOINDEX_NOFOLLOW_ROBOTS, useSeo } from "@/lib/seo";
 
 const APP_ORIGIN =
   typeof window !== "undefined"
@@ -13,6 +14,14 @@ const APP_ORIGIN =
     : "http://localhost:5173";
 
 export default function ForgotPasswordPage() {
+  useSeo({
+    title: "Reset Your TalkBuddys Password",
+    description:
+      "Request a secure password reset link for your TalkBuddys account.",
+    path: "/forgot-password",
+    robots: NOINDEX_NOFOLLOW_ROBOTS,
+  });
+
   const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
