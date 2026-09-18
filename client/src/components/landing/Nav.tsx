@@ -1,34 +1,44 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Menu, X, Heart, Moon, Sun } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CONTAINER } from "./Primitives";
+
+const NAV_LINKS = [
+  { label: "live now", href: "#live-now" },
+  { label: "how it works", href: "#how-it-works" },
+  { label: "pricing", href: "#pricing" },
+];
+
+const THEME_STORAGE_KEY = "theme";
 
 export function Nav() {
   const [isOpen, setIsOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [scrolled, setScrolled] = useState(
+    () => typeof window !== "undefined" && window.scrollY > 8,
+  );
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return savedTheme
+      ? savedTheme === "dark"
+      : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  });
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
+    document.documentElement.classList.toggle("dark", isDarkMode);
+  }, [isDarkMode]);
 
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 8);
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const savedTheme = window.localStorage.getItem("theme");
-    const shouldUseDark = savedTheme
-      ? savedTheme === "dark"
-      : mediaQuery.matches;
-
-    document.documentElement.classList.toggle("dark", shouldUseDark);
-    setIsDarkMode(shouldUseDark);
 
     const handleSystemThemeChange = (event: MediaQueryListEvent) => {
-      if (window.localStorage.getItem("theme")) return;
-      document.documentElement.classList.toggle("dark", event.matches);
+      if (window.localStorage.getItem(THEME_STORAGE_KEY)) return;
       setIsDarkMode(event.matches);
     };
 
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     mediaQuery.addEventListener("change", handleSystemThemeChange);
 
     return () => {
@@ -40,139 +50,134 @@ export function Nav() {
   const toggleDarkMode = () => {
     setIsDarkMode((prev) => {
       const next = !prev;
-      document.documentElement.classList.toggle("dark", next);
-      window.localStorage.setItem("theme", next ? "dark" : "light");
+      window.localStorage.setItem(THEME_STORAGE_KEY, next ? "dark" : "light");
       return next;
     });
   };
 
+  const closeMenu = () => setIsOpen(false);
+
   return (
-    <nav
+    <header
       className={cn(
-        "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
+        "fixed inset-x-0 top-0 z-50 transition-colors duration-300",
         scrolled
-          ? "bg-white/95 dark:bg-black/90 backdrop-blur-md border-b-2 border-black dark:border-white/10 py-3"
-          : "bg-transparent border-transparent py-5",
+          ? "border-b border-border bg-background/85 backdrop-blur-md"
+          : "border-b border-transparent",
       )}
     >
-      <div className="container mx-auto px-8 md:px-16 lg:px-24 flex items-center justify-between">
-        <Link to="/" className="group flex items-center gap-3">
-          <div className="relative w-10 h-10">
-            <div className="absolute inset-0 bg-black dark:bg-white translate-x-1 translate-y-1 transition-transform group-hover:translate-x-1.5 group-hover:translate-y-1.5"></div>
-            <div className="absolute inset-0 bg-white dark:bg-zinc-900 border-2 border-black dark:border-white/10 flex items-center justify-center p-1.5">
-              <img src="/talkbuddys.svg" alt="TalkBuddys" className="w-full h-full" />
-            </div>
-          </div>
-          <span className="text-2xl font-display font-black tracking-tighter text-black dark:text-white">
-            TalkBuddys
+      <div className={cn(CONTAINER, "flex h-16 items-center justify-between")}>
+        <Link to="/" className="flex items-baseline gap-1.5">
+          <span className="font-serif-display text-2xl tracking-[-0.01em] text-foreground">
+            talkbuddys
           </span>
+          <span className="mb-0.5 inline-block h-1.5 w-1.5 rounded-full bg-primary" />
         </Link>
 
-        {/* Desktop Nav */}
-        <div className="hidden md:flex items-center gap-10">
-          <div className="flex items-center gap-8 font-bold text-sm uppercase tracking-wide text-black dark:text-white">
+        <div className="hidden items-center gap-7 md:flex">
+          {NAV_LINKS.map((link) => (
             <a
-              href="#"
-              className="hover:text-primary transition-colors relative after:content-[''] after:absolute after:left-0 after:-bottom-1 after:w-0 after:h-0.5 after:bg-primary after:transition-all hover:after:w-full"
+              key={link.href}
+              href={link.href}
+              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
-              How it Works
+              {link.label}
             </a>
-            <a
-              href="#"
-              className="hover:text-primary transition-colors relative after:content-[''] after:absolute after:left-0 after:-bottom-1 after:w-0 after:h-0.5 after:bg-primary after:transition-all hover:after:w-full"
-            >
-              Features
-            </a>
-            <a
-              href="#"
-              className="hover:text-primary transition-colors relative after:content-[''] after:absolute after:left-0 after:-bottom-1 after:w-0 after:h-0.5 after:bg-primary after:transition-all hover:after:w-full"
-            >
-              Safety
-            </a>
-          </div>
-          <div className="flex items-center gap-4">
-            <button
-              onClick={toggleDarkMode}
-              className="w-10 h-10 rounded-full border-2 border-transparent hover:border-black/10 dark:hover:border-white/10 flex items-center justify-center text-black dark:text-white transition-colors"
-            >
-              {isDarkMode ? (
-                <Sun className="w-5 h-5" />
-              ) : (
-                <Moon className="w-5 h-5" />
-              )}
-            </button>
-            <Link
-              to="/login"
-              className="font-bold hover:text-primary text-black dark:text-white"
-            >
-              Log In
-            </Link>
-            <Link
-              to="/signup"
-              className="py-2.5 px-6 text-sm bg-black dark:bg-white text-white dark:text-black hover:bg-black/80 dark:hover:bg-white/90 hover:translate-x-0 hover:translate-y-0 hover:shadow-none shadow-[4px_4px_0px_0px_rgba(255,0,128,1)] border-transparent"
-            >
-              Sign Up
-            </Link>
-          </div>
+          ))}
+          <Link
+            to="/safety"
+            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            safety
+          </Link>
         </div>
 
-        {/* Mobile Toggle */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="hidden items-center gap-5 md:flex">
           <button
             onClick={toggleDarkMode}
-            className="p-2 text-black dark:text-white"
+            aria-label="Toggle theme"
+            className="text-muted-foreground transition-colors hover:text-foreground"
           >
             {isDarkMode ? (
-              <Sun className="w-6 h-6" />
+              <Sun className="h-4 w-4" />
             ) : (
-              <Moon className="w-6 h-6" />
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+          <Link
+            to="/login"
+            className="text-sm text-foreground/70 transition-colors hover:text-foreground"
+          >
+            log in
+          </Link>
+          <Link
+            to="/signup"
+            className="inline-flex h-10 items-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-foreground/85"
+          >
+            start free
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-3 md:hidden">
+          <button
+            onClick={toggleDarkMode}
+            aria-label="Toggle theme"
+            className="text-muted-foreground"
+          >
+            {isDarkMode ? (
+              <Sun className="h-5 w-5" />
+            ) : (
+              <Moon className="h-5 w-5" />
             )}
           </button>
           <button
-            className="p-2 border-2 border-black dark:border-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] active:translate-y-0.5 active:shadow-none bg-white dark:bg-black text-black dark:text-white transition-all"
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={() => setIsOpen((prev) => !prev)}
+            aria-label="Toggle menu"
+            className="text-foreground"
           >
-            {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Menu */}
+      {/* Mobile menu */}
       {isOpen && (
-        <div className="md:hidden absolute top-full left-0 right-0 bg-white dark:bg-black border-b-2 border-black dark:border-white/10 p-6 flex flex-col gap-6 shadow-[0px_4px_0px_0px_rgba(0,0,0,0.1)] animate-in slide-in-from-top-2 text-black dark:text-white">
-          <a
-            href="#"
-            className="font-display font-bold text-2xl hover:text-primary"
-          >
-            How it Works
-          </a>
-          <a
-            href="#"
-            className="font-display font-bold text-2xl hover:text-primary"
-          >
-            Features
-          </a>
-          <a
-            href="#"
-            className="font-display font-bold text-2xl hover:text-primary"
-          >
-            Safety
-          </a>
-          <Link
-            to="/login"
-            className="font-display font-bold text-2xl hover:text-primary block"
-          >
-            Log In
-          </Link>
-          <div className="h-px bg-gray-200 dark:bg-gray-800 w-full my-2"></div>
-          <Link
-            to="/signup"
-            className="w-full justify-center text-lg py-4 bg-black dark:bg-white text-white dark:text-black shadow-[4px_4px_0px_0px_rgba(255,0,128,1)]"
-          >
-            Sign Up
-          </Link>
+        <div className="border-t border-border bg-background md:hidden">
+          <div className={cn(CONTAINER, "flex flex-col py-4")}>
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={closeMenu}
+                className="border-b border-border py-3.5 text-base text-foreground"
+              >
+                {link.label}
+              </a>
+            ))}
+            <Link
+              to="/safety"
+              onClick={closeMenu}
+              className="border-b border-border py-3.5 text-base text-foreground"
+            >
+              safety
+            </Link>
+            <Link
+              to="/login"
+              onClick={closeMenu}
+              className="border-b border-border py-3.5 text-base text-foreground"
+            >
+              log in
+            </Link>
+            <Link
+              to="/signup"
+              onClick={closeMenu}
+              className="mt-5 inline-flex h-11 items-center justify-center rounded-full bg-foreground text-sm font-medium text-background"
+            >
+              start free
+            </Link>
+          </div>
         </div>
       )}
-    </nav>
+    </header>
   );
 }

@@ -1,192 +1,217 @@
-import { BrutalButton } from "@/components/ui/brutal-card";
-import {
-  MessageSquare,
-  Phone,
-  UserCheck,
-  Heart,
-  Shield,
-  Clock,
-  User,
-} from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ShieldCheck } from "lucide-react";
+import { Container, Cta, Hairline, SectionLabel, Ticker, TextLink } from "./Primitives";
 
-const features = [
+// ── How it works ("support that feels easy") ──────────────────
+
+const steps = [
   {
-    icon: UserCheck,
-    title: "Verified Humans",
+    title: "find someone who gets it",
     description:
-      "Every companion is ID-verified and interviewed. No bots, no fakes, just real connections.",
-    tag: "100% REAL",
+      "Browse verified companions by language, mood or vibe. Rates are shown upfront, so there are no surprises later.",
   },
   {
-    icon: Phone,
-    title: "Voice & Chat",
+    title: "start talking in seconds",
     description:
-      "Choose how you want to connect. Have a deep conversation over voice or a quick chat via text.",
-    tag: "YOUR CHOICE",
+      "Tap voice or video and you're connected. Prefer to type? Text chat is always one tap away.",
   },
   {
-    icon: Clock,
-    title: "Instant Connect",
+    title: "talk as long as you like",
     description:
-      "No scheduling, no waiting. Jump into a conversation instantly whenever you feel like talking.",
-    tag: "ZERO WAIT",
-  },
-  {
-    icon: Shield,
-    title: "Safe & Private",
-    description:
-      "Your privacy is our priority. Encrypted conversations and strict community guidelines.",
-    tag: "SECURE",
-  },
-  {
-    icon: Heart,
-    title: "Interest Matching",
-    description:
-      "Find someone who loves what you love. Music, movies, career, or just life advice.",
-    tag: "SMART MATCH",
-  },
-  {
-    icon: MessageSquare,
-    title: "Always Available",
-    description:
-      "Feeling lonely at 2 AM? Our global community ensures there's always someone ready to listen.",
-    tag: "24/7 SUPPORT",
+      "End whenever you want. You pay per minute from your wallet — no subscriptions, no lock-in.",
   },
 ];
 
-export function Features() {
+export function HowItWorks() {
   return (
-    <section className="py-24 bg-background border-t-2 border-border text-foreground">
-      <div className="container mx-auto px-8 md:px-16 lg:px-24">
-        <div className="text-center mb-16">
-          <span className="font-bold uppercase tracking-[0.2em] text-sm text-muted-foreground mb-2 block">
-            Premium Features
-          </span>
-          <h2 className="text-4xl md:text-5xl font-display font-black flex flex-col md:flex-row items-center justify-center gap-2 md:gap-4">
-            WHY CHOOSE{" "}
-            <span className="inline-block bg-gradient-to-r from-primary via-purple-600 to-primary text-white px-3 py-1 border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-              REALTALK
-            </span>
-          </h2>
-          <p className="text-xl text-muted-foreground max-w-2xl mx-auto mt-6">
-            We're bringing human connection back to the digital age with safety,
-            trust, and premium quality.
-          </p>
-        </div>
+    <section id="how-it-works" className="scroll-mt-20 py-20 md:py-28">
+      <Container>
+        <SectionLabel>support that feels easy</SectionLabel>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {features.map((feature, index) => (
+        <h2 className="mt-6 max-w-2xl font-serif-display text-4xl leading-[1.1] text-foreground sm:text-5xl">
+          three small steps and you&apos;re{" "}
+          <span className="italic text-primary">talking to someone</span>
+        </h2>
+
+        <div className="mt-14 grid gap-10 md:grid-cols-3 md:gap-0">
+          {steps.map((step, index) => (
             <div
-              key={index}
-              className="group relative flex flex-col border-2 border-border p-6 md:p-8 bg-card text-card-foreground shadow-[8px_8px_0px_0px_hsl(var(--border))] hover:shadow-[12px_12px_0px_0px_hsl(var(--border))] hover:-translate-y-1 transition-all duration-300 h-full"
+              key={step.title}
+              className={cnStep(index)}
             >
-              {/* Icon Box */}
-              <div className="w-14 h-14 bg-gradient-to-br from-pink-100 to-purple-100 border-2 border-border flex items-center justify-center mb-6 shadow-[4px_4px_0px_0px_hsl(var(--border))] group-hover:shadow-[4px_4px_0px_0px_rgba(255,0,128,0.2)] transition-shadow">
-                <feature.icon
-                  className="w-6 h-6 text-primary"
-                  strokeWidth={2.5}
-                />
-              </div>
-
-              <h3 className="text-xl font-black font-display uppercase tracking-tight mb-4">
-                {feature.title}
+              <span className="text-sm font-medium text-primary">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <h3 className="mt-4 text-lg font-semibold tracking-[-0.01em] text-foreground">
+                {step.title}
               </h3>
-              <p className="text-muted-foreground leading-relaxed text-sm mb-8 flex-grow">
-                {feature.description}
+              <p className="mt-3 max-w-xs text-[15px] leading-relaxed text-muted-foreground">
+                {step.description}
               </p>
-
-              {/* Footer Bar */}
-              <div className="w-full bg-foreground py-2 px-4 text-background text-xs font-bold uppercase tracking-wider text-center flex items-center justify-center gap-2 mt-auto">
-                {feature.tag}
-              </div>
             </div>
           ))}
+        </div>
+
+        <div className="mt-14 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+          <Cta to="/signup" size="lg">
+            get started free
+          </Cta>
+          <Cta to="/login" variant="outline" size="lg">
+            i already have an account
+          </Cta>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+function cnStep(index: number) {
+  return [
+    "flex flex-col",
+    index > 0 ? "md:border-l md:border-border md:pl-10" : "",
+    index < 2 ? "md:pr-10" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+// ── Moments ticker ("people call when...") ────────────────────
+
+const MOMENTS = [
+  "when the day was too much",
+  "before a hard conversation",
+  "when the house feels quiet",
+  "on a sleepless night",
+  "when good news needs sharing",
+  "just to hear a voice",
+  "when your friends are busy",
+  "because typing is exhausting",
+];
+
+export function Moments() {
+  return (
+    <section className="overflow-hidden border-y border-border py-16 md:py-20">
+      <Container>
+        <SectionLabel>people call when life feels like a lot</SectionLabel>
+      </Container>
+
+      <div className="mt-10 select-none">
+        <Ticker reverse>
+          <span className="inline-flex items-center">
+            {MOMENTS.slice(0, 4).map((moment) => (
+              <MomentCard key={moment} text={moment} />
+            ))}
+          </span>
+        </Ticker>
+        <div className="mt-5">
+          <Ticker>
+            <span className="inline-flex items-center">
+              {MOMENTS.slice(4).map((moment) => (
+                <MomentCard key={moment} text={moment} />
+              ))}
+            </span>
+          </Ticker>
         </div>
       </div>
     </section>
   );
 }
 
-const steps = [
+function MomentCard({ text }: { text: string }) {
+  return (
+    <span className="mx-2.5 inline-flex w-72 flex-col rounded-2xl border border-border bg-card px-5 py-4 sm:w-80">
+      <span className="font-serif-display text-xl italic leading-snug text-foreground">
+        “{text}”
+      </span>
+      <span className="mt-2 text-xs text-muted-foreground">
+        a real moment on talkbuddys
+      </span>
+    </span>
+  );
+}
+
+// ── Features (editorial list) ─────────────────────────────────
+
+const features = [
   {
-    num: "01",
-    title: "CHOOSE A COMPANION",
-    desc: "Browse verified companions based on interests, language, or mood. Find someone who truly gets you.",
-    footer: "GIRL OR BOY - YOUR CHOICE",
-    icon: User,
+    title: "verified humans, never bots",
+    description:
+      "Every companion clears an ID check and a conversation review before they take their first call.",
   },
   {
-    num: "02",
-    title: "START A SESSION",
-    desc: "Connect instantly via voice call or text chat. No scheduling, no waiting — just genuine conversation.",
-    footer: "VOICE • TEXT • ANYTIME",
-    icon: MessageSquare,
+    title: "voice, video or text",
+    description:
+      "Pick the format that fits your mood — and switch mid-conversation whenever you like.",
   },
   {
-    num: "03",
-    title: "ENJOY THE CONVERSATION",
-    desc: "Relax and enjoy a genuine, meaningful conversation. End whenever you want — no pressure, no commitments.",
-    footer: "NO PRESSURE • YOUR PACE",
-    icon: Heart,
+    title: "match on what matters",
+    description:
+      "Filter by language, mood and interests, so conversations start somewhere real.",
+  },
+  {
+    title: "safe and moderated",
+    description:
+      "Report and block tools live inside every session, backed by strict community guidelines.",
+  },
+  {
+    title: "always someone online",
+    description:
+      "2 am or 2 pm — companions are online across time zones, every day of the week.",
   },
 ];
 
-export function HowItWorks() {
+export function Features() {
   return (
-    <section className="py-24 bg-background border-t-2 border-border text-foreground">
-      <div className="container mx-auto px-8 md:px-16 lg:px-24">
-        <div className="text-center mb-20">
-          <span className="font-bold uppercase tracking-[0.2em] text-sm text-muted-foreground mb-2 block">
-            Simple Process
-          </span>
-          <h2 className="text-4xl md:text-5xl font-display font-black flex flex-col md:flex-row items-center justify-center gap-2 md:gap-4">
-            HOW IT{" "}
-            <span className="inline-block bg-gradient-to-r from-primary via-purple-600 to-primary text-white px-3 py-1 border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-              WORKS
-            </span>
-          </h2>
-        </div>
+    <section id="features" className="scroll-mt-20 py-20 md:py-28">
+      <Container>
+        <SectionLabel>small things that make it easier</SectionLabel>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {steps.map((step, i) => (
-            <div
-              key={i}
-              className="group relative flex flex-col border-2 border-border p-6 md:p-8 bg-card text-card-foreground shadow-[8px_8px_0px_0px_hsl(var(--border))] hover:shadow-[12px_12px_0px_0px_hsl(var(--border))] hover:-translate-y-1 transition-all duration-300"
-            >
-              {/* Number Tag */}
-              <div className="w-10 h-10 bg-foreground text-background font-bold flex items-center justify-center text-sm border-2 border-border mb-6">
-                {step.num}
-              </div>
+        <h2 className="mt-6 max-w-2xl font-serif-display text-4xl leading-[1.1] text-foreground sm:text-5xl">
+          everything you need to feel{" "}
+          <span className="italic text-primary">a little lighter</span>
+        </h2>
 
-              {/* Icon Box */}
-              <div className="w-14 h-14 bg-gradient-to-br from-pink-100 to-purple-100 border-2 border-border flex items-center justify-center mb-6 shadow-[4px_4px_0px_0px_hsl(var(--border))] group-hover:shadow-[4px_4px_0px_0px_rgba(255,0,128,0.2)] transition-shadow">
-                <step.icon className="w-6 h-6 text-primary" strokeWidth={2.5} />
-              </div>
-
-              <h3 className="text-xl font-black font-display uppercase tracking-tight mb-4">
-                {step.title}
-              </h3>
-              <p className="text-muted-foreground leading-relaxed text-sm mb-8 flex-grow">
-                {step.desc}
-              </p>
-
-              {/* Footer Bar */}
-              <div className="w-full bg-foreground py-2 px-4 text-background text-xs font-bold uppercase tracking-wider text-center flex items-center justify-center gap-2 mt-auto">
-                {step.footer}
+        <div className="mt-14">
+          {features.map((feature, index) => (
+            <div key={feature.title}>
+              {index > 0 && <Hairline />}
+              <div className="grid gap-2 py-7 sm:grid-cols-[240px_1fr] sm:gap-10">
+                <h3 className="text-[15px] font-semibold text-foreground">
+                  {feature.title}
+                </h3>
+                <p className="max-w-xl text-[15px] leading-relaxed text-muted-foreground">
+                  {feature.description}
+                </p>
               </div>
             </div>
           ))}
         </div>
 
-        <div className="mt-16 text-center">
-          <p className="text-muted-foreground mb-8 text-sm">
-            It's that simple. No complicated sign-ups, no commitments.
-          </p>
-          <BrutalButton className="bg-gradient-to-r from-primary via-purple-600 to-primary text-white px-10 py-5 text-sm font-bold tracking-widest uppercase hover:opacity-90 border-2 border-border shadow-[4px_4px_0px_0px_hsl(var(--border))] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_hsl(var(--border))] transition-all bg-[length:200%_auto] animate-gradient">
-            Get Started Now
-          </BrutalButton>
+        <div className="mt-12 flex flex-col items-start gap-5 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3.5">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                respect is the baseline, not a feature.
+              </span>{" "}
+              TalkBuddys is strictly non-adult. Harassment and exploitation are
+              removed at the door, and every companion is a verified adult who
+              agreed to our guidelines.
+            </p>
+          </div>
+          <Link
+            to="/safety"
+            className="shrink-0 text-sm text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+          >
+            read trust &amp; safety →
+          </Link>
         </div>
-      </div>
+
+        <p className="mt-10 text-sm text-muted-foreground">
+          wondering where to begin?{" "}
+          <TextLink href="#live-now">see who&apos;s online right now</TextLink>
+        </p>
+      </Container>
     </section>
   );
 }

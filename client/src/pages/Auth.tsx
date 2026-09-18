@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
-import { BrutalCard, BrutalButton } from "@/components/ui/brutal-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Loader2, CheckCircle2, XCircle, User, Headphones } from "lucide-react";
@@ -47,7 +46,7 @@ export default function AuthPage({
   useEffect(() => {
     if (showOtp) return;
     if (!isSessionLoading && session?.user) {
-      const role = (session.user as any).role;
+      const role = (session.user as { role?: string } | undefined)?.role;
       if (role === "admin") {
         window.location.href = getAdminBasePath() || "/admin";
       } else if (role === "companion") {
@@ -117,7 +116,12 @@ export default function AuthPage({
           email,
           password,
           role: isCompanion ? "companion" : "user",
-        } as any);
+        } as {
+          name: string;
+          email: string;
+          password: string;
+          role: "companion" | "user";
+        });
 
         if (error) {
           analytics.auth.loginFailed(error.message || "Signup failed", { email, role: isCompanion ? "companion" : "user" });
@@ -204,7 +208,9 @@ export default function AuthPage({
           return;
         }
 
-        const user = data?.user as any;
+        const user = data?.user as
+          | { id?: string; role?: string }
+          | undefined;
         analytics.auth.loginSuccess({ userId: user?.id, role: user?.role, email });
 
         toast({
@@ -221,7 +227,7 @@ export default function AuthPage({
           window.location.href = "/dashboard";
         }
       }
-    } catch (err) {
+    } catch {
       toast({
         title: "Something went wrong",
         description: "Please try again later.",
@@ -275,7 +281,7 @@ export default function AuthPage({
       } else {
         window.location.href = "/dashboard";
       }
-    } catch (err) {
+    } catch {
       toast({
         title: "Verification failed",
         description: "Something went wrong. Please try again.",
@@ -287,60 +293,49 @@ export default function AuthPage({
   };
 
   return (
-    <div className="min-h-screen w-full bg-background flex flex-col relative overflow-hidden">
-      {/* Background Decor */}
-      <div className="absolute top-0 right-0 w-full h-full overflow-hidden z-0 pointer-events-none">
-        <div className="absolute -top-20 -right-20 w-[600px] h-[600px] bg-gradient-to-br from-primary/20 to-purple-500/20 rounded-full blur-[100px] opacity-60" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-yellow-300/20 rounded-full blur-[80px] opacity-40" />
-      </div>
-
-      <div className="container mx-auto px-6 py-8 relative z-10 flex-1 flex flex-col">
-        <header className="flex justify-between items-center mb-8 md:mb-12">
-          <Link to="/" className="group flex items-center gap-3">
-            <div className="relative w-10 h-10">
-              <div className="absolute inset-0 bg-black dark:bg-zinc-200 translate-x-1 translate-y-1 transition-transform group-hover:translate-x-1.5 group-hover:translate-y-1.5"></div>
-              <div className="absolute inset-0 bg-white dark:bg-zinc-900 border-2 border-border flex items-center justify-center p-1.5">
-                <img src="/talkbuddys.svg" alt="TalkBuddys" className="w-full h-full" />
-              </div>
-            </div>
-            <span className="text-2xl font-display font-black tracking-tighter">
-              TalkBuddys
+    <div className="flex min-h-screen w-full flex-col bg-background">
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 py-8">
+        <header className="mb-10 flex items-center justify-between md:mb-14">
+          <Link to="/" className="flex items-baseline gap-1.5">
+            <span className="font-serif-display text-2xl tracking-[-0.01em] text-foreground">
+              talkbuddys
             </span>
+            <span className="mb-0.5 inline-block h-1.5 w-1.5 rounded-full bg-primary" />
           </Link>
 
           <Link
             to="/"
-            className="flex items-center gap-2 font-bold hover:text-primary transition-colors"
+            className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="w-4 h-4" /> Back
+            <ArrowLeft className="h-4 w-4" /> back to home
           </Link>
         </header>
 
-        <main className="flex-1 flex items-center justify-center pb-12">
+        <main className="flex flex-1 items-center justify-center pb-12">
           <div className="w-full max-w-md">
-            <BrutalCard className="p-8 md:p-10 shadow-[8px_8px_0px_0px_hsl(var(--border))]">
-              <div className="text-center mb-8">
-                <h1 className="text-3xl font-display font-black mb-2">
+            <div className="rounded-3xl border border-border bg-card p-8 sm:p-10">
+              <div className="mb-8">
+                <h1 className="font-serif-display text-4xl leading-[1.1] text-foreground sm:text-[2.75rem]">
                   {showOtp
-                    ? "Verify your email"
+                    ? "check your email"
                     : mode === "login"
-                    ? "Welcome Back"
-                    : "Create Your Account"}
+                    ? "welcome back"
+                    : "create your account"}
                 </h1>
-                <p className="text-muted-foreground">
+                <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
                   {showOtp
-                    ? `We've sent a 6-digit code to ${email}.`
+                    ? `we sent a 6-digit code to ${email}.`
                     : mode === "login"
-                    ? "Enter your credentials to access your account."
-                    : "Sign up to start connecting with real people."}
+                    ? "log in to pick up where you left off."
+                    : "sign up to start connecting with real people."}
                 </p>
               </div>
 
               {showOtp ? (
                 <form onSubmit={handleVerifyOtp} className="space-y-6">
                   <div className="space-y-2">
-                    <Label htmlFor="otp" className="font-bold">
-                      Verification Code
+                    <Label htmlFor="otp" className="text-sm font-medium">
+                      verification code
                     </Label>
                     <Input
                       id="otp"
@@ -348,43 +343,43 @@ export default function AuthPage({
                       required
                       value={otp}
                       onChange={(e) => setOtp(e.target.value)}
-                      className="border-2 border-border h-12 text-center text-2xl tracking-widest shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
+                      className="h-12 rounded-xl border-border bg-background text-center text-xl tracking-[0.4em] focus-visible:ring-primary/40"
                       maxLength={6}
                     />
                   </div>
-                  <BrutalButton
+                  <button
                     type="submit"
                     disabled={isVerifyingOtp}
-                    className="w-full h-14 text-lg bg-black text-white dark:bg-white dark:text-black hover:bg-gray-900 dark:hover:bg-white/90 border-transparent shadow-[4px_4px_0px_0px_rgba(255,0,128,1)] hover:shadow-[2px_2px_0px_0px_rgba(255,0,128,1)]"
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-[15px] font-medium text-background transition-colors hover:bg-foreground/85 disabled:opacity-60"
                   >
                     {isVerifyingOtp ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      "Verify & Continue"
+                      "verify & continue"
                     )}
-                  </BrutalButton>
+                  </button>
                 </form>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-6">
                   {mode === "signup" && (
                   <div className="space-y-2">
-                    <Label htmlFor="name" className="font-bold">
-                      Full Name
+                    <Label htmlFor="name" className="text-sm font-medium">
+                      full name
                     </Label>
                     <Input
                       id="name"
-                      placeholder="Jane Doe"
+                      placeholder="jane doe"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
+                      className="h-12 rounded-xl border-border bg-background focus-visible:ring-primary/40"
                     />
                   </div>
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="email" className="font-bold">
-                    Email Address
+                  <Label htmlFor="email" className="text-sm font-medium">
+                    email
                   </Label>
                   <Input
                     id="email"
@@ -393,7 +388,7 @@ export default function AuthPage({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
+                    className="h-12 rounded-xl border-border bg-background focus-visible:ring-primary/40"
                   />
                   {mode === "signup" && emailStatus !== "idle" && (
                     <div className="flex items-center gap-2 text-sm mt-1">
@@ -426,16 +421,16 @@ export default function AuthPage({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label htmlFor="password" className="font-bold">
-                      Password
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password" className="text-sm font-medium">
+                      password
                     </Label>
                     {mode === "login" && (
                       <Link
                         to="/forgot-password"
-                        className="text-xs font-bold text-primary hover:underline"
+                        className="text-xs text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground hover:decoration-foreground"
                       >
-                        Forgot?
+                        forgot?
                       </Link>
                     )}
                   </div>
@@ -448,7 +443,7 @@ export default function AuthPage({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     onFocus={() => setPasswordTouched(true)}
-                    className="border-2 border-border h-12 shadow-[2px_2px_0px_0px_hsl(var(--border))] focus-visible:ring-primary focus-visible:ring-offset-0 focus-visible:shadow-[4px_4px_0px_0px_hsl(var(--border))] transition-all"
+                    className="h-12 rounded-xl border-border bg-background focus-visible:ring-primary/40"
                   />
                   {mode === "signup" && passwordTouched && (
                     <div className="mt-3 space-y-1.5">
@@ -471,62 +466,89 @@ export default function AuthPage({
                   )}
                 </div>
 
-                <BrutalButton
+                <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full h-14 text-lg bg-black text-white dark:bg-white dark:text-black hover:bg-gray-900 dark:hover:bg-white/90 border-transparent shadow-[4px_4px_0px_0px_rgba(255,0,128,1)] hover:shadow-[2px_2px_0px_0px_rgba(255,0,128,1)]"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-[15px] font-medium text-background transition-colors hover:bg-foreground/85 disabled:opacity-60"
                 >
                   {isLoading ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                   ) : mode === "login" ? (
-                    "Log In"
+                    "log in"
                   ) : (
-                    "Sign Up"
+                    "create account"
                   )}
-                </BrutalButton>
+                </button>
 
                 {mode === "signup" && (
-                  <div className="space-y-3 pt-4">
-                    <Label className="font-bold text-base">I want to join as a:</Label>
-                    <div className="grid grid-cols-2 gap-4">
-                      <button
-                        type="button"
-                        onClick={() => setIsCompanion(false)}
-                        className={`flex flex-col items-center justify-center p-4 border-2 rounded-xl transition-all ${
-                          !isCompanion 
-                            ? "border-primary bg-primary/10 shadow-[4px_4px_0px_0px_hsl(var(--primary))] scale-[1.02]" 
-                            : "border-border bg-card hover:bg-accent hover:border-primary/50"
-                        }`}
-                      >
-                        <div className={`p-3 rounded-full mb-2 ${!isCompanion ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
-                          <User className="w-6 h-6" />
-                        </div>
-                        <span className="font-bold text-base">User</span>
-                        <span className="text-[10px] text-muted-foreground mt-1 text-center leading-tight">Find someone<br/>to talk to</span>
-                      </button>
-                      
-                      <button
-                        type="button"
-                        onClick={() => setIsCompanion(true)}
-                        className={`flex flex-col items-center justify-center p-4 border-2 rounded-xl transition-all ${
-                          isCompanion 
-                            ? "border-primary bg-primary/10 shadow-[4px_4px_0px_0px_hsl(var(--primary))] scale-[1.02]" 
-                            : "border-border bg-card hover:bg-accent hover:border-primary/50"
-                        }`}
-                      >
-                        <div className={`p-3 rounded-full mb-2 ${isCompanion ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
-                          <Headphones className="w-6 h-6" />
-                        </div>
-                        <span className="font-bold text-base">Companion</span>
-                        <span className="text-[10px] text-muted-foreground mt-1 text-center leading-tight">Listen and<br/>get paid</span>
-                      </button>
+                  <div className="space-y-3 pt-2">
+                    <Label className="text-sm font-medium">
+                      i want to join as
+                    </Label>
+                    <div className="space-y-2.5">
+                      {[
+                        {
+                          value: false,
+                          icon: User,
+                          title: "a member",
+                          hint: "find someone to talk to",
+                        },
+                        {
+                          value: true,
+                          icon: Headphones,
+                          title: "a companion",
+                          hint: "listen and get paid",
+                        },
+                      ].map((option) => {
+                        const selected = isCompanion === option.value;
+                        return (
+                          <button
+                            key={option.title}
+                            type="button"
+                            onClick={() => setIsCompanion(option.value)}
+                            className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition-colors ${
+                              selected
+                                ? "border-foreground/50 bg-secondary/60"
+                                : "border-border bg-card hover:border-foreground/25"
+                            }`}
+                          >
+                            <span
+                              className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                                selected
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              <option.icon className="h-4 w-4" />
+                            </span>
+                            <span>
+                              <span className="block text-sm font-medium text-foreground">
+                                {option.title}
+                              </span>
+                              <span className="block text-xs text-muted-foreground">
+                                {option.hint}
+                              </span>
+                            </span>
+                            <span
+                              aria-hidden
+                              className={`ml-auto inline-block h-4 w-4 rounded-full border ${
+                                selected
+                                  ? "border-primary bg-primary"
+                                  : "border-border"
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
                     </div>
 
                     {isCompanion && (
-                      <div className="text-xs text-muted-foreground bg-muted/50 border border-border/50 rounded-md p-3 mt-4 animate-in fade-in slide-in-from-top-2">
-                        <span className="font-semibold block mb-1 text-foreground">Companion Onboarding:</span>
-                        After verifying your email you'll be asked to record a
-                        short voice introduction, which our admin team will
+                      <div className="mt-4 animate-in rounded-2xl border border-border bg-muted/50 p-4 text-xs leading-relaxed text-muted-foreground fade-in slide-in-from-top-2">
+                        <span className="mb-1 block font-semibold text-foreground">
+                          companion onboarding:
+                        </span>
+                        after verifying your email you&apos;ll be asked to
+                        record a short voice introduction, which our team will
                         review before you can take calls.
                       </div>
                     )}
@@ -536,31 +558,31 @@ export default function AuthPage({
               )}
 
               {!showOtp && (
-                <div className="mt-8 text-center text-sm font-medium">
+                <div className="mt-8 text-center text-sm text-muted-foreground">
                   {mode === "login" ? (
                     <p>
-                      Don't have an account?{" "}
+                      new here?{" "}
                       <Link
                         to="/signup"
-                        className="text-primary font-bold hover:underline"
+                        className="text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
                       >
-                        Sign up
+                        create an account
                       </Link>
                     </p>
                   ) : (
                     <p>
-                      Already have an account?{" "}
+                      already have an account?{" "}
                       <Link
                         to="/login"
-                        className="text-primary font-bold hover:underline"
+                        className="text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
                       >
-                        Log in
+                        log in
                       </Link>
                     </p>
                   )}
                 </div>
               )}
-            </BrutalCard>
+            </div>
           </div>
         </main>
       </div>

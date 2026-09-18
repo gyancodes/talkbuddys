@@ -1,16 +1,17 @@
-import { useState, useEffect, useRef } from "react";
-import { useNavigate, Link } from "@tanstack/react-router";
-import { Phone, Video } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { BadgeCheck } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   DISPLAY_VIDEO_CALL_RATE,
   DISPLAY_VOICE_CALL_RATE,
   getDisplayedRate,
 } from "@/lib/callRates";
+import { CONTAINER, SectionLabel } from "./Primitives";
 
 interface OnlineCompanion {
   id: string;
-  name: string;
+  name?: string;
   avatar?: string;
   bio?: string;
   priceVoice?: number;
@@ -23,131 +24,109 @@ interface OnlineCompanion {
   languages?: string[];
 }
 
-// ─── Single Online Card ───────────────────────────────────────────
+const voiceRate = getDisplayedRate("voice");
+const videoRate = getDisplayedRate("video");
 
-function OnlineCard({
+// ── Companion card (flat, calm) ───────────────────────────────
+
+function CompanionCard({
   companion,
   onCall,
 }: {
   companion: OnlineCompanion;
   onCall: (id: string, type: "voice" | "video") => void;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const name = companion.name?.trim() || "companion";
   const imgSrc =
-    companion.avatar ||
-    `https://i.pravatar.cc/400?u=${companion.id}`;
-  const voiceRate = getDisplayedRate("voice");
-  const videoRate = getDisplayedRate("video");
+    companion.avatar || `https://i.pravatar.cc/400?u=${companion.id}`;
 
   return (
-    <div className="group relative flex-shrink-0 w-[180px] sm:w-[200px] rounded-2xl overflow-hidden bg-[#1a1a2e] border border-white/5 shadow-lg transition-transform duration-300 hover:scale-[1.03]">
-      {/* Image */}
-      <div className="relative h-[220px] sm:h-[250px] overflow-hidden">
-        <img
-          src={imgSrc}
-          alt={companion.name}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-          loading="lazy"
-        />
+    <div className="group w-44 shrink-0 sm:w-48">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-card">
+        {imgFailed ? (
+          <div className="grid aspect-[3/4] w-full place-items-center bg-secondary text-3xl text-muted-foreground">
+            {name.charAt(0)}
+          </div>
+        ) : (
+          <img
+            src={imgSrc}
+            alt={name}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="aspect-[3/4] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+          />
+        )}
 
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-
-        {/* ONLINE badge */}
-        <div className="absolute top-3 right-3">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-[11px] font-bold text-white">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
-            </span>
-ONLINE
+        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-background/85 px-2.5 py-1 text-[10px] font-medium text-foreground backdrop-blur-sm">
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
           </span>
-        </div>
+          online
+        </span>
 
-        {/* Name overlay */}
-        <div className="absolute bottom-3 left-3 right-3">
-          <h3 className="text-white font-bold text-lg leading-tight drop-shadow-lg truncate">
-            {companion.name}
-          </h3>
-        </div>
+        <p className="absolute inset-x-3 bottom-2.5 flex items-center gap-1 text-sm font-semibold text-white drop-shadow-md">
+          <span className="truncate">{name}</span>
+          {companion.verified !== false && (
+            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+          )}
+        </p>
       </div>
 
-      {/* Call Buttons */}
-      <div className="p-2.5 space-y-1.5">
+      <div className="mt-2.5 flex items-center justify-between px-0.5">
         <button
           onClick={() => onCall(companion.id, "voice")}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-[13px] font-semibold transition-colors"
+          className="text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
-          <Phone className="w-3.5 h-3.5" />
-          <span>Voice Call</span>
-          <span className="ml-auto text-emerald-300/80 text-[12px]">
-            • ₹{voiceRate}*/min
-          </span>
+          voice ₹{voiceRate}*/min
         </button>
         <button
           onClick={() => onCall(companion.id, "video")}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-400 text-[13px] font-semibold transition-colors"
+          className="text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
-          <Video className="w-3.5 h-3.5" />
-          <span>Video Call</span>
-          <span className="ml-auto text-purple-300/80 text-[12px]">
-            • ₹{videoRate}*/min
-          </span>
+          video ₹{videoRate}*/min
         </button>
       </div>
     </div>
   );
 }
 
-// ─── Marquee Row ────────────────────────────────────────────────
+// ── Scrolling row ─────────────────────────────────────────────
 
-function MarqueeRow({
+function CompanionRow({
   companions,
-  direction = "left",
-  speed = 30,
   onCall,
 }: {
   companions: OnlineCompanion[];
-  direction?: "left" | "right";
-  speed?: number;
   onCall: (id: string, type: "voice" | "video") => void;
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  // Duplicate items for seamless loop
+  const rowRef = useRef<HTMLDivElement>(null);
   const items = [...companions, ...companions];
 
-  const animDir = direction === "left" ? "marquee-left" : "marquee-right";
-  const duration = `${companions.length * speed}s`;
-
   return (
-    <div className="overflow-hidden py-2 relative">
-      {/* Fade edges */}
-      <div className="absolute left-0 top-0 bottom-0 w-12 sm:w-20 bg-gradient-to-r from-[#0a0a0f] to-transparent z-10 pointer-events-none" />
-      <div className="absolute right-0 top-0 bottom-0 w-12 sm:w-20 bg-gradient-to-l from-[#0a0a0f] to-transparent z-10 pointer-events-none" />
-
+    <div className="mask-fade-x pause-on-hover overflow-hidden">
       <div
-        ref={scrollRef}
-        className={`flex gap-4 ${animDir}`}
-        style={{
-          animationDuration: duration,
-          width: "max-content",
-        }}
+        ref={rowRef}
+        className="animate-ticker flex w-max gap-5 px-2 py-1"
         onMouseEnter={() => {
-          if (scrollRef.current) scrollRef.current.style.animationPlayState = "paused";
+          if (rowRef.current)
+            rowRef.current.style.animationPlayState = "paused";
         }}
         onMouseLeave={() => {
-          if (scrollRef.current) scrollRef.current.style.animationPlayState = "running";
+          if (rowRef.current)
+            rowRef.current.style.animationPlayState = "running";
         }}
       >
         {items.map((c, i) => (
-          <OnlineCard key={`${c.id}-${i}`} companion={c} onCall={onCall} />
+          <CompanionCard key={`${c.id}-${i}`} companion={c} onCall={onCall} />
         ))}
       </div>
     </div>
   );
 }
 
-// ─── Main Export ────────────────────────────────────────────────
+// ── Section ───────────────────────────────────────────────────
 
 export function OnlineCompanions() {
   const navigate = useNavigate();
@@ -161,125 +140,97 @@ export function OnlineCompanions() {
         const list = (data.companions || data || []) as OnlineCompanion[];
         setCompanions(list);
       } catch {
-        // Silently fail
+        // Quietly fall back to showcase profiles
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchCompanions();
-    // Refresh every 60 seconds
     const interval = setInterval(fetchCompanions, 60000);
     return () => clearInterval(interval);
   }, []);
 
-  const handleCall = (_id: string, _type: "voice" | "video") => {
-    // Redirect to login — user must sign up to call
-    navigate({ to: "/login" });
+  const handleCall = () => {
+    // Sign-up required before a call can be placed
+    void navigate({ to: "/login" });
   };
 
-  const dummyCompanions: OnlineCompanion[] = [
-    { id: "dummy-1", name: "Aisha", avatar: "https://i.pravatar.cc/400?img=47", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-2", name: "Rohan", avatar: "https://i.pravatar.cc/400?img=11", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-3", name: "Priya", avatar: "https://i.pravatar.cc/400?img=44", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-4", name: "Kabir", avatar: "https://i.pravatar.cc/400?img=53", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-5", name: "Neha", avatar: "https://i.pravatar.cc/400?img=49", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-6", name: "Arjun", avatar: "https://i.pravatar.cc/400?img=60", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-7", name: "Simran", avatar: "https://i.pravatar.cc/400?img=32", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
-    { id: "dummy-8", name: "Vikram", avatar: "https://i.pravatar.cc/400?img=68", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
-  ];
-
-  const onlineCompanions = companions.filter(
-    (c) => c.isOnline || c.presenceState === "online",
+  const showcase = useMemo<OnlineCompanion[]>(
+    () => [
+      { id: "s1", name: "Aisha", avatar: "https://i.pravatar.cc/400?img=47", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+      { id: "s2", name: "Rohan", avatar: "https://i.pravatar.cc/400?img=11", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+      { id: "s3", name: "Priya", avatar: "https://i.pravatar.cc/400?img=44", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+      { id: "s4", name: "Kabir", avatar: "https://i.pravatar.cc/400?img=53", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+      { id: "s5", name: "Neha", avatar: "https://i.pravatar.cc/400?img=49", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+      { id: "s6", name: "Arjun", avatar: "https://i.pravatar.cc/400?img=60", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+      { id: "s7", name: "Simran", avatar: "https://i.pravatar.cc/400?img=32", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+      { id: "s8", name: "Vikram", avatar: "https://i.pravatar.cc/400?img=68", priceVoice: DISPLAY_VOICE_CALL_RATE, priceVideo: DISPLAY_VIDEO_CALL_RATE, isOnline: true },
+    ],
+    [],
   );
-  const allCompanions = companions.length > 0 ? companions : [];
 
-  // Show online first, then pad with offline ones, and finally add dummy data if we don't have enough real ones
-  let displayList =
-    onlineCompanions.length >= 4
-      ? onlineCompanions
-      : [...onlineCompanions, ...allCompanions.filter((c) => !c.isOnline)];
-      
-  // if we still have less than 6 items, pad with dummy data
-  if (displayList.length < 6) {
-    const needed = 6 - displayList.length;
-    displayList = [...displayList, ...dummyCompanions.slice(0, needed)];
-  }
+  const displayList = useMemo(() => {
+    const online = companions.filter(
+      (c) => c.isOnline || c.presenceState === "online",
+    );
+    const pool =
+      online.length >= 4
+        ? online
+        : [...online, ...companions.filter((c) => !c.isOnline)];
+    if (pool.length >= 6) return pool;
+    return [...pool, ...showcase.slice(0, 6 - pool.length)];
+  }, [companions, showcase]);
 
-  if (isLoading) {
-    return (
-      <section className="py-12 bg-[#0a0a0f]">
-        <div className="container mx-auto px-6">
-          <div className="flex items-center gap-3 mb-8">
-            <span className="relative flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
-            </span>
-            <h2 className="text-2xl font-bold text-white">Online Now</h2>
-          </div>
-          <div className="flex gap-4 overflow-hidden">
-            {[...Array(5)].map((_, i) => (
+  const onlineCount = companions.filter(
+    (c) => c.isOnline || c.presenceState === "online",
+  ).length;
+
+  return (
+    <section
+      id="live-now"
+      className="scroll-mt-20 border-y border-border py-16 md:py-20"
+    >
+      <div className={CONTAINER}>
+        <div className="flex items-end justify-between gap-6">
+          <SectionLabel>
+            live right now
+            {onlineCount > 0 ? ` · ${onlineCount} online` : ""}
+          </SectionLabel>
+          <Link
+            to="/login"
+            className="text-sm text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+          >
+            join to call →
+          </Link>
+        </div>
+      </div>
+
+      <div className="mt-9">
+        {isLoading ? (
+          <div className="flex gap-5 overflow-hidden px-2">
+            {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="flex-shrink-0 w-[180px] sm:w-[200px] h-[320px] rounded-2xl bg-white/5 animate-pulse"
+                className="h-[300px] w-44 shrink-0 animate-pulse rounded-2xl bg-secondary sm:w-48"
               />
             ))}
           </div>
-        </div>
-      </section>
-    );
-  }
-
-  if (displayList.length === 0) return null;
-
-  return (
-    <section className="py-12 md:py-16 bg-[#0a0a0f] relative overflow-hidden">
-      {/* Ambient Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-0 right-0 w-[400px] h-[200px] bg-pink-600/8 rounded-full blur-[100px] pointer-events-none" />
-
-      <div className="container mx-auto px-6 relative z-10">
-        {/* Section Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center gap-3">
-            <span className="relative flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
-            </span>
-            <h2 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-              Online Now
-            </h2>
-            {onlineCompanions.length > 0 && (
-              <span className="text-sm text-gray-400 font-medium hidden sm:block">
-                {onlineCompanions.length} online
-              </span>
-            )}
-          </div>
-          <button
-            onClick={() => navigate({ to: "/signup" })}
-            className="text-sm font-semibold text-purple-400 hover:text-purple-300 transition-colors"
-          >
-            Join to call →
-          </button>
-        </div>
-
-        {/* Marquee Row */}
-        <div className="space-y-4">
-          <MarqueeRow companions={displayList} direction="left" speed={25} onCall={handleCall} />
-        </div>
-
-        {/* Promotional-rate disclosure */}
-        <p className="text-center text-xs text-gray-500 mt-5">
-          *Promotional rates shown. Actual per-minute charges &amp; coin value
-          apply as per{" "}
-          <Link
-            to="/payment-policy"
-            className="underline text-purple-400 hover:text-purple-300"
-          >
-            Payment Policy
-          </Link>
-        </p>
+        ) : (
+          <CompanionRow companions={displayList} onCall={handleCall} />
+        )}
       </div>
+
+      <p className="mt-8 px-6 text-center text-xs leading-relaxed text-muted-foreground">
+        profiles shown are illustrative until you sign in · rates marked * are
+        promotional — see the{" "}
+        <Link
+          to="/payment-policy"
+          className="underline decoration-border underline-offset-2 hover:decoration-foreground"
+        >
+          payment policy
+        </Link>
+      </p>
     </section>
   );
 }

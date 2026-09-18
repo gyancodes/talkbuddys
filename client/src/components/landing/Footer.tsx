@@ -1,277 +1,173 @@
-import { BrutalButton } from "@/components/ui/brutal-card";
-import { Heart, Instagram, Twitter, Linkedin } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { Heart, Instagram, Linkedin, Twitter } from "lucide-react";
+import { Container, Cta, StoreButtons, TextLink } from "./Primitives";
+
+const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.threebrainstech.talkbuddys&hl=en_IN";
 
 export function CTA() {
   return (
-    <section className="py-24 bg-gradient-to-r from-pink-50 via-purple-50 to-red-50 dark:from-zinc-900 dark:via-zinc-950 dark:to-zinc-900 text-zinc-900 dark:text-zinc-50 border-t-2 border-border relative overflow-hidden">
-      <div className="container mx-auto px-8 md:px-16 lg:px-24 relative z-10">
-        <div className="flex flex-col lg:flex-row items-center justify-between gap-16">
-          <div className="flex-1 text-center lg:text-left">
-            <span className="inline-block px-3 py-1 mb-6 text-xs font-bold uppercase tracking-widest text-primary border-2 border-border bg-card shadow-[4px_4px_0px_0px_hsl(var(--border))]">
-              Start Your Journey
-            </span>
-            <h2 className="text-4xl md:text-6xl font-display font-black mb-6 leading-tight">
-              Just Want Someone <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-purple-600 to-primary animate-gradient">
-                To Talk To?
-              </span>
-            </h2>
-            <p className="text-xl md:text-2xl mb-10 text-muted-foreground font-medium max-w-lg mx-auto lg:mx-0 leading-relaxed">
-              No scheduling, no awkwardness. Just hop on and chat with someone
-              friendly whenever you feel like it.
-            </p>
+    <section className="border-t border-border py-20 md:py-28">
+      <Container>
+        <p className="text-sm font-medium text-muted-foreground">
+          ready when you are
+        </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-              <BrutalButton className="flex items-center gap-3 h-16 bg-black text-white dark:bg-white dark:text-black hover:bg-gray-900 dark:hover:bg-white/90 shadow-[6px_6px_0px_0px_rgba(255,0,128,1)] border-transparent px-8">
-                <div className="text-left">
-                  <div className="text-[10px] uppercase font-bold tracking-wider opacity-80">
-                    Coming Soon to
-                  </div>
-                  <div className="text-xl font-bold leading-none">
-                    App Store
-                  </div>
-                </div>
-              </BrutalButton>
+        <h2 className="mt-6 max-w-3xl font-serif-display text-4xl leading-[1.08] text-foreground sm:text-6xl">
+          just want someone{" "}
+          <span className="italic text-primary">to talk to?</span>
+        </h2>
 
-              <a
-                href="https://play.google.com/store/apps/details?id=com.threebrainstech.talkbuddys&hl=en_IN"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <BrutalButton
-                  variant="secondary"
-                  className="flex items-center gap-3 h-16 shadow-[6px_6px_0px_0px_hsl(var(--border))] px-8"
-                >
-                  <div className="text-left">
-                    <div className="text-[10px] uppercase font-bold tracking-wider opacity-80">
-                      Get it on
-                    </div>
-                    <div className="text-xl font-bold leading-none">
-                      Google Play
-                    </div>
-                  </div>
-                </BrutalButton>
-              </a>
-            </div>
-          </div>
+        <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:text-lg">
+          no scheduling, no awkwardness, no commitments. open the app, pick a
+          companion, and have a conversation that actually goes somewhere.
+        </p>
 
-          <div className="flex-1 flex justify-center lg:justify-end relative w-full max-w-md">
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-gradient-to-tr from-pink-200 to-purple-200 dark:from-primary/30 dark:to-purple-500/30 rounded-full blur-[80px] opacity-60"></div>
-            <div className="relative z-10 rotate-3 transition-transform hover:rotate-0 duration-500">
-              <div className="absolute inset-0 bg-black dark:bg-zinc-200 rounded-[2.5rem] translate-x-3 translate-y-3"></div>
-              <img
-                src="/app-mockup.png"
-                alt="App Mockup"
-                className="relative z-10 w-full rounded-[2.5rem] border-4 border-black dark:border-zinc-200 bg-white dark:bg-zinc-900"
-              />
-
-              {/* Floating Elements */}
-              <div className="absolute -top-6 -right-6 bg-card border-2 border-border p-4 shadow-[4px_4px_0px_0px_hsl(var(--border))] animate-bounce duration-[4000ms]">
-                <Heart className="w-8 h-8 text-red-500 fill-current" />
-              </div>
-            </div>
-          </div>
+        <div className="mt-9 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+          <Cta to="/signup" size="lg">
+            create free account
+          </Cta>
+          <Cta to="/login" variant="outline" size="lg">
+            log in
+          </Cta>
         </div>
-      </div>
+
+        <StoreButtons className="mt-9" />
+      </Container>
     </section>
   );
 }
 
+const LEGAL_LINKS = [
+  { label: "privacy policy", to: "/privacy-policy" },
+  { label: "terms of service", to: "/terms-of-use" },
+  { label: "payment policy", to: "/payment-policy" },
+  { label: "csae policy", to: "/csae-policy" },
+] as const;
+
+const RESOURCES = [
+  { label: "trust & safety", to: "/safety" },
+  { label: "community guidelines", to: "/community-guidelines" },
+  { label: "delete account", to: "/deletion-request" },
+  { label: "become a companion", to: "/signup" },
+] as const;
+
 export function Footer() {
   return (
-    <footer>
-      {/* Become a Companion Banner */}
-      <div className="bg-primary text-white border-t-2 border-black py-12 px-8 md:px-16 lg:px-24">
-        <div className="container mx-auto flex flex-col md:flex-row items-center justify-between gap-8 text-center md:text-left">
+    <footer className="border-t border-border">
+      <Container className="py-16 md:py-20">
+        <div className="grid gap-12 lg:grid-cols-[1.4fr_2fr]">
+          {/* Brand */}
           <div>
-            <h3 className="text-3xl font-display font-black mb-2 uppercase">
-              Want to become a companion?
-            </h3>
-            <p className="text-lg font-medium opacity-90">
-              Have meaningful conversations and help people feel heard. Flexible
-              hours, your own schedule.
+            <Link to="/" className="flex items-baseline gap-1.5">
+              <span className="font-serif-display text-3xl text-foreground">
+                talkbuddys
+              </span>
+              <span className="mb-1 inline-block h-1.5 w-1.5 rounded-full bg-primary" />
+            </Link>
+            <p className="mt-5 max-w-xs text-[15px] leading-relaxed text-muted-foreground">
+              real conversations with real people. talk it out, feel heard, and
+              remember you don&apos;t have to carry everything by yourself.
+            </p>
+            <p className="mt-6 text-sm text-muted-foreground">
+              want to become a companion?{" "}
+              <Link
+                to="/signup"
+                className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+              >
+                apply here
+              </Link>
             </p>
           </div>
-          <Link to="/signup" onClick={() => window.scrollTo(0, 0)}>
-            <BrutalButton className="bg-card text-card-foreground hover:bg-secondary px-8 py-4 text-lg border-2 border-border shadow-[4px_4px_0px_0px_hsl(var(--border))]">
-              APPLY NOW
-            </BrutalButton>
-          </Link>
-        </div>
-      </div>
 
-      {/* Main Footer */}
-      <div className="bg-black text-white pt-20 pb-12 border-t-2 border-black">
-        <div className="container mx-auto px-8 md:px-16 lg:px-24">
-          <div className="flex flex-col lg:flex-row justify-between gap-16 mb-20">
-            {/* Brand Column */}
-            <div className="lg:w-1/3">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 bg-white border-2 border-white flex items-center justify-center p-1.5">
-                  <img src="/talkbuddys.svg" alt="TalkBuddys" className="w-full h-full" />
-                </div>
-                <span className="text-2xl font-display font-black tracking-tighter text-white">
-                  TALKBUDDYS
-                </span>
-              </div>
-              <p className="text-gray-400 leading-relaxed mb-8 max-w-sm">
-                Real conversations with real people. Connect with verified
-                companions for emotional support and meaningful chats.
-              </p>
-              <div className="flex gap-4">
+          {/* Link groups */}
+          <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">connect</p>
+              <ul className="mt-4 space-y-3">
+                <li>
+                  <a
+                    href="mailto:info@talkbuddys.com"
+                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    info@talkbuddys.com
+                  </a>
+                </li>
+                <li>
+                  <TextLink href={PLAY_STORE_URL} className="text-sm">
+                    get the app
+                  </TextLink>
+                </li>
+              </ul>
+
+              <p className="mt-8 text-sm font-medium text-foreground">follow</p>
+              <div className="mt-4 flex gap-4">
                 {[Instagram, Twitter, Linkedin].map((Icon, i) => (
                   <a
                     key={i}
                     href="#"
-                    className="w-10 h-10 border-2 border-white/20 hover:border-white hover:bg-white hover:text-black flex items-center justify-center transition-all"
+                    aria-label="talkbuddys social profile"
+                    className="text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    <Icon className="w-5 h-5" />
+                    <Icon className="h-4 w-4" />
                   </a>
                 ))}
               </div>
             </div>
 
-            {/* Links Columns */}
-            <div className="lg:w-2/3 grid grid-cols-2 md:grid-cols-4 gap-8">
-              <div>
-                <h4 className="font-bold text-primary mb-6 uppercase tracking-wider text-sm">
-                  Company
-                </h4>
-                <ul className="space-y-4 text-gray-400 text-sm">
-                  <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      About
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      Careers
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      Press
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      Blog
-                    </a>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-bold text-primary mb-6 uppercase tracking-wider text-sm">
-                  Product
-                </h4>
-                <ul className="space-y-4 text-gray-400 text-sm">
-                  <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      How It Works
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      Features
-                    </a>
-                  </li>
-
-                  <li>
-                    <a
-                      href="https://play.google.com/store/apps/details?id=com.threebrainstech.talkbuddys&hl=en_IN"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-white transition-colors"
+            <div>
+              <p className="text-sm font-medium text-foreground">resources</p>
+              <ul className="mt-4 space-y-3">
+                {RESOURCES.map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      to={link.to}
+                      onClick={() => window.scrollTo(0, 0)}
+                      className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      Download App
-                    </a>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-bold text-primary mb-6 uppercase tracking-wider text-sm">
-                  Safety
-                </h4>
-                <ul className="space-y-4 text-gray-400 text-sm">
-                  <li>
-                    <Link to="/safety" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
-                      Trust & Safety
+                      {link.label}
                     </Link>
                   </li>
-                  <li>
-                    <Link to="/community-guidelines" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
-                      Community Guidelines
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-sm font-medium text-foreground">legal</p>
+              <ul className="mt-4 space-y-3">
+                {LEGAL_LINKS.map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      to={link.to}
+                      onClick={() => window.scrollTo(0, 0)}
+                      className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      {link.label}
                     </Link>
                   </li>
-                  <li>
-                    <Link to="/deletion-request" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
-                      Delete Account
-                    </Link>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      Report an Issue
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-white transition-colors">
-                      Support
-                    </a>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-bold text-primary mb-6 uppercase tracking-wider text-sm">
-                  Legal
-                </h4>
-                <ul className="space-y-4 text-gray-400 text-sm">
-                  <li>
-                    <Link to="/privacy-policy" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
-                      Privacy Policy
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/terms-of-use" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
-                      Terms of Service
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/payment-policy" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
-                      Payment Policy
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/csae-policy" onClick={() => window.scrollTo(0, 0)} className="hover:text-white transition-colors">
-                      CSAE Policy
-                    </Link>
-                  </li>
-                </ul>
-              </div>
+                ))}
+              </ul>
             </div>
           </div>
-
-          {/* Bottom Bar */}
-          <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-gray-500">
-            <p>&copy; 2026 TalkBuddys. All rights reserved.</p>
-            <p className="flex items-center gap-1">
-              Made with <Heart className="w-3 h-3 text-red-500 fill-current" />{" "}
-              for real human connection
-            </p>
-          </div>
-
-          {/* Disclaimer Box */}
-          <div className="mt-12 p-6 bg-white/5 border border-white/10 rounded-lg text-xs text-gray-500 leading-relaxed text-center md:text-left">
-            <p>
-              TalkBuddys is committed to ethical practices and genuine human
-              connection. We strictly prohibit adult content, harassment, and
-              any form of exploitation. All companions are verified adults who
-              have agreed to our community guidelines. By using TalkBuddys, you
-              agree to treat all companions with respect and dignity.
-            </p>
-          </div>
         </div>
-      </div>
+
+        {/* Bottom */}
+        <div className="mt-16 flex flex-col items-start justify-between gap-4 border-t border-border pt-8 text-xs text-muted-foreground sm:flex-row sm:items-center">
+          <p>&copy; 2026 talkbuddys. all rights reserved.</p>
+          <p className="flex items-center gap-1.5">
+            made with <Heart className="h-3 w-3 fill-primary text-primary" />{" "}
+            for real human connection
+          </p>
+        </div>
+
+        <p className="mt-8 max-w-3xl text-xs leading-relaxed text-muted-foreground/80">
+          talkbuddys is committed to ethical practices and genuine human
+          connection. we strictly prohibit adult content, harassment, and any
+          form of exploitation. all companions are verified adults who have
+          agreed to our community guidelines. by using talkbuddys, you agree to
+          treat all companions with respect and dignity.
+        </p>
+      </Container>
     </footer>
   );
 }
