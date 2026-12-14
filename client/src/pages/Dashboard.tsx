@@ -919,6 +919,7 @@ export default function Dashboard() {
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
+                aria-pressed={activeTab === tab}
                 className={cn(
                   "px-4 py-1.5 rounded-md text-sm font-medium transition-all capitalize",
                   activeTab === tab
@@ -933,7 +934,7 @@ export default function Dashboard() {
         </div>
 
         {/* Tab Content */}
-        <div className={cn("max-w-5xl mx-auto px-4 md:px-8 py-6", isMobile && "pb-24")}>
+        <div key={activeTab} className={cn("reveal-content max-w-5xl mx-auto px-4 md:px-8 py-6", isMobile && "pb-24")}>
           {activeTab === "browse" && (
             <BrowseTab
               companions={companions}
@@ -974,6 +975,7 @@ export default function Dashboard() {
                 <button
                   key={key}
                   onClick={() => setActiveTab(key)}
+                  aria-pressed={activeTab === key}
                   className={cn(
                     "relative flex flex-col items-center justify-center gap-0.5 w-16 h-full transition-all",
                     activeTab === key
@@ -981,7 +983,7 @@ export default function Dashboard() {
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <Icon className={cn("w-5 h-5", activeTab === key && "scale-110")} />
+                  <Icon className={cn("w-5 h-5 motion-safe:transition-transform", activeTab === key && "scale-110 motion-safe:-translate-y-0.5")} />
                   <span className="text-[10px] font-semibold">{label}</span>
                   {activeTab === key && (
                     <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-primary" />
@@ -1200,9 +1202,10 @@ function WalletTab({
               <button
                 key={val}
                 onClick={() => setAmount(val.toString())}
+                aria-pressed={amount === val.toString()}
                 disabled={loading}
                 className={cn(
-                  "py-2.5 rounded-lg border text-sm font-medium transition-all",
+                  "py-2.5 rounded-lg border text-sm font-medium transition-all motion-safe:enabled:active:scale-95 motion-safe:aria-pressed:-translate-y-0.5 aria-pressed:shadow-sm",
                   amount === val.toString()
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border bg-background text-foreground hover:border-primary/50",

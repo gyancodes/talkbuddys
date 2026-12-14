@@ -290,9 +290,11 @@ export function ActiveCallInterface({
                 exit={{ opacity: 0, y: 20 }}
                 className="absolute bottom-0 left-0 right-0 z-10 pb-8 pt-16 bg-gradient-to-t from-black/80 to-transparent"
               >
-                <div className="flex items-center justify-center gap-4 md:gap-6">
+                <div className="call-controls flex items-center justify-center gap-4 md:gap-6">
                   {/* Mute Audio */}
                   <button
+                    aria-label="Mute microphone"
+                    aria-pressed={isAudioMuted}
                     onClick={() => {
                       analytics.call.mediaToggled(sessionId, "audio", !isAudioMuted);
                       onToggleAudio();
@@ -314,6 +316,8 @@ export function ActiveCallInterface({
                   {/* Mute Video (only for video calls) */}
                   {callType === "video" && (
                     <button
+                      aria-label="Turn off camera"
+                      aria-pressed={isVideoMuted}
                       onClick={() => {
                         analytics.call.mediaToggled(sessionId, "video", !isVideoMuted);
                         onToggleVideo();

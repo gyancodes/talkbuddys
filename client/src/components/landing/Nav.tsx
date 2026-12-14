@@ -75,7 +75,7 @@ export function Nav() {
           <span className="mb-0.5 inline-block h-1.5 w-1.5 rounded-full bg-primary" />
         </Link>
 
-        <div className="hidden items-center gap-7 md:flex">
+        <div className="landing-links hidden items-center gap-7 md:flex">
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
@@ -113,7 +113,7 @@ export function Nav() {
           </Link>
           <Link
             to="/signup"
-            className="inline-flex h-10 items-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-foreground/85"
+            className="landing-action inline-flex h-10 items-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-foreground/85"
           >
             start free
           </Link>
@@ -134,6 +134,7 @@ export function Nav() {
           <button
             onClick={() => setIsOpen((prev) => !prev)}
             aria-label="Toggle menu"
+            aria-expanded={isOpen}
             className="text-foreground"
           >
             {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -143,7 +144,7 @@ export function Nav() {
 
       {/* Mobile menu */}
       {isOpen && (
-        <div className="border-t border-border bg-background md:hidden">
+        <div className="reveal-content border-t border-border bg-background md:hidden">
           <div className={cn(CONTAINER, "flex flex-col py-4")}>
             {NAV_LINKS.map((link) => (
               <a

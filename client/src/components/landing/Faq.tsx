@@ -74,7 +74,7 @@ export function Faq() {
                   className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-45"
                 />
               </summary>
-              <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+              <p className="reveal-content mt-3 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
                 {item.answer}
               </p>
             </details>

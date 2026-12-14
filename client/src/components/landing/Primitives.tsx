@@ -82,6 +82,7 @@ export function Cta({
   onClick?: () => void;
 }) {
   const classes = cn(
+    "landing-action",
     "inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-[-0.01em] transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-60",
     ctaSizes[size],
     ctaVariants[variant],
